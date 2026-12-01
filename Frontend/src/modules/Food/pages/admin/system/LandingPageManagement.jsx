@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react"
-import { Upload, Trash2, Image as ImageIcon, Loader2, AlertCircle, CheckCircle2, ArrowUp, ArrowDown, Layout, Tag, UtensilsCrossed, ChefHat, Megaphone, Search } from "lucide-react"
+import { Upload, Trash2, Image as ImageIcon, Loader2, AlertCircle, CheckCircle2, ArrowUp, ArrowDown, Layout, Tag, UtensilsCrossed, ChefHat, Megaphone, Search, MapPin } from "lucide-react"
 import api from "@food/api"
 import { adminAPI } from "@food/api"
 import { getMediaUrl, getPlaceholderImage } from "@/shared/utils/media"
 import { getModuleToken } from "@food/utils/auth"
+import { isFranchiseSession } from "@food/utils/adminSidebarMenu"
 import { Input } from "@food/components/ui/input"
 import { Label } from "@food/components/ui/label"
 import { Button } from "@food/components/ui/button"
@@ -15,6 +16,13 @@ const debugError = (...args) => { }
 
 
 export default function LandingPageManagement() {
+  const isFranchise = isFranchiseSession()
+  const adminUser = JSON.parse(localStorage.getItem("admin_user") || "null")
+  const franchiseZoneObj = adminUser?.franchise?.zone || adminUser?.franchise?.zoneId
+  const franchiseZoneId = (typeof franchiseZoneObj === 'object' ? franchiseZoneObj?._id : franchiseZoneObj) || adminUser?.franchise?.zoneId?._id || adminUser?.zoneId || ""
+  const franchiseZoneName = (typeof franchiseZoneObj === 'object' ? franchiseZoneObj?.name : "") || "Assigned Zone"
+  const franchiseZone = franchiseZoneId ? { _id: String(franchiseZoneId), name: franchiseZoneName } : null
+
   const [activeTab, setActiveTab] = useState('banners')
   const [exploreMoreSubTab, setExploreMoreSubTab] = useState('icons')
 
@@ -23,6 +31,8 @@ export default function LandingPageManagement() {
   const [bannersLoading, setBannersLoading] = useState(true)
   const [bannersUploading, setBannersUploading] = useState(false)
   const [bannersUploadProgress, setBannersUploadProgress] = useState({ current: 0, total: 0 })
+  const [bannerZoneFilter, setBannerZoneFilter] = useState(isFranchise ? franchiseZoneId : "all")
+  const [uploadBannerZoneId, setUploadBannerZoneId] = useState(isFranchise ? franchiseZoneId : "")
   const [bannersDeleting, setBannersDeleting] = useState(null)
   const bannersFileInputRef = useRef(null)
 
@@ -42,6 +52,8 @@ export default function LandingPageManagement() {
   const [exploreMoreLabel, setExploreMoreLabel] = useState("")
   const [exploreMoreLink, setExploreMoreLink] = useState("")
   const [exploreIconsUploading, setExploreIconsUploading] = useState({})
+  const [exploreZoneFilter, setExploreZoneFilter] = useState(isFranchise ? franchiseZoneId : "all")
+  const [uploadExploreZoneId, setUploadExploreZoneId] = useState(isFranchise ? franchiseZoneId : "")
   const exploreMoreFileInputRef = useRef(null)
 
   // Under 250 Banners
@@ -50,6 +62,8 @@ export default function LandingPageManagement() {
   const [under250BannersUploading, setUnder250BannersUploading] = useState(false)
   const [under250BannersUploadProgress, setUnder250BannersUploadProgress] = useState({ current: 0, total: 0 })
   const [under250BannersDeleting, setUnder250BannersDeleting] = useState(null)
+  const [under250ZoneFilter, setUnder250ZoneFilter] = useState(isFranchise ? franchiseZoneId : "all")
+  const [uploadUnder250ZoneId, setUploadUnder250ZoneId] = useState(isFranchise ? franchiseZoneId : "")
   const under250BannersFileInputRef = useRef(null)
 
   // Dining Banners
@@ -58,6 +72,8 @@ export default function LandingPageManagement() {
   const [diningBannersUploading, setDiningBannersUploading] = useState(false)
   const [diningBannersUploadProgress, setDiningBannersUploadProgress] = useState({ current: 0, total: 0 })
   const [diningBannersDeleting, setDiningBannersDeleting] = useState(null)
+  const [diningZoneFilter, setDiningZoneFilter] = useState(isFranchise ? franchiseZoneId : "all")
+  const [uploadDiningZoneId, setUploadDiningZoneId] = useState(isFranchise ? franchiseZoneId : "")
   const diningBannersFileInputRef = useRef(null)
 
   const [settings, setSettings] = useState({
@@ -134,7 +150,47 @@ export default function LandingPageManagement() {
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(null)
   const [zones, setZones] = useState([])
-  const [selectedZoneForRecommended, setSelectedZoneForRecommended] = useState("")
+  const [selectedZoneForRecommended, setSelectedZoneForRecommended] = useState(isFranchise ? franchiseZoneId : "")
+
+  useEffect(() => {
+    if (isFranchise && franchiseZoneId) {
+      setSelectedZoneForRecommended(franchiseZoneId)
+      setUploadBannerZoneId(franchiseZoneId)
+      setBannerZoneFilter(franchiseZoneId)
+      setUnder250ZoneFilter(franchiseZoneId)
+      setUploadUnder250ZoneId(franchiseZoneId)
+      setDiningZoneFilter(franchiseZoneId)
+      setUploadDiningZoneId(franchiseZoneId)
+      setExploreZoneFilter(franchiseZoneId)
+      setUploadExploreZoneId(franchiseZoneId)
+      setSelectedZoneGourmet(franchiseZoneId)
+    }
+
+    const handleAuthChange = () => {
+      const updatedUser = JSON.parse(localStorage.getItem("admin_user") || "null")
+      const zObj = updatedUser?.franchise?.zone || updatedUser?.franchise?.zoneId
+      const zId = (typeof zObj === 'object' ? zObj?._id : zObj) || updatedUser?.franchise?.zoneId?._id || updatedUser?.zoneId || ""
+      if (zId && isFranchise) {
+        setSelectedZoneForRecommended(zId)
+        setUploadBannerZoneId(zId)
+        setBannerZoneFilter(zId)
+        fetchBanners(zId)
+        setUnder250ZoneFilter(zId)
+        setUploadUnder250ZoneId(zId)
+        fetchUnder250Banners(zId)
+        setDiningZoneFilter(zId)
+        setUploadDiningZoneId(zId)
+        fetchDiningBanners(zId)
+        setExploreZoneFilter(zId)
+        setUploadExploreZoneId(zId)
+        fetchExploreMore(zId)
+        setSelectedZoneGourmet(zId)
+        fetchGourmetRestaurants(zId)
+      }
+    }
+    window.addEventListener('adminAuthChanged', handleAuthChange)
+    return () => window.removeEventListener('adminAuthChanged', handleAuthChange)
+  }, [isFranchise, franchiseZoneId])
 
   // Restaurant Selection Modal for Banner Advertising
   const [showRestaurantModal, setShowRestaurantModal] = useState(false)
@@ -229,11 +285,13 @@ export default function LandingPageManagement() {
   }, [activeTab, exploreMoreSubTab])
 
   // ==================== HERO BANNERS ====================
-  const fetchBanners = async () => {
+  const fetchBanners = async (zoneFilter = bannerZoneFilter) => {
     try {
       setBannersLoading(true)
       setError(null)
-      const response = await api.get('/food/hero-banners', getAuthConfig())
+      const targetZone = isFranchise ? (franchiseZoneId || "") : (zoneFilter && zoneFilter !== "all" ? zoneFilter : "")
+      const query = targetZone ? `?zoneId=${targetZone}` : ""
+      const response = await api.get(`/food/hero-banners${query}`, getAuthConfig())
       if (response.data.success) {
         setBanners(response.data.data.banners || [])
       }
@@ -288,6 +346,11 @@ export default function LandingPageManagement() {
         // Backend expects field name "files" (upload.array('files'))
         formData.append('files', file)
       })
+
+      const targetZone = isFranchise ? (franchiseZoneId || "") : uploadBannerZoneId
+      if (targetZone) {
+        formData.append('zoneId', targetZone)
+      }
 
       // Use getAuthConfig to ensure proper Authorization header
       // Don't set Content-Type - axios will set it automatically with boundary for FormData
@@ -477,8 +540,15 @@ export default function LandingPageManagement() {
 
   const recommendedRestaurantsSelected = useMemo(() => {
     const selectedIds = new Set(settings.recommendedRestaurantIds || [])
-    return allRestaurants.filter((restaurant) => selectedIds.has(restaurant._id))
-  }, [allRestaurants, settings.recommendedRestaurantIds])
+    return allRestaurants.filter((restaurant) => {
+      if (!selectedIds.has(restaurant._id)) return false
+      if (isFranchise && franchiseZoneId) {
+        const rZoneId = String(restaurant.zoneId?._id || restaurant.zoneId)
+        return rZoneId === String(franchiseZoneId)
+      }
+      return true
+    })
+  }, [allRestaurants, settings.recommendedRestaurantIds, isFranchise, franchiseZoneId])
 
   const toggleRecommendedRestaurant = (restaurantId) => {
     setSettings((prev) => {
@@ -700,11 +770,13 @@ export default function LandingPageManagement() {
   }
 
   // ==================== EXPLORE MORE ====================
-  const fetchExploreMore = async () => {
+  const fetchExploreMore = async (zoneFilter = exploreZoneFilter) => {
     try {
       setExploreMoreLoading(true)
       setError(null)
-      const response = await api.get('/food/hero-banners/landing/explore-more', getAuthConfig())
+      const targetZone = isFranchise ? (franchiseZoneId || "") : (zoneFilter && zoneFilter !== "all" ? zoneFilter : "")
+      const query = targetZone ? `?zoneId=${targetZone}` : ""
+      const response = await api.get(`/food/hero-banners/landing/explore-more${query}`, getAuthConfig())
       if (response.data.success) {
         setExploreMore(response.data.data.items || [])
       }
@@ -747,6 +819,10 @@ export default function LandingPageManagement() {
       formData.append('image', file)
       formData.append('label', exploreMoreLabel.trim())
       formData.append('link', exploreMoreLink.trim())
+      const targetZone = isFranchise ? (franchiseZoneId || "") : uploadExploreZoneId
+      if (targetZone) {
+        formData.append('zoneId', targetZone)
+      }
       const response = await api.post('/food/hero-banners/landing/explore-more', formData, getAuthConfig({
         headers: { 'Content-Type': 'multipart/form-data' },
       }))
@@ -804,8 +880,14 @@ export default function LandingPageManagement() {
   const handleIconUpdate = async (file, label, link, itemId) => {
     if (!file) return
 
-    // Find existing item by label
-    const existingItem = exploreMore.find(item => item.label?.toLowerCase() === label.toLowerCase())
+    // Find existing item by label, scoped to the zone we're uploading for (franchise's own zone,
+    // or HQ's currently targeted zone) so a zone-specific icon never overwrites a different zone's.
+    const targetZone = isFranchise ? (franchiseZoneId || "") : uploadExploreZoneId
+    const existingItem = exploreMore.find(item => {
+      if (item.label?.toLowerCase() !== label.toLowerCase()) return false
+      const itemZoneId = String(item.zoneId?._id || item.zoneId || "")
+      return itemZoneId === String(targetZone || "")
+    })
 
     // Create FormData
     const formData = new FormData()
@@ -824,6 +906,10 @@ export default function LandingPageManagement() {
         // Create new
         formData.append('label', label)
         formData.append('link', link)
+        const targetZone = isFranchise ? (franchiseZoneId || "") : uploadExploreZoneId
+        if (targetZone) {
+          formData.append('zoneId', targetZone)
+        }
         res = await api.post('/food/hero-banners/landing/explore-more', formData, getAuthConfig({
           headers: { 'Content-Type': 'multipart/form-data' }
         }))
@@ -861,11 +947,13 @@ export default function LandingPageManagement() {
   }
 
   // ==================== UNDER 250 BANNERS ====================
-  const fetchUnder250Banners = async () => {
+  const fetchUnder250Banners = async (zoneFilter = under250ZoneFilter) => {
     try {
       setUnder250BannersLoading(true)
       setError(null)
-      const response = await api.get('/food/hero-banners/under-250', getAuthConfig())
+      const targetZone = isFranchise ? (franchiseZoneId || "") : (zoneFilter && zoneFilter !== "all" ? zoneFilter : "")
+      const query = targetZone ? `?zoneId=${targetZone}` : ""
+      const response = await api.get(`/food/hero-banners/under-250${query}`, getAuthConfig())
       if (response.data.success) {
         setUnder250Banners(response.data.data.banners || [])
       }
@@ -915,6 +1003,10 @@ export default function LandingPageManagement() {
         // Backend expects field name "files" (upload.array('files'))
         formData.append('files', file)
       })
+      const targetZone = isFranchise ? (franchiseZoneId || "") : uploadUnder250ZoneId
+      if (targetZone) {
+        formData.append('zoneId', targetZone)
+      }
 
       const response = await api.post('/food/hero-banners/under-250/multiple', formData, getAuthConfig({
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -988,11 +1080,13 @@ export default function LandingPageManagement() {
   }
 
   // ==================== DINING BANNERS ====================
-  const fetchDiningBanners = async () => {
+  const fetchDiningBanners = async (zoneFilter = diningZoneFilter) => {
     try {
       setDiningBannersLoading(true)
       setError(null)
-      const response = await api.get('/food/hero-banners/ads', getAuthConfig())
+      const targetZone = isFranchise ? (franchiseZoneId || "") : (zoneFilter && zoneFilter !== "all" ? zoneFilter : "")
+      const query = targetZone ? `?zoneId=${targetZone}` : ""
+      const response = await api.get(`/food/hero-banners/ads${query}`, getAuthConfig())
       if (response.data.success) {
         setDiningBanners(response.data.data.banners || [])
       }
@@ -1039,6 +1133,10 @@ export default function LandingPageManagement() {
       files.forEach((file) => {
         formData.append('files', file)
       })
+      const targetZone = isFranchise ? (franchiseZoneId || "") : uploadDiningZoneId
+      if (targetZone) {
+        formData.append('zoneId', targetZone)
+      }
 
       const response = await api.post('/food/hero-banners/ads/multiple', formData, getAuthConfig({
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -1395,11 +1493,13 @@ export default function LandingPageManagement() {
     }
   }
 
-  const fetchGourmetRestaurants = async () => {
+  const fetchGourmetRestaurants = async (zoneFilter = selectedZoneGourmet) => {
     try {
       setGourmetLoading(true)
       setError(null)
-      const response = await api.get('/food/hero-banners/gourmet', getAuthConfig())
+      const targetZone = isFranchise ? (franchiseZoneId || "") : (zoneFilter && zoneFilter !== "all" ? zoneFilter : "")
+      const query = targetZone ? `?zoneId=${targetZone}` : ""
+      const response = await api.get(`/food/hero-banners/gourmet${query}`, getAuthConfig())
       if (response.data.success) {
         setGourmetRestaurants(response.data.data.restaurants || [])
       }
@@ -1425,8 +1525,10 @@ export default function LandingPageManagement() {
     try {
       setError(null)
       setSuccess(null)
+      const targetZone = isFranchise ? (franchiseZoneId || "") : selectedZoneGourmet
       const response = await api.post('/food/hero-banners/gourmet', {
-        restaurantId: selectedRestaurantGourmet
+        restaurantId: selectedRestaurantGourmet,
+        ...(targetZone ? { zoneId: targetZone } : {})
       }, getAuthConfig())
       if (response.data.success) {
         setSuccess('Restaurant added to Gourmet successfully!')
@@ -1497,8 +1599,15 @@ export default function LandingPageManagement() {
     { id: 'dining', label: 'Ads Banner', icon: Megaphone },
     { id: 'explore-more', label: 'Explore More', icon: Layout },
     { id: 'recommended', label: 'Recommended Section', icon: Tag },
-    { id: 'brand-landing', label: 'Brand Landing Page', icon: Layout },
+    // Global HQ branding/content — not available to franchise owners.
+    ...(isFranchise ? [] : [{ id: 'brand-landing', label: 'Brand Landing Page', icon: Layout }]),
   ]
+
+  useEffect(() => {
+    if (isFranchise && activeTab === 'brand-landing') {
+      setActiveTab('banners')
+    }
+  }, [isFranchise, activeTab])
 
   const exploreMoreTabs = [
     { id: 'icons', label: 'Icons', icon: ImageIcon },
@@ -1563,7 +1672,29 @@ export default function LandingPageManagement() {
           <>
             {/* Upload Section */}
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">Upload New Banner(s)</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 className="text-lg font-bold text-slate-900">Upload New Banner(s)</h2>
+                {isFranchise ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    <MapPin className="w-3.5 h-3.5" />
+                    Zone: {franchiseZone?.name || "Franchise Zone"}
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Target Zone:</Label>
+                    <select
+                      value={uploadBannerZoneId}
+                      onChange={(e) => setUploadBannerZoneId(e.target.value)}
+                      className="h-9 px-3 border border-slate-300 rounded-md text-sm bg-white font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Global (All Zones)</option>
+                      {zones.map((z) => (
+                        <option key={z._id} value={z._id}>{z.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
               <div
                 className="border-2 border-dashed border-blue-300 rounded-lg p-8 text-center bg-blue-50/30 cursor-pointer transition-colors hover:border-blue-400 hover:bg-blue-50/50"
                 onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
@@ -1623,7 +1754,29 @@ export default function LandingPageManagement() {
 
             {/* Banners List */}
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">Banner List ({banners.length})</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 className="text-lg font-bold text-slate-900">Banner List ({banners.length})</h2>
+                {!isFranchise && (
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Filter Zone:</Label>
+                    <select
+                      value={bannerZoneFilter}
+                      onChange={(e) => {
+                        const z = e.target.value;
+                        setBannerZoneFilter(z);
+                        fetchBanners(z);
+                      }}
+                      className="h-9 px-3 border border-slate-300 rounded-md text-sm bg-white font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="all">All Zones</option>
+                      <option value="global">Global Only (No Zone)</option>
+                      {zones.map((z) => (
+                        <option key={z._id} value={z._id}>{z.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
               {bannersLoading ? (
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
@@ -1644,8 +1797,17 @@ export default function LandingPageManagement() {
                             {banner.isActive ? 'Active' : 'Inactive'}
                           </span>
                         </div>
-                        <div className="absolute top-2 left-2">
+                        <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-wrap">
                           <span className="px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800">Order: {banner.order}</span>
+                          {banner.zoneId ? (
+                            <span className="px-2 py-1 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              {banner.zoneId?.name || getZoneName(banner.zoneId)}
+                            </span>
+                          ) : (
+                            <span className="px-2 py-1 rounded text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                              Global
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="p-4 bg-white">
@@ -1709,7 +1871,29 @@ export default function LandingPageManagement() {
           <>
             {/* Upload Section */}
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">Upload New Banner(s)</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 className="text-lg font-bold text-slate-900">Upload New Banner(s)</h2>
+                {isFranchise ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    <MapPin className="w-3.5 h-3.5" />
+                    Zone: {franchiseZone?.name || "Franchise Zone"}
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Target Zone:</Label>
+                    <select
+                      value={uploadUnder250ZoneId}
+                      onChange={(e) => setUploadUnder250ZoneId(e.target.value)}
+                      className="h-9 px-3 border border-slate-300 rounded-md text-sm bg-white font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Global (All Zones)</option>
+                      {zones.map((z) => (
+                        <option key={z._id} value={z._id}>{z.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
               <div
                 className="border-2 border-dashed border-blue-300 rounded-lg p-8 text-center bg-blue-50/30 cursor-pointer transition-colors hover:border-blue-400 hover:bg-blue-50/50"
                 onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
@@ -1769,7 +1953,29 @@ export default function LandingPageManagement() {
 
             {/* Banners List */}
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">Banner List ({under250Banners.length})</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 className="text-lg font-bold text-slate-900">Banner List ({under250Banners.length})</h2>
+                {!isFranchise && (
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Filter Zone:</Label>
+                    <select
+                      value={under250ZoneFilter}
+                      onChange={(e) => {
+                        const z = e.target.value;
+                        setUnder250ZoneFilter(z);
+                        fetchUnder250Banners(z);
+                      }}
+                      className="h-9 px-3 border border-slate-300 rounded-md text-sm bg-white font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="all">All Zones</option>
+                      <option value="global">Global Only (No Zone)</option>
+                      {zones.map((z) => (
+                        <option key={z._id} value={z._id}>{z.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
               {under250BannersLoading ? (
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
@@ -1790,8 +1996,17 @@ export default function LandingPageManagement() {
                             {banner.isActive ? 'Active' : 'Inactive'}
                           </span>
                         </div>
-                        <div className="absolute top-2 left-2">
+                        <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-wrap">
                           <span className="px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800">Order: {banner.order}</span>
+                          {banner.zoneId ? (
+                            <span className="px-2 py-1 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              {banner.zoneId?.name || getZoneName(banner.zoneId)}
+                            </span>
+                          ) : (
+                            <span className="px-2 py-1 rounded text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                              Global
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="p-4 bg-white">
@@ -1825,7 +2040,29 @@ export default function LandingPageManagement() {
           <>
             {/* Upload Section */}
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">Upload New Ads Banner(s)</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 className="text-lg font-bold text-slate-900">Upload New Ads Banner(s)</h2>
+                {isFranchise ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    <MapPin className="w-3.5 h-3.5" />
+                    Zone: {franchiseZone?.name || "Franchise Zone"}
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Target Zone:</Label>
+                    <select
+                      value={uploadDiningZoneId}
+                      onChange={(e) => setUploadDiningZoneId(e.target.value)}
+                      className="h-9 px-3 border border-slate-300 rounded-md text-sm bg-white font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Global (All Zones)</option>
+                      {zones.map((z) => (
+                        <option key={z._id} value={z._id}>{z.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
               <div
                 className="border-2 border-dashed border-blue-300 rounded-lg p-8 text-center bg-blue-50/30 cursor-pointer transition-colors hover:border-blue-400 hover:bg-blue-50/50"
                 onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
@@ -1885,7 +2122,29 @@ export default function LandingPageManagement() {
 
             {/* Banners List */}
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">Banner List ({diningBanners.length})</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 className="text-lg font-bold text-slate-900">Banner List ({diningBanners.length})</h2>
+                {!isFranchise && (
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Filter Zone:</Label>
+                    <select
+                      value={diningZoneFilter}
+                      onChange={(e) => {
+                        const z = e.target.value;
+                        setDiningZoneFilter(z);
+                        fetchDiningBanners(z);
+                      }}
+                      className="h-9 px-3 border border-slate-300 rounded-md text-sm bg-white font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="all">All Zones</option>
+                      <option value="global">Global Only (No Zone)</option>
+                      {zones.map((z) => (
+                        <option key={z._id} value={z._id}>{z.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
               {diningBannersLoading ? (
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
@@ -1906,8 +2165,17 @@ export default function LandingPageManagement() {
                             {banner.isActive ? 'Active' : 'Inactive'}
                           </span>
                         </div>
-                        <div className="absolute top-2 left-2">
+                        <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-wrap">
                           <span className="px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800">Order: {banner.order}</span>
+                          {banner.zoneId ? (
+                            <span className="px-2 py-1 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              {banner.zoneId?.name || getZoneName(banner.zoneId)}
+                            </span>
+                          ) : (
+                            <span className="px-2 py-1 rounded text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                              Global
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="p-4 bg-white">
@@ -1943,6 +2211,11 @@ export default function LandingPageManagement() {
             <p className="text-sm text-slate-600 mt-1 mb-5">
               User home page par "Explore More" ke neeche us price ke andar ke items dikhenge.
             </p>
+            {isFranchise && (
+              <div className="mb-5 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-lg text-sm">
+                Ye section (title, price limit, max items) sabhi zones ke liye ek jaisa HQ manage karta hai, isliye ye yahan read-only hai.
+              </div>
+            )}
             {settingsLoading ? (
               <div className="flex items-center justify-center py-10">
                 <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />
@@ -1952,6 +2225,7 @@ export default function LandingPageManagement() {
                 <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
                   <input
                     type="checkbox"
+                    disabled={isFranchise}
                     checked={settings.mealsUnder?.enabled !== false}
                     onChange={(e) => setSettings((prev) => ({ ...prev, mealsUnder: { ...prev.mealsUnder, enabled: e.target.checked } }))}
                   />
@@ -1961,6 +2235,7 @@ export default function LandingPageManagement() {
                   <Label htmlFor="meals-under-title">Section Title</Label>
                   <Input
                     id="meals-under-title"
+                    disabled={isFranchise}
                     value={settings.mealsUnder?.title || ''}
                     onChange={(e) => setSettings((prev) => ({ ...prev, mealsUnder: { ...prev.mealsUnder, title: e.target.value } }))}
                     className="mt-2"
@@ -1974,6 +2249,7 @@ export default function LandingPageManagement() {
                     type="number"
                     min="1"
                     max="10000"
+                    disabled={isFranchise}
                     value={settings.mealsUnder?.priceLimit || ''}
                     onChange={(e) => setSettings((prev) => ({ ...prev, mealsUnder: { ...prev.mealsUnder, priceLimit: Number(e.target.value) } }))}
                     className="mt-2"
@@ -1990,15 +2266,18 @@ export default function LandingPageManagement() {
                     type="number"
                     min="1"
                     max="100"
+                    disabled={isFranchise}
                     value={settings.mealsUnder?.maxItems || ''}
                     onChange={(e) => setSettings((prev) => ({ ...prev, mealsUnder: { ...prev.mealsUnder, maxItems: Number(e.target.value) } }))}
                     className="mt-2"
                     placeholder="20"
                   />
                 </div>
+                {!isFranchise && (
                 <Button onClick={handleSaveSettings} disabled={settingsSaving}>
                   {settingsSaving ? 'Saving...' : 'Save'}
                 </Button>
+                )}
               </div>
             )}
           </div>
@@ -2025,6 +2304,7 @@ export default function LandingPageManagement() {
                 </div>
               ) : (
                 <div className="space-y-5">
+                  {!isFranchise && (
                   <div>
                     <Label htmlFor="explore-more-heading">Explore More Heading</Label>
                     <Input
@@ -2035,7 +2315,9 @@ export default function LandingPageManagement() {
                       placeholder="Explore More"
                     />
                   </div>
+                  )}
 
+                  {!isFranchise && (
                   <div>
                     <Label htmlFor="under-250-price">Under Price Limit (₹)</Label>
                     <Input
@@ -2050,7 +2332,9 @@ export default function LandingPageManagement() {
                     />
                     <p className="text-xs text-slate-500 mt-1">Button will show "Under ₹{settings.under250PriceLimit || 250}" on user home page</p>
                   </div>
+                  )}
 
+                  {!isFranchise && (
                   <div>
                     <Label>Fest Banner Media (Max 25)</Label>
                     <p className="text-xs text-slate-500 mt-1 mb-3">
@@ -2104,6 +2388,7 @@ export default function LandingPageManagement() {
                       )}
                     </div>
                   </div>
+                  )}
 
                   <div>
                     <Label htmlFor="recommended-search">Recommended For You Restaurants</Label>
@@ -2113,19 +2398,28 @@ export default function LandingPageManagement() {
 
                     <div className="flex gap-3 mb-3">
                       <select
-                        className="flex-1 max-w-[240px] h-10 px-3 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium bg-white text-slate-700"
+                        className="flex-1 max-w-[240px] h-10 px-3 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium bg-white text-slate-700 disabled:bg-slate-100 disabled:text-slate-600"
                         value={selectedZoneForRecommended}
+                        disabled={isFranchise}
                         onChange={(e) => setSelectedZoneForRecommended(e.target.value)}
                       >
-                        <option value="">All Zones ({allRestaurants.length} restaurants)</option>
-                        {zones.map((zone) => {
-                          const countInZone = allRestaurants.filter((r) => String(r.zoneId?._id || r.zoneId) === String(zone._id || zone.id)).length;
-                          return (
-                            <option key={zone._id || zone.id} value={zone._id || zone.id}>
-                              {zone.name} ({countInZone})
-                            </option>
-                          );
-                        })}
+                        {isFranchise ? (
+                          <option value={franchiseZone?._id || ""}>
+                            {franchiseZone?.name || "Your Franchise Zone"}
+                          </option>
+                        ) : (
+                          <>
+                            <option value="">All Zones ({allRestaurants.length} restaurants)</option>
+                            {zones.map((zone) => {
+                              const countInZone = allRestaurants.filter((r) => String(r.zoneId?._id || r.zoneId) === String(zone._id || zone.id)).length;
+                              return (
+                                <option key={zone._id || zone.id} value={zone._id || zone.id}>
+                                  {zone.name} ({countInZone})
+                                </option>
+                              );
+                            })}
+                          </>
+                        )}
                       </select>
                       <div className="relative flex-1">
                         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -2264,7 +2558,34 @@ export default function LandingPageManagement() {
             {/* Icons Tab Content */}
             {exploreMoreSubTab === 'icons' && (
               <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                <h2 className="text-lg font-bold text-slate-900 mb-6">Manage Explore More Icons</h2>
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+                  <h2 className="text-lg font-bold text-slate-900">Manage Explore More Icons</h2>
+                  {isFranchise ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                      <MapPin className="w-3.5 h-3.5" />
+                      Zone: {franchiseZone?.name || "Franchise Zone"}
+                    </span>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Zone:</Label>
+                      <select
+                        value={uploadExploreZoneId}
+                        onChange={(e) => {
+                          const z = e.target.value
+                          setUploadExploreZoneId(z)
+                          setExploreZoneFilter(z || "global")
+                          fetchExploreMore(z || "global")
+                        }}
+                        className="h-9 px-3 border border-slate-300 rounded-md text-sm bg-white font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="">Global (All Zones)</option>
+                        {zones.map((z) => (
+                          <option key={z._id} value={z._id}>{z.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                   {[
@@ -2272,8 +2593,13 @@ export default function LandingPageManagement() {
                     { id: 'gourmet', label: 'Gourmet', link: '/user/gourmet' },
                     { id: 'collection', label: 'Collections', link: '/user/profile/favorites' }
                   ].map((item) => {
-                    // Find matching item from DB
-                    const dbItem = exploreMore.find(i => i.label?.toLowerCase() === item.label.toLowerCase())
+                    // Find matching item from DB, scoped to the currently selected zone
+                    const targetZone = isFranchise ? (franchiseZoneId || "") : uploadExploreZoneId
+                    const dbItem = exploreMore.find(i => {
+                      if (i.label?.toLowerCase() !== item.label.toLowerCase()) return false
+                      const iZoneId = String(i.zoneId?._id || i.zoneId || "")
+                      return iZoneId === String(targetZone || "")
+                    })
 
                     return (
                       <div key={item.id} className="border border-slate-200 rounded-lg p-4 flex flex-col items-center relative">
@@ -2333,21 +2659,32 @@ export default function LandingPageManagement() {
                   <div className="space-y-4">
                     <div>
                       <Label htmlFor="zone-gourmet">Select Zone</Label>
-                      <select
-                        id="zone-gourmet"
-                        value={selectedZoneGourmet}
-                        onChange={(e) => {
-                          setSelectedZoneGourmet(e.target.value)
-                          setSelectedRestaurantGourmet("") // Reset restaurant selection when zone changes
-                        }}
-                        className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        disabled={restaurantsLoading}
-                      >
-                        <option value="">All Zones</option>
-                        {zones.map((zone) => (
-                          <option key={zone._id || zone.id} value={zone._id || zone.id}>{zone.name}</option>
-                        ))}
-                      </select>
+                      {isFranchise ? (
+                        <div className="mt-1">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            <MapPin className="w-3.5 h-3.5" />
+                            Zone: {franchiseZone?.name || "Franchise Zone"}
+                          </span>
+                        </div>
+                      ) : (
+                        <select
+                          id="zone-gourmet"
+                          value={selectedZoneGourmet}
+                          onChange={(e) => {
+                            const z = e.target.value
+                            setSelectedZoneGourmet(z)
+                            setSelectedRestaurantGourmet("") // Reset restaurant selection when zone changes
+                            fetchGourmetRestaurants(z)
+                          }}
+                          className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          disabled={restaurantsLoading}
+                        >
+                          <option value="">All Zones</option>
+                          {zones.map((zone) => (
+                            <option key={zone._id || zone.id} value={zone._id || zone.id}>{zone.name}</option>
+                          ))}
+                        </select>
+                      )}
                     </div>
                     <div>
                       <Label htmlFor="restaurant-gourmet">Select Restaurant</Label>
