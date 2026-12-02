@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import {
   Save, RotateCw, FileText, LayoutGrid, Search, Eye, EyeOff, Undo2, X, Lock,
   CreditCard, KeyRound, MessageSquare, Flame, MapPin, Mail, Cloud, PhoneCall, PhoneIncoming,
-  Store, Activity, ShieldCheck, Server, AlertTriangle, Monitor, Copy, Smartphone, Check, Minus,
+  Store, Activity, ShieldCheck, Server, AlertTriangle, Monitor, Copy, Smartphone, Check, Minus, ChevronDown,
 } from "lucide-react";
 
 /* ─────────────────────────────── Sections ───────────────────────────────
@@ -79,16 +79,6 @@ const SECTIONS = [
     keys: ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"],
   },
   {
-    id: "voip", title: "VoIP calls (Apple)", icon: PhoneCall, source: "db",
-    subtitle: "Apple Push Notification service for incoming-call alerts on iPhone.",
-    keys: ["VOIP_ENABLED", "APNS_TEAM_ID", "APNS_KEY_ID", "APNS_VOIP_P8_PATH", "APNS_VOIP_PFX_PATH", "APNS_VOIP_CERT_PASSWORD", "APNS_PRODUCTION", "APNS_VOIP_TOPIC", "APNS_VOIP_TOPIC_RESTAURANT", "APNS_VOIP_TOPIC_DELIVERY", "APNS_TOPIC", "APNS_TOPIC_RESTAURANT", "APNS_TOPIC_DELIVERY"],
-  },
-  {
-    id: "obd", title: "Voice call alerts", icon: PhoneIncoming, source: "db",
-    subtitle: "Automated phone calls (OBD) that alert restaurants about new orders.",
-    keys: ["OBD_ENABLED", "OBD_API_URL", "OBD_UKEY", "OBD_SERVICENO", "OBD_VOICEFILE", "OBD_IVRTEMPLATEID", "OBD_SOURCETYPE", "OBD_CAMPAIGNTYPE", "OBD_FILETYPE", "OBD_RETRYDURATION", "OBD_DTMFLENGTH", "OBD_WAITDURATION"],
-  },
-  {
     id: "petpooja", title: "Petpooja POS", icon: Store, source: "db",
     subtitle: "Restaurant menu sync with Petpooja.",
     keys: ["PETPOOJA_SYNC_ENABLED", "PETPOOJA_APP_KEY", "PETPOOJA_APP_SECRET"],
@@ -102,6 +92,16 @@ const SECTIONS = [
     id: "security", title: "Rate limiting & Security", icon: ShieldCheck, source: "db",
     subtitle: "Request limits per user/IP and password hashing strength.",
     keys: ["RATE_LIMIT_ENABLED", "RATE_LIMIT_WINDOW", "RATE_LIMIT_WINDOW_MS", "RATE_LIMIT_MAX", "RATE_LIMIT_DEV_MAX", "AUTH_RATE_LIMIT_WINDOW", "AUTH_RATE_LIMIT_MAX", "BCRYPT_SALT_ROUNDS"],
+  },
+  {
+    id: "voip", title: "VoIP calls (Apple)", icon: PhoneCall, source: "db", collapsible: true, toggleKey: "VOIP_ENABLED",
+    subtitle: "Apple Push Notification service for incoming-call alerts on iPhone.",
+    keys: ["VOIP_ENABLED", "APNS_TEAM_ID", "APNS_KEY_ID", "APNS_VOIP_P8_PATH", "APNS_VOIP_PFX_PATH", "APNS_VOIP_CERT_PASSWORD", "APNS_PRODUCTION", "APNS_VOIP_TOPIC", "APNS_VOIP_TOPIC_RESTAURANT", "APNS_VOIP_TOPIC_DELIVERY", "APNS_TOPIC", "APNS_TOPIC_RESTAURANT", "APNS_TOPIC_DELIVERY"],
+  },
+  {
+    id: "obd", title: "Voice call alerts", icon: PhoneIncoming, source: "db", collapsible: true, toggleKey: "OBD_ENABLED",
+    subtitle: "Automated phone calls (OBD) that alert restaurants about new orders.",
+    keys: ["OBD_ENABLED", "OBD_API_URL", "OBD_UKEY", "OBD_SERVICENO", "OBD_VOICEFILE", "OBD_IVRTEMPLATEID", "OBD_SOURCETYPE", "OBD_CAMPAIGNTYPE", "OBD_FILETYPE", "OBD_RETRYDURATION", "OBD_DTMFLENGTH", "OBD_WAITDURATION"],
   },
 ];
 
@@ -247,6 +247,28 @@ const FIELDS = {
   ENCRYPTION_KEY: { label: "Encryption key", type: "secret", hint: "Encrypts the keys saved in the database. Can't be changed here." },
 };
 
+/**
+ * What the backend uses when a key is not set. Shown pre-filled in the inputs (tagged "Default").
+ * Unchanged defaults are never saved: the backend applies them itself. No secrets here.
+ */
+const FIELD_DEFAULTS = {
+  // OTP & Login
+  USE_DEFAULT_TEST_PHONE: "false",
+  OTP_EXPIRY_MINUTES: "10", OTP_EXPIRY_SECONDS: "300", OTP_MAX_ATTEMPTS: "5", OTP_RATE_LIMIT: "3", OTP_RATE_WINDOW: "600",
+  // Payments / calls / email / POS
+  RAZORPAY_MODE: "test",
+  VOIP_ENABLED: "false", OBD_ENABLED: "false", APNS_PRODUCTION: "true",
+  EMAIL_PORT: "587",
+  PETPOOJA_SYNC_ENABLED: "false",
+  // Security
+  RATE_LIMIT_ENABLED: "true", RATE_LIMIT_WINDOW: "15", RATE_LIMIT_MAX: "3500", RATE_LIMIT_DEV_MAX: "2000",
+  AUTH_RATE_LIMIT_WINDOW: "15", AUTH_RATE_LIMIT_MAX: "30", BCRYPT_SALT_ROUNDS: "10",
+  // Server (.env)
+  NODE_ENV: "development", PORT: "5000", SOCKET_PORT: "5001",
+  JWT_ACCESS_EXPIRES: "365d", JWT_REFRESH_EXPIRES: "365d",
+  SOCKET_CORS_ORIGIN: "*", REDIS_ENABLED: "false", BULLMQ_ENABLED: "false",
+};
+
 const fieldOf = (key) => FIELDS[key] || { label: key };
 
 /* ───────────────────────────── .env text helpers ───────────────────────────── */
@@ -331,8 +353,9 @@ function StatusPill({ status }) {
     set: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30",
     empty: "bg-slate-50 text-slate-500 ring-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-700",
     locked: "bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
+    default: "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30",
   };
-  const label = { edited: "Edited", set: "Set", empty: "Not set", locked: "Read-only" }[status];
+  const label = { edited: "Edited", set: "Set", empty: "Not set", locked: "Read-only", default: "Default" }[status];
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${styles[status]}`}>
       {status === "set" && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
@@ -343,12 +366,12 @@ function StatusPill({ status }) {
   );
 }
 
-function Field({ envKey, value, original, isSet, masked, readOnly, onChange, onUndo, onClear }) {
+function Field({ envKey, value, original, isSet, masked, readOnly, usingDefault, onChange, onUndo, onClear }) {
   const meta = fieldOf(envKey);
   const [reveal, setReveal] = useState(false);
   const type = meta.type || "text";
   const edited = value !== original;
-  const status = readOnly ? "locked" : edited ? "edited" : (isSet || value) ? "set" : "empty";
+  const status = readOnly ? "locked" : edited ? "edited" : usingDefault ? "default" : (isSet || value) ? "set" : "empty";
   const placeholder = masked ? `${masked}  ·  type to replace` : meta.ph ? `e.g. ${meta.ph}` : "Not set";
 
   let jsonError = "";
@@ -725,6 +748,11 @@ export default function EnvManagements() {
   const [canManageServer, setCanManageServer] = useState(false); // SUPER_ADMIN only
   // Real secret values of Backend/.env, loaded only when the "Full backend env" view opens
   const [serverSecrets, setServerSecrets] = useState({});
+  // Keys whose input is pre-filled with the default (not stored anywhere yet)
+  const [defaultKeys, setDefaultKeys] = useState(new Set());
+  // Collapsible sections (VoIP, voice calls) start closed
+  const [openSections, setOpenSections] = useState(new Set());
+  const toggleSection = (id) => setOpenSections((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const fetchAll = async () => {
     try {
@@ -740,11 +768,24 @@ export default function EnvManagements() {
       setCanManageServer(Boolean(serverRes));
       const dbData = dbRes?.data?.data || {};
       const values = {};
-      DB_KEYS.forEach((k) => { values[k] = String(dbData[k]?.value ?? ""); });
+      const fromDefault = new Set();
+      DB_KEYS.forEach((k) => {
+        const stored = String(dbData[k]?.value ?? "");
+        if (stored === "" && FIELD_DEFAULTS[k] !== undefined) { values[k] = FIELD_DEFAULTS[k]; fromDefault.add(k); }
+        else values[k] = stored;
+      });
       setDbOriginal(values);
       setDbDraft(values);
 
       const serverData = serverRes?.data?.data || {};
+      // Keys not in .env show their default (secrets are never pre-filled)
+      Object.entries(serverData).forEach(([k, v]) => {
+        if (!v?.isSet && !v?.isSecret && String(v?.value ?? "") === "" && FIELD_DEFAULTS[k] !== undefined) {
+          serverData[k] = { ...v, value: FIELD_DEFAULTS[k] };
+          fromDefault.add(k);
+        }
+      });
+      setDefaultKeys(fromDefault);
       setServer(serverData);
       const sv = {};
       Object.entries(serverData).forEach(([k, v]) => { sv[k] = String(v?.value ?? ""); });
@@ -1061,10 +1102,15 @@ export default function EnvManagements() {
             const shownKeys = sectionKeys(s);
             const setCount = shownKeys.filter((k) => isFieldSet(s, k)).length;
             const Icon = s.icon;
+            const isOpen = !s.collapsible || Boolean(query) || openSections.has(s.id);
+            const toggleOn = s.toggleKey ? /^(true|1|yes|on)$/i.test(String(dbDraft[s.toggleKey] ?? "").trim()) : false;
             return (
               <section key={s.id} className="space-y-3">
-                {/* Section heading */}
-                <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-slate-900 pb-3 dark:border-slate-200">
+                {/* Section heading (click to open / close for collapsible sections) */}
+                <div
+                  {...(s.collapsible ? { onClick: () => toggleSection(s.id) } : {})}
+                  className={`flex flex-wrap items-end justify-between gap-3 border-b-2 border-slate-900 pb-3 dark:border-slate-200 ${s.collapsible ? "cursor-pointer select-none" : ""}`}
+                >
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900">
                       <Icon className="h-5 w-5" />
@@ -1082,7 +1128,27 @@ export default function EnvManagements() {
                   <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">
                     <span className="font-semibold text-slate-900 dark:text-white">{setCount}</span> / {shownKeys.length} set
                   </span>
+                  {s.collapsible && (
+                    <span className="flex items-center gap-2">
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${toggleOn ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"}`}>
+                        {toggleOn ? "On" : "Off"}
+                      </span>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        aria-label={`${isOpen ? "Close" : "Open"} ${s.title}`}
+                        onClick={(e) => { e.stopPropagation(); toggleSection(s.id); }}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold shadow-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${isOpen ? "border-slate-900 bg-slate-900 text-white hover:bg-slate-700 dark:border-slate-200 dark:bg-slate-200 dark:text-slate-900 dark:hover:bg-slate-300" : "border-slate-300 bg-white text-slate-800 hover:border-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"}`}
+                      >
+                        {isOpen ? "Close" : "Open"}
+                        <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                      </button>
+                    </span>
+                  )}
                 </div>
+
+                {isOpen && (
+                <div className="space-y-3">
 
                 {isServer && (
                   <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
@@ -1128,6 +1194,7 @@ export default function EnvManagements() {
                             <Field
                               key={k}
                               envKey={k}
+                              usingDefault={defaultKeys.has(k)}
                               value={serverDraft[k] ?? ""}
                               original={serverOriginal[k] ?? ""}
                               isSet={server[k]?.isSet}
@@ -1147,6 +1214,7 @@ export default function EnvManagements() {
                       <Field
                         key={k}
                         envKey={k}
+                        usingDefault={defaultKeys.has(k)}
                         value={dbDraft[k] ?? ""}
                         original={dbOriginal[k] ?? ""}
                         onChange={(v) => setDbDraft((d) => ({ ...d, [k]: v }))}
@@ -1155,6 +1223,8 @@ export default function EnvManagements() {
                       />
                     ))}
                   </div>
+                )}
+                </div>
                 )}
               </section>
             );
