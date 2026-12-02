@@ -11,14 +11,6 @@ import { FoodExploreIcon } from '../models/exploreIcon.model.js';
 import { sendResponse, sendError } from '../../../../utils/response.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 
-const isFranchiseRole = (req) => String(req.user?.role || '').toUpperCase() === 'FRANCHISE_OWNER' || Boolean(req.franchise);
-
-const getFranchiseZoneId = (req) => {
-    const raw = req.franchise?.zoneId || req.zoneId;
-    if (!raw) return null;
-    return typeof raw === 'object' && raw._id ? String(raw._id) : String(raw);
-};
-
 /** Normalize item for frontend: expose link, order, and imageUrl (alias for iconUrl) */
 const toItem = (doc) => {
     if (!doc) return doc;
@@ -26,34 +18,15 @@ const toItem = (doc) => {
     return { ...rest, iconUrl, imageUrl: iconUrl, link: targetPath, order: sortOrder };
 };
 
-const verifyIconOwnership = async (id, req) => {
-    if (!isFranchiseRole(req)) return { allowed: true };
-    const fZoneId = getFranchiseZoneId(req);
-    const icon = await FoodExploreIcon.findById(id).select('zoneId').lean();
-    if (!icon) return { allowed: true, notFound: true };
-    const iconZone = icon.zoneId ? String(icon.zoneId) : null;
-    if (iconZone !== String(fZoneId)) {
-        return { allowed: false };
-    }
-    return { allowed: true };
-};
-
 export const listExploreMoreController = async (req, res, next) => {
     try {
-        const isFranchise = isFranchiseRole(req);
-        const fZoneId = getFranchiseZoneId(req);
-
         const filter = {};
-        if (isFranchise && fZoneId && mongoose.Types.ObjectId.isValid(fZoneId)) {
-            filter.zoneId = new mongoose.Types.ObjectId(fZoneId);
-        } else {
-            const zoneId = req.zoneId || req.query.zoneId;
-            if (zoneId && zoneId !== 'all') {
-                if (zoneId === 'global') {
-                    filter.$or = [{ zoneId: null }, { zoneId: { $exists: false } }];
-                } else if (mongoose.Types.ObjectId.isValid(zoneId)) {
-                    filter.zoneId = new mongoose.Types.ObjectId(zoneId);
-                }
+        const zoneId = req.zoneId || req.query.zoneId;
+        if (zoneId && zoneId !== 'all') {
+            if (zoneId === 'global') {
+                filter.$or = [{ zoneId: null }, { zoneId: { $exists: false } }];
+            } else if (mongoose.Types.ObjectId.isValid(zoneId)) {
+                filter.zoneId = new mongoose.Types.ObjectId(zoneId);
             }
         }
 
@@ -78,21 +51,11 @@ export const createExploreMoreController = async (req, res, next) => {
             throw new ValidationError('Label is required');
         }
 
-        const isFranchise = isFranchiseRole(req);
-        const fZoneId = getFranchiseZoneId(req);
-
         let resolvedZoneId = null;
-        if (isFranchise) {
-            if (!fZoneId || !mongoose.Types.ObjectId.isValid(fZoneId)) {
-                return sendError(res, 403, 'Franchise does not have a valid assigned zone');
-            }
-            resolvedZoneId = fZoneId;
-        } else {
-            const rawZoneId = (req.body.zoneId && req.body.zoneId !== "null" && req.body.zoneId !== "undefined" && req.body.zoneId !== "global")
-                ? req.body.zoneId
-                : null;
-            resolvedZoneId = (rawZoneId && mongoose.Types.ObjectId.isValid(rawZoneId)) ? rawZoneId : null;
-        }
+        const rawZoneId = (req.body.zoneId && req.body.zoneId !== "null" && req.body.zoneId !== "undefined" && req.body.zoneId !== "global")
+            ? req.body.zoneId
+            : null;
+        resolvedZoneId = (rawZoneId && mongoose.Types.ObjectId.isValid(rawZoneId)) ? rawZoneId : null;
 
         const created = await createExploreIcon(file, { label, link, zoneId: resolvedZoneId });
         return sendResponse(res, 201, 'Explore more item created successfully', toItem(created));
@@ -108,10 +71,6 @@ export const updateExploreMoreController = async (req, res, next) => {
             throw new ValidationError('Item id is required');
         }
 
-        const check = await verifyIconOwnership(id, req);
-        if (!check.allowed) {
-            return sendError(res, 403, 'You can only modify items belonging to your assigned zone');
-        }
 
         const payload = {
             file: req.file,
@@ -136,10 +95,6 @@ export const deleteExploreMoreController = async (req, res, next) => {
             throw new ValidationError('Item id is required');
         }
 
-        const check = await verifyIconOwnership(id, req);
-        if (!check.allowed) {
-            return sendError(res, 403, 'You can only delete items belonging to your assigned zone');
-        }
 
         const result = await deleteExploreIcon(id);
         return sendResponse(
@@ -161,10 +116,6 @@ export const toggleExploreMoreStatusController = async (req, res, next) => {
             throw new ValidationError('Item id is required');
         }
 
-        const check = await verifyIconOwnership(id, req);
-        if (!check.allowed) {
-            return sendError(res, 403, 'You can only modify items belonging to your assigned zone');
-        }
 
         const updated = await toggleExploreIconStatus(id);
         if (!updated) {
@@ -191,10 +142,6 @@ export const updateExploreMoreOrderController = async (req, res, next) => {
             throw new ValidationError('order must be a number');
         }
 
-        const check = await verifyIconOwnership(id, req);
-        if (!check.allowed) {
-            return sendError(res, 403, 'You can only modify items belonging to your assigned zone');
-        }
 
         const updated = await updateExploreIconOrder(id, num);
         if (!updated) {

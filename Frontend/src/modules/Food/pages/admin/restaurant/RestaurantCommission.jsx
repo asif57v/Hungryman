@@ -8,7 +8,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { adminAPI } from "@food/api"
 import { API_BASE_URL } from "@food/api/config"
 import { toast } from "sonner"
-import { isFranchiseSession } from "@food/utils/adminSidebarMenu"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -430,9 +429,8 @@ export default function RestaurantCommission() {
             </div>
           </div>
 
-          {/* Global Configurations Section (HQ Admin only) */}
-          {!isFranchiseSession() && (
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-5 mb-6">
+          {/* Global Configurations Section */}
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-5 mb-6">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
                   <Percent className="w-4 h-4 text-blue-600" />
@@ -538,7 +536,6 @@ export default function RestaurantCommission() {
                 </button>
               </div>
             </div>
-          )}
 
           <div className="mb-4 flex items-center gap-3">
             <div className="relative flex-1 sm:flex-initial min-w-[250px]">

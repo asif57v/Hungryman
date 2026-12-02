@@ -46,7 +46,7 @@ export default function SignupStep1() {
   const [zones, setZones] = useState([])
   const [zonesLoading, setZonesLoading] = useState(true)
 
-  // Service zone decides which city (franchise or HQ) manages this rider.
+  // Service zone the rider works in.
   useEffect(() => {
     let cancelled = false
     zoneAPI.getPublicZones()

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { adminAPI } from "@food/api"
-import { isFranchiseSession } from "@food/utils/adminSidebarMenu"
 import { ArrowLeft, Loader2, DollarSign, ChevronDown, ChevronUp } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { toast } from "sonner"
@@ -9,7 +8,6 @@ import { toast } from "sonner"
 export default function AdminEarningReport() {
   const location = useLocation()
   const navigate = useNavigate()
-  const isFranchise = isFranchiseSession() || location.pathname?.startsWith("/franchise")
   
   const [transactions, setTransactions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -91,7 +89,7 @@ export default function AdminEarningReport() {
       <div className="p-2 lg:p-3 bg-slate-50 min-h-screen flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-          <p className="text-gray-600">Loading {isFranchise ? "franchise" : "admin"} earning details...</p>
+          <p className="text-gray-600">Loading admin earning details...</p>
         </div>
       </div>
     )
@@ -114,7 +112,7 @@ export default function AdminEarningReport() {
               <div className="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center">
                 <DollarSign className="w-4 h-4 text-green-600" />
               </div>
-              <h1 className="text-xl font-bold text-slate-900">{isFranchise ? "Franchise Earning Breakdown" : "Admin Earning Breakdown"}</h1>
+              <h1 className="text-xl font-bold text-slate-900">Admin Earning Breakdown</h1>
             </div>
           </div>
           <div className="text-sm font-medium text-slate-500">
@@ -141,8 +139,7 @@ export default function AdminEarningReport() {
                     <th className="px-6 py-4">Restaurant</th>
                     <th className="px-6 py-4">Status</th>
                     <th className="px-6 py-4 text-right">Customer Paid</th>
-                    <th className="px-6 py-4 text-right">HQ Earning</th>
-                    <th className="px-6 py-4 text-right">Franchise Earning</th>
+                    <th className="px-6 py-4 text-right">Admin Earning</th>
                     <th className="px-6 py-4 text-right">Restaurant Payout</th>
                     <th className="px-6 py-4 text-center">Action</th>
                   </tr>
@@ -157,9 +154,7 @@ export default function AdminEarningReport() {
                     const couponDiscount = Number(e.discount || 0)
                     const restaurantCommission = Number(e.restaurantCommission || 0)
                     const restaurantDeductions = restaurantCommission + Number(taxes.gstOnItem || 0) + Number(taxes.gstOnCommission || 0) + Number(e.paymentGatewayFee || 0) + Number(taxes.tcs || 0)
-                    const franchise = tx.franchise
-                    const franchiseCoupon = Math.max(0, couponDiscount - Number(e.hqCouponCost || 0))
-                    const splitTotal = Number(e.restaurantShare || 0) + Number(e.riderShare || 0) + Number(e.franchiseEarning || 0) + Number(e.hqEarning || 0) + Number(taxes.total || 0) + Number(e.paymentGatewayFee || 0)
+                    const splitTotal = Number(e.restaurantShare || 0) + Number(e.riderShare || 0) + Number(e.adminEarning || 0) + Number(taxes.total || 0) + Number(e.paymentGatewayFee || 0)
                     const isExpanded = !!expandedCards[tx.id]
                     const line = (label, value, { minus = false, bold = false, muted = false } = {}) => (
                       <div className="flex items-center justify-between">
@@ -176,7 +171,6 @@ export default function AdminEarningReport() {
                           <td className="px-6 py-4 font-bold text-slate-900">#{tx.orderId}</td>
                           <td className="px-6 py-4 text-slate-600 font-medium">
                             <div>{tx.restaurant}</div>
-                            <div className="text-[11px] text-slate-400">{franchise ? franchise.name : "HQ zone"}</div>
                           </td>
                           <td className="px-6 py-4">
                             <span className="px-2.5 py-1 bg-green-100 text-green-700 text-[10px] font-bold uppercase rounded-full tracking-wide">
@@ -184,8 +178,7 @@ export default function AdminEarningReport() {
                             </span>
                           </td>
                           <td className="px-6 py-4 text-right font-semibold text-slate-900">{formatMoney(tx.orderAmount)}</td>
-                          <td className="px-6 py-4 text-right font-bold text-emerald-600">{formatMoney(e.hqEarning)}</td>
-                          <td className="px-6 py-4 text-right font-bold text-teal-600">{franchise ? formatMoney(e.franchiseEarning) : "-"}</td>
+                          <td className="px-6 py-4 text-right font-bold text-emerald-600">{formatMoney(e.adminEarning)}</td>
                           <td className="px-6 py-4 text-right font-bold text-blue-600">{formatMoney(e.restaurantShare)}</td>
                           <td className="px-6 py-4 text-center">
                             <button
@@ -198,7 +191,7 @@ export default function AdminEarningReport() {
                         </tr>
                         {isExpanded && (
                           <tr>
-                            <td colSpan="8" className="p-0 bg-slate-50/50 border-b-2 border-slate-200">
+                            <td colSpan="7" className="p-0 bg-slate-50/50 border-b-2 border-slate-200">
                               <motion.div
                                 initial={{ opacity: 0, height: 0 }}
                                 animate={{ opacity: 1, height: "auto" }}
@@ -231,19 +224,12 @@ export default function AdminEarningReport() {
                                     {line("Restaurant", e.restaurantShare)}
                                     {line("Delivery boy", e.riderShare)}
                                     <p className="text-[11px] leading-relaxed text-gray-500">
-                                      Platform earning = delivery {formatMoney(e.deliveryFee)} + platform {formatMoney(e.platformFee)} + commission {formatMoney(restaurantCommission)} - rider {formatMoney(e.riderShare)}
-                                      {franchiseCoupon > 0 ? ` - franchise coupon ${formatMoney(franchiseCoupon)}` : ""} = {formatMoney(e.platformEarning)}
+                                      Platform earning = delivery {formatMoney(e.deliveryFee)} + platform {formatMoney(e.platformFee)} + commission {formatMoney(restaurantCommission)} - rider {formatMoney(e.riderShare)} = {formatMoney(e.platformEarning)}
                                     </p>
-                                    {franchise && line(`Franchise (${franchise.name})`, e.franchiseEarning)}
-                                    {line(
-                                      franchise
-                                        ? `HQ commission (${franchise.revenueModel === "COMMISSION" ? `${franchise.commissionPercent}%` : "subscription, 0%"})`
-                                        : "HQ (platform earning)",
-                                      e.hqCommission,
-                                    )}
-                                    {Number(e.hqCouponCost || 0) > 0 && line("HQ-funded coupon", e.hqCouponCost, { minus: true, muted: true })}
-                                    {line("HQ earning", e.hqEarning, { bold: true })}
-                                    <div className="pt-1 text-[12px] font-semibold text-gray-700">Government (held by HQ)</div>
+                                    {line("Admin (platform earning)", e.platformEarning)}
+                                    {Number(e.couponCost || 0) > 0 && line("Coupon discount (admin funded)", e.couponCost, { minus: true, muted: true })}
+                                    {line("Admin earning", e.adminEarning, { bold: true })}
+                                    <div className="pt-1 text-[12px] font-semibold text-gray-700">Government (held by admin)</div>
                                     <div className="pl-3 border-l-2 border-emerald-100 space-y-2">
                                       {line("GST from customer", taxes.gstFromCustomer, { muted: true })}
                                       {Number(taxes.gstOnItem || 0) > 0 && line("GST on item", taxes.gstOnItem, { muted: true })}

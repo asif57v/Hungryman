@@ -52,10 +52,9 @@ import {
 } from "lucide-react"
 import { cn } from "@food/utils/utils"
 import { Input } from "@food/components/ui/input"
-import { adminSidebarMenu, menuForRole, isFranchiseRole } from "@food/utils/adminSidebarMenu"
+import { adminSidebarMenu } from "@food/utils/adminSidebarMenu"
 import { getCachedSettings, loadBusinessSettings } from "@food/utils/businessSettings"
 import { adminAPI } from "@food/api"
-import { useHqPaysPartners } from "@food/utils/hqPaysPartners"
 const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
 const debugError = (...args) => { }
@@ -114,7 +113,6 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
   const [searchQuery, setSearchQuery] = useState("")
   const [badges, setBadges] = useState({})
   const [adminUser, setAdminUser] = useState(null)
-  const hqPaysPartners = useHqPaysPartners({ refresh: true })
 
   useEffect(() => {
     const loadAdminUser = () => {
@@ -180,7 +178,7 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
 
     // CUSTOMER MANAGEMENT
     if (p.includes("contact-messages")) return badges.contactMessages || 0
-    if (p === "/admin/food/support-tickets" || p === "/franchise/food/support-tickets") return badges.userSupportTickets || 0
+    if (p === "/admin/food/support-tickets") return badges.userSupportTickets || 0
 
     // DELIVERYMAN MANAGEMENT
     if (l === "deliveryman") return (badges.deliveryPartners || 0) + (badges.earningAddons || 0) + cashLimitCount
@@ -191,14 +189,10 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
     if (p.includes("earning-addon-history")) return badges.earningAddons || 0
     if (p.includes("cash-limit-settlement")) return cashLimitCount
 
-    // FRANCHISE MANAGEMENT
-    if (p.includes("franchise-withdrawals")) return badges.franchiseWithdrawals || 0
-
     // MANAGE INQUIRY
     if (l === "manage inquiry") return badges.totalInquiries || 0
     if (p.includes("inquiries/restaurant")) return badges.restaurantInquiries || 0
     if (p.includes("inquiries/delivery")) return badges.deliveryInquiries || 0
-    if (p.includes("inquiries/franchise")) return badges.franchiseInquiries || 0
 
     // HELP & SUPPORT
     if (p.includes("safety-emergency-reports")) return badges.safetyReports || 0
@@ -347,7 +341,7 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
 
   // Filter menu items based on search query and sub-admin permissions
   const filteredMenuData = useMemo(() => {
-    const roleMenu = menuForRole(adminUser?.role, { hqPaysPartners })
+    const roleMenu = adminSidebarMenu
     let sourceMenu = roleMenu
 
     if (adminUser?.role === 'SUB_ADMIN') {
@@ -428,7 +422,7 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
     })
 
     return filtered
-  }, [searchQuery, adminUser, hqPaysPartners])
+  }, [searchQuery, adminUser])
 
   // Auto-expand sections with matches when searching
   useEffect(() => {
@@ -491,7 +485,7 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
     const matchesPath = (candidatePath) =>
       currentPath === candidatePath || currentPath.startsWith(`${candidatePath}/`)
 
-    if (["/admin", "/admin/food", "/franchise", "/franchise/food"].includes(targetPath)) {
+    if (["/admin", "/admin/food"].includes(targetPath)) {
       return currentPath === targetPath
     }
 
@@ -839,11 +833,11 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
             </div>
           </div>
 
-          {/* Panel Label: franchise owners use the same panel for their zone */}
+          {/* Panel Label */}
           {!isVisuallyCollapsed && (
             <div className="mb-3 animate-[slideIn_0.4s_ease-out_0.1s_both]">
               <h2 className="text-sm font-semibold text-neutral-300 uppercase tracking-wider text-left">
-                {isFranchiseRole(adminUser?.role) ? "Franchise Panel" : "Admin Panel"}
+                Admin Panel
               </h2>
             </div>
           )}

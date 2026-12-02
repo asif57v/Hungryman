@@ -5,7 +5,6 @@ import mongoose from 'mongoose';
 import { round2 } from '../../../../utils/money.js';
 import { sessionOpts } from '../../../../utils/dbTransaction.js';
 import * as financeService from './finance.service.js';
-import { FoodFranchise } from '../../franchise/models/franchise.model.js';
 
 const RESTAURANT_COMMISSION_CACHE_MS = 60 * 1000;
 let restaurantCommissionRulesCache = null;
@@ -84,24 +83,15 @@ export async function getRestaurantCommissionSnapshot(orderDoc) {
         null;
 
     if (!rule) {
-        // No restaurant-specific rule: a franchise default comes first, then the HQ global default.
-        const franchiseIdRaw = orderDoc?.franchiseId?._id ?? orderDoc?.franchiseId ?? null;
-        const franchise = franchiseIdRaw && mongoose.Types.ObjectId.isValid(String(franchiseIdRaw))
-            ? await FoodFranchise.findById(franchiseIdRaw).select('pricing.restaurantCommissionPercent').lean()
-            : null;
-        const franchisePercent = franchise?.pricing?.restaurantCommissionPercent;
-        if (franchisePercent !== null && franchisePercent !== undefined && Number.isFinite(Number(franchisePercent))) {
-            rule = { defaultCommission: { type: 'percentage', value: Number(franchisePercent) } };
-        } else {
-            const globalSettings = await FoodFeeSettings.findOne({ isActive: true }).sort({ createdAt: -1 }).lean() || {};
-            if (globalSettings.globalRestaurantCommission > 0) {
-                rule = {
-                    defaultCommission: {
-                        type: 'percentage',
-                        value: globalSettings.globalRestaurantCommission
-                    }
-                };
-            }
+        // No restaurant-specific rule: fall back to the global default commission.
+        const globalSettings = await FoodFeeSettings.findOne({ isActive: true }).sort({ createdAt: -1 }).lean() || {};
+        if (globalSettings.globalRestaurantCommission > 0) {
+            rule = {
+                defaultCommission: {
+                    type: 'percentage',
+                    value: globalSettings.globalRestaurantCommission
+                }
+            };
         }
     }
 

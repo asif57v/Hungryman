@@ -1,4 +1,3 @@
-import { isFranchiseSession } from "@food/utils/adminSidebarMenu"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@food/components/ui/card"
@@ -140,8 +139,6 @@ export default function AdminHome() {
   const deliveryFeeTotal = dashboardData?.deliveryFee?.total || 0
   const gstTotal = dashboardData?.gst?.total || 0
   const totalAdminEarnings = dashboardData?.totalAdminEarnings || 0
-  const franchiseEarningTotal = dashboardData?.franchiseOrders?.franchiseEarning || 0
-  const franchiseOrdersDelivered = dashboardData?.franchiseOrders?.delivered || 0
 
   // Additional stats
   const totalRestaurants = dashboardData?.restaurants?.total || 0
@@ -191,7 +188,7 @@ export default function AdminHome() {
         <div className="flex flex-col gap-4 border-b border-neutral-200 bg-linear-to-br from-white via-neutral-50 to-neutral-100 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
             <div>
-              <p className="text-xs uppercase tracking-[0.2em] text-neutral-500">{isFranchiseSession() ? "Franchise Overview" : "Admin Overview"}</p>
+              <p className="text-xs uppercase tracking-[0.2em] text-neutral-500">Admin Overview</p>
               <h1 className="text-2xl font-semibold text-neutral-900">Operations Command</h1>
             </div>
 
@@ -244,15 +241,6 @@ export default function AdminHome() {
                 icon={<ShoppingBag className="h-5 w-5 text-emerald-600" />}
                 accent="bg-emerald-200/40"
                 path="/admin/food/transaction-report"
-              />
-              {/* Franchise earning: what franchises keep from their delivered orders after HQ's commission */}
-              <MetricCard
-                title="Franchise earning"
-                value={formatCurrency(franchiseEarningTotal)}
-                helper={`${periodLabel} from ${franchiseOrdersDelivered} franchise orders`}
-                icon={<Building2 className="h-5 w-5 text-teal-600" />}
-                accent="bg-teal-200/40"
-                path={isFranchiseSession() ? "/admin/food/my-franchise/wallet" : "/admin/food/franchises"}
               />
               {/* 2. Commission earned */}
               <MetricCard

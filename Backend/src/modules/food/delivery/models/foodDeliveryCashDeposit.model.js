@@ -36,9 +36,6 @@ const foodDeliveryCashDepositSchema = new mongoose.Schema({
         ref: 'User'
     },
     adminNote: String,
-    /** HQ (default) or the rider's franchise. Only cash that reached HQ is credited to the franchise in settlement. */
-    collectedBy: { type: String, enum: ['HQ', 'FRANCHISE'], default: 'HQ' },
-    franchiseSettlementId: { type: mongoose.Schema.Types.ObjectId, ref: 'FoodFranchiseSettlement', default: null },
     adminSeen: {
         type: Boolean,
         default: false,
