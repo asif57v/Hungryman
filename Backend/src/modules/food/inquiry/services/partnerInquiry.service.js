@@ -15,7 +15,7 @@ const submitSchema = z.object({
     restaurantName: z.string().trim().max(120).optional().default(''),
     vehicleType: z.string().trim().optional().default('')
 }).superRefine((dto, ctx) => {
-    // Franchise and restaurant forms ask for the restaurant, the delivery form for the vehicle.
+    // The restaurant form asks for the restaurant, the delivery form for the vehicle.
     if (dto.type === 'delivery') {
         if (!VEHICLE_TYPES.includes(dto.vehicleType)) ctx.addIssue({ code: 'custom', message: 'Select your vehicle type' });
     } else if (dto.restaurantName.length < 2) {

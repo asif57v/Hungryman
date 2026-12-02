@@ -9,7 +9,7 @@ const handle = (fn) => async (req, res, next) => {
     }
 };
 
-/** Public: the form on /franchise/landingpage, /res/landingpage and /deli/landingpage. */
+/** Public: the form on /res/landingpage and /deli/landingpage. */
 export const submitInquiryController = handle(async (req, res) => {
     const inquiry = await inquiryService.submitInquiry(req.body);
     sendResponse(res, 201, 'Thank you! Our team will contact you soon.', { inquiry: { _id: inquiry._id, type: inquiry.type } });

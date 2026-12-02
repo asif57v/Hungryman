@@ -52,11 +52,6 @@ export default function MasterLandingPage() {
     restaurantAppIcon: settings?.restaurantAppIcon || "/images/cityfood_partner.png",
     restaurantAppUrl: settings?.restaurantAppLink || settings?.restaurantAppUrl || "/res/landingpage",
 
-    sellerAppTitle: settings?.sellerAppTitle || "hungryman franchise",
-    sellerAppDescription: settings?.sellerAppDesc || settings?.sellerAppDescription || "Join Hungryman as our exclusive city franchise partner & grow exponentially!",
-    sellerAppIcon: settings?.sellerAppIcon || "/images/cityfood_partner.png",
-    sellerAppUrl: settings?.sellerAppLink || settings?.sellerAppUrl || "/franchise/landingpage",
-
     deliveryAppTitle: settings?.deliveryAppTitle || "hungryman delivery",
     deliveryAppDescription: settings?.deliveryAppDesc || settings?.deliveryAppDescription || "Deliver with Hungryman & earn flexible daily income with zero hassle!",
     deliveryAppIcon: settings?.deliveryAppIcon || "/images/cityfood_delivery.png",
@@ -82,8 +77,6 @@ export default function MasterLandingPage() {
     col1Items: [
       { title: "Hungryman User", url: "/food/user" },
       { title: "Quick Delivery", url: "/deli/landingpage" },
-      // [FRANCHISE DISABLED]
-      // { title: "Franchise Network", url: "/franchise/landingpage" },
       { title: "Restaurant Onboarding", url: "/res/landingpage" },
       { title: "Feeding India", url: "#" },
       { title: "Investor Relations", url: "#" }
@@ -150,8 +143,6 @@ export default function MasterLandingPage() {
           >
             {[
               { label: "Home", path: null, icon: Home },
-              // [FRANCHISE DISABLED]
-              // { label: "Franchise", short: "Franchise", path: "/franchise/landingpage", icon: Store },
               { label: "Restaurant Partner", short: "Restaurant", path: "/res/landingpage", icon: UtensilsCrossed },
               { label: "Delivery Partner", short: "Delivery", path: "/deli/landingpage", icon: Bike },
             ].map(({ label, short, path, icon: Icon }) => (
@@ -640,26 +631,7 @@ export default function MasterLandingPage() {
               </div>
             </motion.div>
 
-            {/* Card 3: Hungryman Franchise */}
-            {/* [FRANCHISE DISABLED]
-            <motion.div
-              whileHover={{ y: -8 }}
-              onClick={() => handleAction(content.sellerAppUrl)}
-              className="bg-gradient-to-b from-[#fefce8] via-[#fffbeb] to-[#fef3c7]/30 rounded-[32px] p-7 border border-amber-200/60 shadow-[0_10px_30px_rgba(245,158,11,0.04)] hover:shadow-2xl transition-all duration-300 flex flex-col items-center text-center group h-full cursor-pointer"
-            >
-              <div className="w-28 h-28 rounded-3xl bg-white flex items-center justify-center shadow-xl shadow-amber-500/10 mb-6 group-hover:scale-105 transition-transform overflow-hidden p-2 border border-amber-100">
-                <img src={content.sellerAppIcon} alt={content.sellerAppTitle} className="w-full h-full object-contain" />
-              </div>
-              <h3 className="text-xl font-black text-gray-900 mb-2">{content.sellerAppTitle}</h3>
-              <p className="text-gray-500 font-medium text-xs sm:text-sm leading-relaxed mb-6">{content.sellerAppDescription}</p>
-              <div className="mt-auto flex items-center gap-1 text-xs font-bold text-gray-700 group-hover:text-amber-600 transition-colors">
-                <span>Check it out</span>
-                <span className="text-[10px]">▶</span>
-              </div>
-            </motion.div>
-            */}
-
-            {/* Card 4: Hungryman Delivery Partner */}
+            {/* Card 3: Hungryman Delivery Partner */}
             <motion.div
               whileHover={{ y: -8 }}
               onClick={() => handleAction(content.deliveryAppUrl)}

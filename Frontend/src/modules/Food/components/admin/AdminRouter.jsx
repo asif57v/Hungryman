@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
 import AdminLayout from "./AdminLayout";
 import Loader from "@food/components/Loader";
@@ -16,17 +16,6 @@ const OrderDetectDelivery = lazy(() => import("@food/pages/admin/OrderDetectDeli
 const Category = lazy(() => import("@food/pages/admin/categories/Category"));
 const FeeSettings = lazy(() => import("@food/pages/admin/fee-settings/FeeSettings"));
 const ReferralSettings = lazy(() => import("@food/pages/admin/referral-settings/ReferralSettings"));
-// Franchise Management (owner / super admin only)
-// [FRANCHISE DISABLED] const FranchiseList = lazy(() => import("@food/pages/admin/franchise/FranchiseList"));
-// [FRANCHISE DISABLED] const FranchiseForm = lazy(() => import("@food/pages/admin/franchise/FranchiseForm"));
-// [FRANCHISE DISABLED] const FranchiseDetail = lazy(() => import("@food/pages/admin/franchise/FranchiseDetail"));
-// [FRANCHISE DISABLED] const RidersWithoutZone = lazy(() => import("@food/pages/admin/franchise/RidersWithoutZone"));
-// [FRANCHISE DISABLED] const FranchiseWithdrawals = lazy(() => import("@food/pages/admin/franchise/FranchiseWithdrawals"));
-// Franchise owner's own pages (the owner uses this admin panel for its zone)
-// [FRANCHISE DISABLED] const MyFranchiseWallet = lazy(() => import("@food/pages/admin/myFranchise/Wallet"));
-// [FRANCHISE DISABLED] const MyFranchiseFees = lazy(() => import("@food/pages/admin/myFranchise/Fees"));
-// [FRANCHISE DISABLED] const MyFranchiseSettings = lazy(() => import("@food/pages/admin/myFranchise/FranchiseSettings"));
-// [FRANCHISE DISABLED] const MyFranchiseNotifyCustomers = lazy(() => import("@food/pages/admin/myFranchise/NotifyCustomers"));
 // Restaurant Management
 const ZoneSetup = lazy(() => import("@food/pages/admin/restaurant/ZoneSetup"));
 const ZoneRanking = lazy(() => import("@food/pages/admin/restaurant/ZoneRanking"));
@@ -157,8 +146,6 @@ const AdminSignup = lazy(() => import("@food/pages/admin/auth/AdminSignup"));
 const AdminForgotPassword = lazy(() => import("@food/pages/admin/auth/AdminForgotPassword"));
 
 export default function AdminRouter() {
-  // Mounted at /admin for HQ and at /franchise for franchise owners.
-  const base = useLocation().pathname.startsWith("/franchise") ? "/franchise" : "/admin";
   useEffect(() => {
     const manifestLink = document.querySelector('link[rel="manifest"]');
     const appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
@@ -179,15 +166,9 @@ export default function AdminRouter() {
       <Routes>
         {/* Protected Routes - With Layout */}
         {/* Admin Login - Same as earlier */}
-        {base === "/admin" ? (
-          <>
-            <Route path="login" element={<AdminLogin />} />
-            <Route path="forgot-password" element={<AdminForgotPassword />} />
-            <Route path="signup" element={<AdminSignup />} />
-          </>
-        ) : (
-          <Route path="signup" element={<Navigate to="/franchise/login" replace />} />
-        )}
+        <Route path="login" element={<AdminLogin />} />
+        <Route path="forgot-password" element={<AdminForgotPassword />} />
+        <Route path="signup" element={<AdminSignup />} />
 
         {/* Protected Routes - With Layout */}
         <Route
@@ -226,16 +207,6 @@ export default function AdminRouter() {
             <Route path="order-refunds/new" element={<NewRefundRequests />} />
 
             {/* RESTAURANT MANAGEMENT */}
-            {/* [FRANCHISE DISABLED] <Route path="franchises" element={<FranchiseList />} /> */}
-            {/* [FRANCHISE DISABLED] <Route path="franchises/add" element={<FranchiseForm />} /> */}
-            {/* [FRANCHISE DISABLED] <Route path="franchises/edit/:id" element={<FranchiseForm />} /> */}
-            {/* [FRANCHISE DISABLED] <Route path="franchises/riders-without-zone" element={<RidersWithoutZone />} /> */}
-            {/* [FRANCHISE DISABLED] <Route path="franchise-withdrawals" element={<FranchiseWithdrawals />} /> */}
-            {/* [FRANCHISE DISABLED] <Route path="my-franchise/wallet" element={<MyFranchiseWallet />} /> */}
-            {/* [FRANCHISE DISABLED] <Route path="my-franchise/fees" element={<MyFranchiseFees />} /> */}
-            {/* [FRANCHISE DISABLED] <Route path="my-franchise/settings" element={<MyFranchiseSettings />} /> */}
-            {/* [FRANCHISE DISABLED] <Route path="my-franchise/notify-customers" element={<MyFranchiseNotifyCustomers />} /> */}
-            {/* [FRANCHISE DISABLED] <Route path="franchises/:id" element={<FranchiseDetail />} /> */}
             <Route path="zone-setup" element={<ZoneSetup />} />
             <Route path="zone-ranking" element={<ZoneRanking />} />
             <Route path="zone-setup/map" element={<AllZonesMap />} />
@@ -280,7 +251,6 @@ export default function AdminRouter() {
             <Route path="safety-emergency-reports" element={<SafetyEmergencyReports />} />
             <Route path="inquiries/restaurant" element={<PartnerInquiries key="restaurant" type="restaurant" />} />
             <Route path="inquiries/delivery" element={<PartnerInquiries key="delivery" type="delivery" />} />
-            {/* [FRANCHISE DISABLED] <Route path="inquiries/franchise" element={<PartnerInquiries key="franchise" type="franchise" />} /> */}
             
             <Route path="customers" element={<Customers />} />
             <Route path="support-tickets" element={<SupportTickets />} />
@@ -385,7 +355,7 @@ export default function AdminRouter() {
         </Route>
 
         {/* Redirect unknown admin routes to food admin */}
-        <Route path="*" element={<Navigate to={`${base}/food`} replace />} />
+        <Route path="*" element={<Navigate to="/admin/food" replace />} />
       </Routes>
     </Suspense>
   );

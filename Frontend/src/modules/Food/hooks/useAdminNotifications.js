@@ -228,25 +228,6 @@ const mapPartnerInquiries = (response) => {
   }));
 };
 
-const mapFranchiseWithdrawals = (response) => {
-  const payload = response?.data?.data;
-  const rows = Array.isArray(payload) ? payload : payload?.withdrawals || [];
-
-  return (Array.isArray(rows) ? rows : [])
-    .filter((item) => String(item?.status || "").toLowerCase() === "pending")
-    .map((item) => ({
-      id: `withdrawal-franchise-${String(item?._id || item?.id || "")}`,
-      title: "Franchise Withdrawal Request",
-      message: `${item?.franchiseId?.name || "Franchise"} requested withdrawal of ₹${item?.amount || 0}.`,
-      type: "withdrawal",
-      category: "franchise_withdrawal",
-      path: "/admin/food/franchise-withdrawals",
-      createdAt: item?.createdAt,
-      timeLabel: toDateLabel(item?.createdAt),
-      metaLabel: joinMeta(item?.franchiseId?.name, `₹${item?.amount || 0}`),
-    }));
-};
-
 export default function useAdminNotifications(options = {}) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(Boolean(options?.autoload !== false));
@@ -265,7 +246,6 @@ export default function useAdminNotifications(options = {}) {
         fssaiExpiredRes,
         cashSettlementsRes,
         inquiriesRes,
-        franchiseWithdrawalsRes,
       ] = await Promise.allSettled([
         adminAPI.getPendingRestaurants(),
         adminAPI.getDeliveryPartnerJoinRequests({ page: 1, limit: 50 }),
@@ -275,7 +255,6 @@ export default function useAdminNotifications(options = {}) {
         adminAPI.getExpiredFssaiNotifications(),
         adminAPI.getCashLimitSettlements({ page: 1, limit: 30 }),
         adminAPI.getInquiries({ status: "new", limit: 30 }),
-        adminAPI.getFranchiseWithdrawals({ status: "pending" }),
       ]);
 
       const val = (r) => (r.status === "fulfilled" ? r.value : null);
@@ -294,7 +273,6 @@ export default function useAdminNotifications(options = {}) {
         ...mapExpiredFssai(val(fssaiExpiredRes)),
         ...mapCashLimitSettlements(val(cashSettlementsRes)),
         ...mapPartnerInquiries(val(inquiriesRes)),
-        ...mapFranchiseWithdrawals(val(franchiseWithdrawalsRes)),
       ])
         .filter((item) => !dismissed.has(item.id))
         .sort((a, b) => toDateValue(b.createdAt) - toDateValue(a.createdAt));

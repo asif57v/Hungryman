@@ -33,7 +33,7 @@ const deliveryPartnerSchema = new mongoose.Schema(
         state: {
             type: String
         },
-        /** Service zone chosen at registration; decides which franchise (or HQ) manages this rider. */
+        /** Service zone chosen at registration. */
         zoneId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'FoodZone',

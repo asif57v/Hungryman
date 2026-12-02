@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { Plus, Edit, Trash2, GripVertical, Image as ImageIcon, Video, Loader2, Play, Store, MapPin } from "lucide-react";
 import api from "@food/api";
 import { getModuleToken } from "@food/utils/auth";
-import { isFranchiseSession } from "@food/utils/adminSidebarMenu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@food/components/ui/dialog";
 import { Input } from "@food/components/ui/input";
 import { Label } from "@food/components/ui/label";
@@ -21,17 +20,10 @@ const getAuthConfig = (additionalConfig = {}) => {
 };
 
 export default function AppIntroAds() {
-  const isFranchise = isFranchiseSession();
-  const adminUser = JSON.parse(localStorage.getItem("admin_user") || "null");
-  const franchiseZoneObj = adminUser?.franchise?.zone || adminUser?.franchise?.zoneId;
-  const franchiseZoneId = (typeof franchiseZoneObj === 'object' ? franchiseZoneObj?._id : franchiseZoneObj) || adminUser?.franchise?.zoneId?._id || adminUser?.zoneId || "";
-  const franchiseZoneName = (typeof franchiseZoneObj === 'object' ? franchiseZoneObj?.name : "") || "Assigned Zone";
-  const franchiseZone = franchiseZoneId ? { _id: String(franchiseZoneId), name: franchiseZoneName } : null;
-
   const [ads, setAds] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
   const [zones, setZones] = useState([]);
-  const [selectedZoneFilter, setSelectedZoneFilter] = useState(isFranchise ? franchiseZoneId : "all");
+  const [selectedZoneFilter, setSelectedZoneFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("intro"); // 'intro' or 'ad'
 
@@ -45,7 +37,7 @@ export default function AppIntroAds() {
     type: "intro",
     isActive: true,
     restaurantId: "",
-    zoneId: isFranchise ? franchiseZoneId : "",
+    zoneId: "",
   });
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -59,19 +51,6 @@ export default function AppIntroAds() {
     fetchAds();
     fetchRestaurants();
     fetchZones();
-
-    const handleAuthChange = () => {
-      const updatedUser = JSON.parse(localStorage.getItem("admin_user") || "null");
-      const zObj = updatedUser?.franchise?.zone || updatedUser?.franchise?.zoneId;
-      const zId = (typeof zObj === 'object' ? zObj?._id : zObj) || updatedUser?.franchise?.zoneId?._id || updatedUser?.zoneId || "";
-      if (zId && isFranchise) {
-        setSelectedZoneFilter(zId);
-        setFormData(prev => ({ ...prev, zoneId: zId }));
-        fetchAds(zId);
-      }
-    };
-    window.addEventListener('adminAuthChanged', handleAuthChange);
-    return () => window.removeEventListener('adminAuthChanged', handleAuthChange);
   }, []);
 
   const fetchZones = async () => {
@@ -99,7 +78,7 @@ export default function AppIntroAds() {
   const fetchAds = async (zoneFilter = selectedZoneFilter) => {
     try {
       setLoading(true);
-      const targetZone = isFranchise ? (franchiseZoneId || "") : (zoneFilter && zoneFilter !== "all" ? zoneFilter : "");
+      const targetZone = (zoneFilter && zoneFilter !== "all" ? zoneFilter : "");
       const query = targetZone ? `?zoneId=${targetZone}` : "";
       const res = await api.get(`/food/admin/app-intro-ads${query}`, getAuthConfig());
       if (res.data?.success) {
@@ -123,7 +102,7 @@ export default function AppIntroAds() {
         type: ad.type || "intro",
         isActive: ad.isActive,
         restaurantId: ad.restaurantId?._id || ad.restaurantId || "",
-        zoneId: isFranchise ? (franchiseZoneId || "") : (ad.zoneId?._id || ad.zoneId || ""),
+        zoneId: (ad.zoneId?._id || ad.zoneId || ""),
       });
       setPreviewUrl(getMediaUrl(ad.mediaUrl || ""));
       setSelectedFile(null);
@@ -136,7 +115,7 @@ export default function AppIntroAds() {
         type: tab,
         isActive: true,
         restaurantId: "",
-        zoneId: isFranchise ? (franchiseZoneId || "") : (selectedZoneFilter !== "all" && selectedZoneFilter !== "global" ? selectedZoneFilter : ""),
+        zoneId: (selectedZoneFilter !== "all" && selectedZoneFilter !== "global" ? selectedZoneFilter : ""),
       });
       setPreviewUrl("");
       setSelectedFile(null);
@@ -181,7 +160,7 @@ export default function AppIntroAds() {
       setIsSaving(true);
       setError("");
 
-      const resolvedSubmitZoneId = isFranchise ? (franchiseZoneId || "") : (formData.zoneId || "");
+      const resolvedSubmitZoneId = (formData.zoneId || "");
 
       const submitData = new FormData();
       submitData.append("title", formData.title);
@@ -275,18 +254,11 @@ export default function AppIntroAds() {
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold text-slate-900">App Intro & Ads</h1>
-              {isFranchise && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                  <MapPin className="w-3.5 h-3.5" />
-                  Zone: {franchiseZone?.name || "Assigned Zone"}
-                </span>
-              )}
             </div>
             <p className="text-sm text-slate-500 mt-1">Manage welcome screens and promotional ads that appear when users open the app.</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {!isFranchise && (
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Zone:</span>
                 <select
@@ -307,7 +279,6 @@ export default function AppIntroAds() {
                   ))}
                 </select>
               </div>
-            )}
 
             <button
               onClick={() => handleOpenModal(null, activeTab)}
@@ -510,12 +481,6 @@ export default function AppIntroAds() {
 
             <div>
               <Label>Target Zone</Label>
-              {isFranchise ? (
-                <div className="mt-1 p-2.5 bg-emerald-50 border border-emerald-200 rounded-md flex items-center justify-between text-sm">
-                  <span className="font-semibold text-emerald-900">{franchiseZone?.name || "Assigned Franchise Zone"}</span>
-                  <span className="text-xs text-emerald-600 font-medium bg-emerald-100 px-2 py-0.5 rounded">Locked to Franchise</span>
-                </div>
-              ) : (
                 <select
                   value={formData.zoneId}
                   onChange={(e) => setFormData({ ...formData, zoneId: e.target.value })}
@@ -528,11 +493,8 @@ export default function AppIntroAds() {
                     </option>
                   ))}
                 </select>
-              )}
               <p className="text-xs text-slate-500 mt-1">
-                {isFranchise
-                  ? "This screen will be displayed only to users in your franchise zone."
-                  : "Choose a specific zone or 'Global (All Zones)' to show across all locations."}
+                Choose a specific zone or 'Global (All Zones)' to show across all locations.
               </p>
             </div>
 

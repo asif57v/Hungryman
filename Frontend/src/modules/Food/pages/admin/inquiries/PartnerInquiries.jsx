@@ -3,11 +3,10 @@ import { Loader2, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { adminAPI } from "@food/api"
 
-/** Admin > Manage Inquiry: forms sent from the franchise / restaurant / delivery landing pages. */
+/** Admin > Manage Inquiry: forms sent from the restaurant / delivery landing pages. */
 const TITLES = {
   restaurant: { title: "Restaurant Inquiries", page: "/res/landingpage" },
   delivery: { title: "Delivery Inquiries", page: "/deli/landingpage" },
-  franchise: { title: "Franchise Inquiries", page: "/franchise/landingpage" },
 }
 
 const STATUSES = [
@@ -148,7 +147,7 @@ export default function PartnerInquiries({ type = "restaurant" }) {
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Mobile</th>
                 <th className="px-4 py-3">City</th>
-                <th className="px-4 py-3">{type === "delivery" ? "Vehicle" : type === "franchise" ? "Franchise Name" : "Restaurant Name"}</th>
+                <th className="px-4 py-3">{type === "delivery" ? "Vehicle" : "Restaurant Name"}</th>
                 <th className="px-4 py-3">Received</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>

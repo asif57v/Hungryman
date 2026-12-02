@@ -47,7 +47,6 @@ import { adminAPI } from "@food/api";
 import { clearModuleAuth } from "@food/utils/auth";
 import { getCachedSettings, loadBusinessSettings, setCachedSettings } from "@food/utils/businessSettings";
 import useAdminNotifications from "@food/hooks/useAdminNotifications";
-import { isFranchiseSession } from "@food/utils/adminSidebarMenu";
 const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
 const debugError = (...args) => { }
@@ -266,8 +265,7 @@ export default function AdminNavbar({ onMenuClick }) {
 
   // Handle logout
   const handleLogout = async () => {
-    // Read the role before the session is cleared: franchise owners go back to their own login.
-    const loginPath = isFranchiseSession() ? "/franchise/login" : "/admin/login";
+    const loginPath = "/admin/login";
     try {
       // Call backend logout API to clear refresh token cookie
       try {
@@ -358,8 +356,7 @@ export default function AdminNavbar({ onMenuClick }) {
               </span>
             </div>
 
-            {/* Maintenance Mode Quick Toggle (platform-wide, so HQ only) */}
-            {!isFranchiseSession() && (
+            {/* Maintenance Mode Quick Toggle */}
             <div className="flex items-center pl-1 sm:pl-3 border-l border-neutral-200 ml-1 sm:ml-2">
               <button
                 type="button"
@@ -427,7 +424,6 @@ export default function AdminNavbar({ onMenuClick }) {
                 </div>
               </button>
             </div>
-            )}
           </div>
 
           {/* Center: Search Bar */}
@@ -538,7 +534,7 @@ export default function AdminNavbar({ onMenuClick }) {
 
                   <div className="hidden md:block">
                     <p className="text-sm font-medium text-neutral-900">
-                      {adminData?.name || (adminData?.role === "FRANCHISE_OWNER" ? "Franchise Owner" : "Admin User")}
+                      {adminData?.name || "Admin User"}
                     </p>
                     <p className="text-xs text-neutral-500">
                       {adminData?.email
@@ -585,7 +581,7 @@ export default function AdminNavbar({ onMenuClick }) {
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-neutral-900">
-                        {adminData?.name || (adminData?.role === "FRANCHISE_OWNER" ? "Franchise Owner" : "Admin User")}
+                        {adminData?.name || "Admin User"}
                       </p>
                       <p className="text-xs text-neutral-500">
                         {adminData?.email

@@ -1,6 +1,4 @@
-import { recordHqPaidWithdrawal, splitOrderEarnings } from '../../franchise/services/franchiseFinance.service.js';
-import { getFranchiseScope } from '../../../../core/franchiseScope/franchiseScope.js';
-import { HQ_SHARE_EXPR, FRANCHISE_GROSS_EXPR } from '../../franchise/services/franchise.service.js';
+import { splitOrderEarnings } from '../../orders/services/orderEarnings.js';
 import mongoose from 'mongoose';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
@@ -41,7 +39,6 @@ import { transitionWithdrawal } from '../../../../core/payments/payoutTransition
 import { withTransaction, sessionOpts } from '../../../../utils/dbTransaction.js';
 import { round2, gtMoney, isPositiveMoney } from '../../../../utils/money.js';
 import { FoodDeliveryCashDeposit } from '../../delivery/models/foodDeliveryCashDeposit.model.js';
-import { FoodFranchiseWithdrawal } from '../../franchise/models/franchiseWithdrawal.model.js';
 import { FoodPartnerInquiry } from '../../inquiry/models/partnerInquiry.model.js';
 import { getDeliveryMultiOrderSettings, ACTIVE_DELIVERY_ORDER_STATUSES } from '../../delivery/services/deliveryMultiOrderSettings.service.js';
 import {
@@ -446,16 +443,9 @@ export async function getDashboardStats(query = {}) {
     if (periodRange) {
         orderMatch.createdAt = { $gte: periodRange.start, $lte: periodRange.end };
     }
-    // Inside a franchise scope the orders are already limited to the franchise (by franchiseId);
-    // order.zoneId is the customer's zone, so filtering on it would drop cross-zone deliveries.
-    const franchiseView = Boolean(getFranchiseScope());
-    if (zoneId && !franchiseView) {
+    if (zoneId) {
         orderMatch.zoneId = zoneId;
     }
-    // HQ earns only its commission on franchise orders; the fees and restaurant commission are the
-    // franchise's. A franchise looking at its own dashboard sees its full numbers.
-    const IS_FRANCHISE_ORDER = { $ne: [{ $ifNull: ['$franchiseId', null] }, null] };
-    const hqView = (fullValue, hqValue) => (franchiseView ? fullValue : { $cond: [IS_FRANCHISE_ORDER, hqValue, fullValue] });
 
     const restaurantMatch = {};
     if (zoneId) {
@@ -515,36 +505,23 @@ export async function getDashboardStats(query = {}) {
                     },
                     revenueTotal: {
                         $sum: {
-                            $cond: [DELIVERED_ORDER_STATUS_EXPR, hqView({ $ifNull: ['$pricing.total', 0] }, HQ_SHARE_EXPR), 0]
+                            $cond: [DELIVERED_ORDER_STATUS_EXPR, { $ifNull: ['$pricing.total', 0] }, 0]
                         }
                     },
                     commissionTotal: {
                         $sum: {
-                            $cond: [DELIVERED_ORDER_STATUS_EXPR, hqView({ $ifNull: ['$pricing.restaurantCommission', 0] }, 0), 0]
+                            $cond: [DELIVERED_ORDER_STATUS_EXPR, { $ifNull: ['$pricing.restaurantCommission', 0] }, 0]
                         }
                     },
                     platformFeeTotal: {
                         $sum: {
-                            $cond: [DELIVERED_ORDER_STATUS_EXPR, hqView(DASHBOARD_PLATFORM_FEE_EXPR, 0), 0]
+                            $cond: [DELIVERED_ORDER_STATUS_EXPR, DASHBOARD_PLATFORM_FEE_EXPR, 0]
                         }
                     },
                     deliveryFeeTotal: {
                         $sum: {
-                            $cond: [DELIVERED_ORDER_STATUS_EXPR, hqView(DASHBOARD_DELIVERY_FEE_EXPR, 0), 0]
+                            $cond: [DELIVERED_ORDER_STATUS_EXPR, DASHBOARD_DELIVERY_FEE_EXPR, 0]
                         }
-                    },
-                    franchiseOrderHqShare: {
-                        $sum: {
-                            $cond: [{ $and: [DELIVERED_ORDER_STATUS_EXPR, IS_FRANCHISE_ORDER] }, HQ_SHARE_EXPR, 0]
-                        }
-                    },
-                    franchiseOrderGross: {
-                        $sum: {
-                            $cond: [{ $and: [DELIVERED_ORDER_STATUS_EXPR, IS_FRANCHISE_ORDER] }, FRANCHISE_GROSS_EXPR, 0]
-                        }
-                    },
-                    franchiseOrdersDelivered: {
-                        $sum: { $cond: [{ $and: [DELIVERED_ORDER_STATUS_EXPR, IS_FRANCHISE_ORDER] }, 1, 0] }
                     },
                     gstTotal: { 
                         $sum: { 
@@ -553,7 +530,7 @@ export async function getDashboardStats(query = {}) {
                     },
                     adminNetProfit: {
                         $sum: {
-                            $cond: [DELIVERED_ORDER_STATUS_EXPR, hqView({ $ifNull: ['$platformProfit', 0] }, HQ_SHARE_EXPR), 0]
+                            $cond: [DELIVERED_ORDER_STATUS_EXPR, { $ifNull: ['$platformProfit', 0] }, 0]
                         }
                     }
                 }
@@ -578,14 +555,14 @@ export async function getDashboardStats(query = {}) {
                     orders: { $sum: 1 },
                     revenue: {
                         $sum: {
-                            $cond: [{ $eq: ['$orderStatus', 'delivered'] }, hqView({ $ifNull: ['$pricing.total', 0] }, HQ_SHARE_EXPR), 0]
+                            $cond: [{ $eq: ['$orderStatus', 'delivered'] }, { $ifNull: ['$pricing.total', 0] }, 0]
                         }
                     },
                     commission: {
                         $sum: {
                             $cond: [
                                 { $eq: ['$orderStatus', 'delivered'] },
-                                hqView({ $ifNull: ['$platformProfit', { $ifNull: ['$pricing.platformFee', 0] }] }, HQ_SHARE_EXPR),
+                                { $ifNull: ['$platformProfit', { $ifNull: ['$pricing.platformFee', 0] }] },
                                 0
                             ]
                         }
@@ -748,12 +725,6 @@ export async function getDashboardStats(query = {}) {
             }
         },
         revenue: { total: Number(totals.revenueTotal || 0) },
-        franchiseOrders: {
-            delivered: Number(totals.franchiseOrdersDelivered || 0),
-            hqCommission: Number(totals.franchiseOrderHqShare || 0),
-            // What franchises keep after HQ's commission (same as franchiseNet on the franchise pages).
-            franchiseEarning: Number(totals.franchiseOrderGross || 0) - Number(totals.franchiseOrderHqShare || 0)
-        },
         commission: { total: Number(totals.commissionTotal || 0) },
         platformFee: { total: Number(totals.platformFeeTotal || 0) },
         deliveryFee: { total: Number(totals.deliveryFeeTotal || 0) },
@@ -843,13 +814,6 @@ export async function getTransactionReport(query = {}) {
         .sort({ createdAt: -1 })
         .lean();
 
-    const franchiseIds = [...new Set(transactionRows.map((tx) => tx.orderId?.franchiseId).filter(Boolean).map(String))];
-    const franchiseNames = new Map(
-        franchiseIds.length
-            ? (await mongoose.model('FoodFranchise').find({ _id: { $in: franchiseIds } }).select('name').lean())
-                .map((f) => [String(f._id), f.name])
-            : []
-    );
     const earningsOf = (tx) => splitOrderEarnings(tx.orderId || {}, tx.amounts?.restaurantShare ?? null);
 
     const transactions = transactionRows.map((tx) => {
@@ -929,9 +893,6 @@ export async function getTransactionReport(query = {}) {
                 originalPrice: i.originalPrice,
             })),
             paymentMethod: order.payment?.method || tx.paymentMethod || '',
-            franchise: order.franchiseId
-                ? { id: String(order.franchiseId), name: franchiseNames.get(String(order.franchiseId)) || 'Franchise', commissionPercent: Number(order.franchiseSnapshot?.commissionPercent || 0), revenueModel: order.franchiseSnapshot?.revenueModel || '' }
-                : null,
             // Who gets what; the parts add up to orderAmount (see splitOrderEarnings).
             earnings: {
                 ...earnings,
@@ -950,11 +911,9 @@ export async function getTransactionReport(query = {}) {
     let restaurantEarning = 0;
     let deliverymanEarning = 0;
 
-    let franchiseEarning = 0;
     let adminEarningBreakdown = {
-        hqCommission: 0,
-        hqCouponCost: 0,
-        franchiseEarning: 0,
+        platformEarning: 0,
+        couponCost: 0,
         taxes: 0,
         paymentGatewayFee: 0
     };
@@ -969,14 +928,12 @@ export async function getTransactionReport(query = {}) {
         if (isCompletedTx) {
             const e = earningsOf(tx);
             completedTransaction += e.customerPaid;
-            adminEarning += e.hqEarning;
+            adminEarning += e.adminEarning;
             restaurantEarning += e.restaurantShare;
             deliverymanEarning += e.riderShare;
-            franchiseEarning += e.franchiseEarning;
 
-            adminEarningBreakdown.hqCommission += e.hqCommission;
-            adminEarningBreakdown.hqCouponCost += e.hqCouponCost;
-            adminEarningBreakdown.franchiseEarning += e.franchiseEarning;
+            adminEarningBreakdown.platformEarning += e.platformEarning;
+            adminEarningBreakdown.couponCost += e.couponCost;
             adminEarningBreakdown.taxes += e.taxes.total;
             adminEarningBreakdown.paymentGatewayFee += e.paymentGatewayFee;
         }
@@ -988,12 +945,10 @@ export async function getTransactionReport(query = {}) {
     const summary = {
         completedTransaction,
         refundedTransaction, // Returning amount instead of count for consistency, frontend might expect count though
-        // A franchise owner's "admin earning" is its own earning, not HQ's commission.
-        adminEarning: getFranchiseScope() ? franchiseEarning : adminEarning,
+        adminEarning,
         adminEarningBreakdown,
         restaurantEarning,
         deliverymanEarning,
-        franchiseEarning,
     };
 
     return { transactions, summary };
@@ -5257,8 +5212,6 @@ export async function updateWithdrawalStatus(id, { status, adminNote, rejectionR
 
     // pending -> approved | rejected, exactly once (conditional update)
     await transitionWithdrawal(FoodRestaurantWithdrawal, id, status, { adminNote, rejectionReason, transactionId });
-    // HQ paying a franchise-zone restaurant is charged to that franchise.
-    if (String(status).toLowerCase() === 'approved') await recordHqPaidWithdrawal('restaurant', id);
 
     return FoodRestaurantWithdrawal.findById(id).populate('restaurantId', 'restaurantName').lean();
 }
@@ -5308,8 +5261,6 @@ export async function updateDeliveryWithdrawalStatus(id, { status, adminNote, re
     // pending -> approved | rejected, exactly once. The rider's balance is derived from approved
     // withdrawals, so approving here is what reduces it — there is no separate wallet to update.
     await transitionWithdrawal(FoodDeliveryWithdrawal, id, status, { adminNote, rejectionReason, transactionId });
-    // HQ paying a franchise-zone rider is charged to that franchise.
-    if (String(status).toLowerCase() === 'approved') await recordHqPaidWithdrawal('rider', id);
 
     return FoodDeliveryWithdrawal.findById(id).populate('deliveryPartnerId', 'name phone profilePartnerId').lean();
 }
@@ -5530,7 +5481,7 @@ export async function markDeliveryPayoutAsPaid({ deliveryPartnerId, amount, tran
  * (the same record type the self-deposit flow creates), which immediately frees up the partner's
  * cash limit since cashInHand everywhere is computed live from completed deposits, not a stored counter.
  */
-export async function settleDeliveryCashLimit(deliveryPartnerId, { amount, adminNote } = {}, adminUser, { collectedBy = getFranchiseScope() ? 'FRANCHISE' : 'HQ' } = {}) {
+export async function settleDeliveryCashLimit(deliveryPartnerId, { amount, adminNote } = {}, adminUser) {
     if (!deliveryPartnerId || !mongoose.Types.ObjectId.isValid(deliveryPartnerId)) {
         throw new ValidationError('Valid delivery partner ID is required');
     }
@@ -5557,8 +5508,7 @@ export async function settleDeliveryCashLimit(deliveryPartnerId, { amount, admin
             paymentMethod: 'cash',
             status: 'Completed',
             adminId: adminUser?._id,
-            adminNote: adminNote || (collectedBy === 'FRANCHISE' ? 'Cash collected by franchise' : 'Cash limit settled by admin'),
-            collectedBy,
+            adminNote: adminNote || 'Cash limit settled by admin',
             adminSeen: true,
             seenAt: new Date()
         }], sessionOpts(session));
@@ -5618,10 +5568,8 @@ export async function getSidebarBadges() {
             pendingSafetyReports,
             pendingEmergencyHelp,
             pendingRestaurantComplaints,
-            pendingFranchiseWithdrawals,
             newRestaurantInquiries,
             newDeliveryInquiries,
-            newFranchiseInquiries,
             recentCashDeposits
         ] = await Promise.all([
             FoodRestaurant.countDocuments({ status: 'pending' }),
@@ -5638,10 +5586,8 @@ export async function getSidebarBadges() {
             FoodSafetyEmergencyReport.countDocuments({ status: 'pending' }),
             FoodDeliveryEmergencyHelp.countDocuments({ status: 'pending' }),
             FoodSupportTicket.countDocuments({ status: 'open', restaurantId: { $exists: true } }),
-            FoodFranchiseWithdrawal.countDocuments({ status: 'pending' }),
             FoodPartnerInquiry.countDocuments({ type: 'restaurant', status: 'new' }),
             FoodPartnerInquiry.countDocuments({ type: 'delivery', status: 'new' }),
-            FoodPartnerInquiry.countDocuments({ type: 'franchise', status: 'new' }),
             // Unseen cash deposits
             FoodDeliveryCashDeposit.countDocuments({
                 adminSeen: { $ne: true }
@@ -5663,11 +5609,9 @@ export async function getSidebarBadges() {
             safetyReports: pendingSafetyReports,
             emergencyHelp: pendingEmergencyHelp,
             restaurantComplaints: pendingRestaurantComplaints,
-            franchiseWithdrawals: pendingFranchiseWithdrawals,
             restaurantInquiries: newRestaurantInquiries,
             deliveryInquiries: newDeliveryInquiries,
-            franchiseInquiries: newFranchiseInquiries,
-            totalInquiries: newRestaurantInquiries + newDeliveryInquiries + newFranchiseInquiries,
+            totalInquiries: newRestaurantInquiries + newDeliveryInquiries,
             cashLimitSettlements: recentCashDeposits
         };
     } catch (error) {

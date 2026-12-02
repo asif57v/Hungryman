@@ -26,39 +26,12 @@ import {
 import api from "@food/api"
 
 /**
- * Public "partner with us" pages: /franchise/landingpage, /res/landingpage, /deli/landingpage.
+ * Public "partner with us" pages: /res/landingpage, /deli/landingpage.
  * Hero, a showcase card, four benefit cards and the inquiry form (it lands in Admin > Manage Inquiry).
  */
 const RED = "#E23744"
 
 const PAGES = {
-  franchise: {
-    dark: false,
-    badge: { icon: Building2, text: "Exclusive City Franchise Opportunity" },
-    title: "Start Your Own Food Delivery Business in Your City.",
-    subtitle: "Become a Hungryman Franchise Partner & Earn on Every Local Order.",
-    intro: (
-      <>
-        Launch and operate Hungryman in your city with <b className="font-semibold text-slate-900">100% exclusive territorial rights</b>.
-        You get a ready-to-use customer app, restaurant partner app, delivery rider app, and a powerful city admin dashboard — with zero tech setup required. Onboard your local restaurants, manage deliveries, and build a high-growth food tech business.
-      </>
-    ),
-    showcase: {
-      tag: "Now Expanding: New Cities",
-      title: "Run Your City on Hungryman",
-      text: "Onboard restaurants and delivery partners, set your own pricing and watch your city grow from one simple dashboard.",
-    },
-    widget: "franchise",
-    cards: [
-      { icon: MapPin, title: "Exclusive City Rights", text: "Operate Hungryman in your own city and build a local business that belongs to you.", foot: "Your City, Your Business" },
-      { icon: Sparkles, title: "Ready Tech Platform", text: "Customer app, restaurant app, rider app and a full admin panel, ready on day one.", foot: "Launch Without Building" },
-      { icon: Megaphone, title: "Brand & Launch Support", text: "Marketing, training and on-ground help from our team while you set up and launch.", foot: "Never Alone" },
-      { icon: LineChart, title: "Transparent Earnings", text: "See every order, payout and settlement clearly, and track your growth day by day.", foot: "Clear Numbers" },
-    ],
-    formTitle: "Become a Franchise Partner",
-    formText: "Fill out the form below to register your interest, and our franchise team will contact you to discuss your city.",
-    fields: "franchise",
-  },
   restaurant: {
     dark: false,
     badge: { icon: Store, text: "Restaurant Growth Program" },
@@ -126,42 +99,6 @@ const EMPTY = { fullName: "", phone: "", city: "", restaurantName: "", vehicleTy
 
 /* ---------- Showcase widgets ---------- */
 
-function FranchiseWidget() {
-  const stats = [
-    { label: "Orders today", value: "1,248" },
-    { label: "Restaurants live", value: "86" },
-    { label: "Riders online", value: "142" },
-    { label: "Avg. delivery", value: "24 min" },
-  ]
-  return (
-    <div className="w-full max-w-sm rounded-[24px] border border-white/10 bg-[#0B1220] p-5 shadow-2xl">
-      <div className="flex items-center justify-between border-b border-white/10 pb-3">
-        <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-white">
-          <Building2 className="h-4 w-4" style={{ color: RED }} /> City Control Room
-        </span>
-        <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase" style={{ background: `${RED}26`, color: RED }}>Live</span>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{s.label}</p>
-            <p className="mt-1 text-xl font-extrabold text-white">{s.value}</p>
-          </div>
-        ))}
-      </div>
-      <div className="mt-4">
-        <div className="mb-1.5 flex justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-          <span>Monthly target</span>
-          <span className="text-white">78%</span>
-        </div>
-        <div className="h-2 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full w-[78%] rounded-full" style={{ background: `linear-gradient(90deg, ${RED}, #FF8A5B)` }} />
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function RestaurantWidget() {
   return (
     <div className="w-full max-w-sm rounded-[24px] border-[3px] border-slate-700/70 bg-[#0B1220] p-5 shadow-2xl">
@@ -228,7 +165,7 @@ function DeliveryWidget() {
   )
 }
 
-const WIDGETS = { franchise: FranchiseWidget, restaurant: RestaurantWidget, delivery: DeliveryWidget }
+const WIDGETS = { restaurant: RestaurantWidget, delivery: DeliveryWidget }
 
 /* ---------- Page ---------- */
 
@@ -237,13 +174,12 @@ function validate(form, kind) {
   if (!/^[6-9]\d{9}$/.test(form.phone)) return "Enter a valid 10-digit mobile number"
   if (form.city.trim().length < 2) return "Enter your city"
   if (kind === "delivery" && !form.vehicleType) return "Select your vehicle type"
-  if (kind === "franchise" && form.restaurantName.trim().length < 2) return "Enter the franchise name"
   if (kind === "restaurant" && form.restaurantName.trim().length < 2) return "Enter the restaurant name"
   return ""
 }
 
-export default function PartnerLandingPage({ type = "franchise" }) {
-  const page = PAGES[type] || PAGES.franchise
+export default function PartnerLandingPage({ type = "restaurant" }) {
+  const page = PAGES[type] || PAGES.restaurant
   const navigate = useNavigate()
   const dark = page.dark
   const Widget = WIDGETS[page.widget]
@@ -506,11 +442,6 @@ export default function PartnerLandingPage({ type = "franchise" }) {
                           <option key={v.value} value={v.value} className="text-slate-900">{v.label}</option>
                         ))}
                       </select>
-                    </label>
-                  ) : page.fields === "franchise" ? (
-                    <label className="block">
-                      <span className={`mb-2 block text-xs font-extrabold uppercase tracking-[0.08em] ${t.label}`}>Franchise Name</span>
-                      <input className={inputClass} value={form.restaurantName} onChange={set("restaurantName")} placeholder="Ex: Hungryman Indore Hub" maxLength={120} />
                     </label>
                   ) : (
                     <label className="block">

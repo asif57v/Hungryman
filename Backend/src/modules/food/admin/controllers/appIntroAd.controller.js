@@ -60,31 +60,15 @@ const resolveUploadedMedia = async (req) => {
     return null;
 };
 
-const isFranchiseRole = (req) => String(req.user?.role || '').toUpperCase() === 'FRANCHISE_OWNER' || Boolean(req.franchise);
-
-const getFranchiseZoneId = (req) => {
-    const raw = req.franchise?.zoneId || req.zoneId;
-    if (!raw) return null;
-    return typeof raw === 'object' && raw._id ? String(raw._id) : String(raw);
-};
-
 export const getAppIntroAds = async (req, res) => {
     try {
-        const isFranchise = isFranchiseRole(req);
-        const fZoneId = getFranchiseZoneId(req);
-
         const filter = {};
-        if (isFranchise && fZoneId && mongoose.Types.ObjectId.isValid(fZoneId)) {
-            // A franchise MUST only see ads belonging to its assigned zone
-            filter.zoneId = new mongoose.Types.ObjectId(fZoneId);
-        } else {
-            const { zoneId } = req.query;
-            if (zoneId && zoneId !== 'all') {
-                if (zoneId === 'global') {
-                    filter.$or = [{ zoneId: null }, { zoneId: { $exists: false } }];
-                } else if (mongoose.Types.ObjectId.isValid(zoneId)) {
-                    filter.zoneId = new mongoose.Types.ObjectId(zoneId);
-                }
+        const { zoneId } = req.query;
+        if (zoneId && zoneId !== 'all') {
+            if (zoneId === 'global') {
+                filter.$or = [{ zoneId: null }, { zoneId: { $exists: false } }];
+            } else if (mongoose.Types.ObjectId.isValid(zoneId)) {
+                filter.zoneId = new mongoose.Types.ObjectId(zoneId);
             }
         }
         const ads = await AppIntroAd.find(filter)
@@ -110,23 +94,13 @@ export const createAppIntroAd = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Media must be uploaded into /uploads before saving this screen' });
         }
 
-        const isFranchise = isFranchiseRole(req);
-        const fZoneId = getFranchiseZoneId(req);
-
         let resolvedZoneId = null;
-        if (isFranchise) {
-            if (!fZoneId || !mongoose.Types.ObjectId.isValid(fZoneId)) {
-                return res.status(403).json({ success: false, message: 'Franchise does not have a valid assigned zone' });
-            }
-            resolvedZoneId = new mongoose.Types.ObjectId(fZoneId);
-        } else {
-            const rawZoneId = (req.body.zoneId && req.body.zoneId !== "null" && req.body.zoneId !== "undefined" && req.body.zoneId !== "global")
-                ? req.body.zoneId
-                : (req.zoneId || null);
-            resolvedZoneId = (rawZoneId && mongoose.Types.ObjectId.isValid(rawZoneId))
-                ? new mongoose.Types.ObjectId(rawZoneId)
-                : null;
-        }
+        const rawZoneId = (req.body.zoneId && req.body.zoneId !== "null" && req.body.zoneId !== "undefined" && req.body.zoneId !== "global")
+            ? req.body.zoneId
+            : (req.zoneId || null);
+        resolvedZoneId = (rawZoneId && mongoose.Types.ObjectId.isValid(rawZoneId))
+            ? new mongoose.Types.ObjectId(rawZoneId)
+            : null;
 
         const newAd = new AppIntroAd({
             title,
@@ -158,21 +132,7 @@ export const updateAppIntroAd = async (req, res) => {
         const updates = { ...req.body };
         const uploadedMedia = await resolveUploadedMedia(req);
 
-        const isFranchise = isFranchiseRole(req);
-        const fZoneId = getFranchiseZoneId(req);
-
-        if (isFranchise) {
-            const existingAd = await AppIntroAd.findById(id).lean();
-            if (!existingAd) {
-                return res.status(404).json({ success: false, message: 'Ad not found' });
-            }
-            const adZone = existingAd.zoneId ? String(existingAd.zoneId) : null;
-            if (adZone !== String(fZoneId)) {
-                return res.status(403).json({ success: false, message: 'You can only update ads for your assigned zone' });
-            }
-            // Protect zoneId from being modified by franchise
-            delete updates.zoneId;
-        } else if (updates.zoneId !== undefined) {
+        if (updates.zoneId !== undefined) {
             updates.zoneId = (updates.zoneId && updates.zoneId !== "null" && updates.zoneId !== "undefined" && updates.zoneId !== "global" && mongoose.Types.ObjectId.isValid(updates.zoneId))
                 ? new mongoose.Types.ObjectId(updates.zoneId)
                 : null;
@@ -215,20 +175,6 @@ export const updateAppIntroAd = async (req, res) => {
 export const deleteAppIntroAd = async (req, res) => {
     try {
         const { id } = req.params;
-        const isFranchise = isFranchiseRole(req);
-        const fZoneId = getFranchiseZoneId(req);
-
-        if (isFranchise) {
-            const existingAd = await AppIntroAd.findById(id).lean();
-            if (!existingAd) {
-                return res.status(404).json({ success: false, message: 'Ad not found' });
-            }
-            const adZone = existingAd.zoneId ? String(existingAd.zoneId) : null;
-            if (adZone !== String(fZoneId)) {
-                return res.status(403).json({ success: false, message: 'You can only delete ads for your assigned zone' });
-            }
-        }
-
         const ad = await AppIntroAd.findByIdAndDelete(id);
 
         if (!ad) {
@@ -244,20 +190,10 @@ export const deleteAppIntroAd = async (req, res) => {
 export const toggleAppIntroAdStatus = async (req, res) => {
     try {
         const { id } = req.params;
-        const isFranchise = isFranchiseRole(req);
-        const fZoneId = getFranchiseZoneId(req);
-
         const ad = await AppIntroAd.findById(id);
 
         if (!ad) {
             return res.status(404).json({ success: false, message: 'Ad not found' });
-        }
-
-        if (isFranchise) {
-            const adZone = ad.zoneId ? String(ad.zoneId) : null;
-            if (adZone !== String(fZoneId)) {
-                return res.status(403).json({ success: false, message: 'You can only modify ads for your assigned zone' });
-            }
         }
 
         ad.isActive = !ad.isActive;
@@ -277,18 +213,8 @@ export const updateAppIntroAdsOrder = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Invalid orders array' });
         }
 
-        const isFranchise = isFranchiseRole(req);
-        const fZoneId = getFranchiseZoneId(req);
-
         for (const item of orders) {
-            if (isFranchise && fZoneId) {
-                await AppIntroAd.findOneAndUpdate(
-                    { _id: item.id, zoneId: new mongoose.Types.ObjectId(fZoneId) },
-                    { order: item.order }
-                );
-            } else {
-                await AppIntroAd.findByIdAndUpdate(item.id, { order: item.order });
-            }
+            await AppIntroAd.findByIdAndUpdate(item.id, { order: item.order });
         }
 
         res.status(200).json({ success: true, message: 'Order updated successfully' });

@@ -333,17 +333,6 @@ export const adminLogin = async (email, password) => {
 
   const admin = await FoodAdmin.findOne({ email });
   if (!admin) {
-    // Franchise owners sign in on the same admin login page with their owner email.
-    const { FoodFranchiseUser } = await import("../../modules/food/franchise/models/franchiseUser.model.js");
-    if (await FoodFranchiseUser.exists({ email: String(email).trim().toLowerCase() })) {
-      const { loginFranchiseOwner } = await import("../../modules/food/franchise/services/franchiseAuth.service.js");
-      try {
-        return await loginFranchiseOwner({ login: email, password });
-      } catch (err) {
-        if (err instanceof AuthError && /Invalid login/.test(err.message)) throw new AuthError("Invalid credentials");
-        throw err;
-      }
-    }
     throw new AuthError("Invalid credentials");
   }
 
@@ -759,23 +748,6 @@ export const getProfile = async (userId, role) => {
       };
       break;
     }
-    case "FRANCHISE_OWNER": {
-      const { FoodFranchiseUser } = await import("../../modules/food/franchise/models/franchiseUser.model.js");
-      const { FoodFranchise } = await import("../../modules/food/franchise/models/franchise.model.js");
-      const user = await FoodFranchiseUser.findById(id).lean();
-      if (!user) break;
-      const franchise = await FoodFranchise.findById(user.franchiseId)
-        .select("name code status zoneId revenueModel commissionPercent")
-        .populate("zoneId", "name")
-        .lean();
-      if (franchise) {
-        franchise.zone = franchise.zoneId?.name
-          ? { _id: String(franchise.zoneId._id), name: franchise.zoneId.name }
-          : (franchise.zoneId ? { _id: String(franchise.zoneId), name: "Assigned Zone" } : null);
-      }
-      profile = { ...user, role: "FRANCHISE_OWNER", franchise };
-      break;
-    }
     default:
       throw new AuthError("Unknown role");
   }
@@ -996,13 +968,9 @@ export const refreshAccessToken = async (token) => {
     throw new AuthError("Invalid refresh token");
   }
 
-  // A franchise login stops working when HQ disables it or terminates the franchise.
+  // Franchise logins no longer exist: old franchise refresh tokens must not mint new access tokens.
   if (payload?.role === "FRANCHISE_OWNER") {
-    const { FoodFranchiseUser } = await import("../../modules/food/franchise/models/franchiseUser.model.js");
-    const fu = await FoodFranchiseUser.findById(payload.userId).select("isActive").lean();
-    if (!fu || fu.isActive === false) {
-      throw new AuthError("Franchise login is disabled");
-    }
+    throw new AuthError("Invalid refresh token");
   }
 
   // If deactivated user, do not issue fresh access tokens (forces logout on client)
