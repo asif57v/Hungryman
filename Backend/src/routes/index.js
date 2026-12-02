@@ -22,10 +22,6 @@ import promocodeRoutes from './promocodeRoutes.js';
 import { requireZone } from '../middlewares/zone.middleware.js';
 import envSettingRoutes from './admin/envSettingRoutes.js';
 import { getPublicConfig } from '../core/publicConfig/publicConfig.controller.js';
-import franchiseAdminRoutes from '../modules/food/franchise/routes/franchiseAdmin.routes.js';
-import franchisePanelRoutes from '../modules/food/franchise/routes/franchisePanel.routes.js';
-import { franchiseAdminGate } from '../modules/food/franchise/middleware/franchiseAdminGate.middleware.js';
-import { listFranchiseOptionsController } from '../modules/food/franchise/controllers/franchiseAdmin.controller.js';
 import { submitInquiryController } from '../modules/food/inquiry/controllers/partnerInquiry.controller.js';
 import { authRateLimiter } from '../middleware/rateLimit.js';
 
