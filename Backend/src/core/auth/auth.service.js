@@ -103,7 +103,7 @@ export const requestUserOtp = async (phone) => {
   const otp = await createOrUpdateOtp(phone);
   // TODO: integrate SMS provider here
   const shouldExposeOtp =
-    config.nodeEnv !== "production" || config.useDefaultOtp;
+    config.useDefaultOtp;
   return shouldExposeOtp ? { otp } : {};
 };
 
@@ -367,7 +367,7 @@ export const requestRestaurantOtp = async (phone) => {
   const otp = await createOrUpdateOtp(phone);
   // Only expose OTP in response when in default/dev mode — never in production with real SMS
   const shouldExposeOtp =
-    config.nodeEnv !== "production" || config.useDefaultOtp;
+    config.useDefaultOtp;
   return shouldExposeOtp ? { otp } : {};
 };
 
@@ -465,7 +465,7 @@ export const requestDeliveryOtp = async (phone) => {
   const otp = await createOrUpdateOtp(phone);
   // Only expose OTP in response when in default/dev mode — never in production with real SMS
   const shouldExposeOtp =
-    config.nodeEnv !== "production" || config.useDefaultOtp;
+    config.useDefaultOtp;
   return shouldExposeOtp ? { otp } : {};
 };
 

@@ -130,7 +130,7 @@ const FIELDS = {
   RAZORPAY_KEY_ID: { label: "Active key ID (override)", ph: "rzp_test_xxxxxxxxxxxx", hint: "Optional. Used when it matches the mode." },
   RAZORPAY_KEY_SECRET: { label: "Active key secret (override)", type: "secret" },
   // OTP
-  USE_DEFAULT_OTP: { label: "Default OTP 123456 for everyone", type: "bool", hint: "Development only. When on, every phone logs in with 123456 and no SMS is sent. Keep off in production." },
+  USE_DEFAULT_OTP: { label: "Default OTP 123456 for everyone", type: "bool", hint: "When on, every phone logs in with 123456, no SMS is sent and the OTP is returned by the API. Default off. Use only for testing." },
   USE_DEFAULT_TEST_PHONE: { label: "Test phones", type: "bool", hint: "When on, only the phones listed below log in with 123456 (no SMS), and the first one is prefilled on the login page." },
   DEFAULT_TEST_PHONE: { label: "Test phone", ph: "9999999999", hint: "10-digit number. Used only when Test phones is on." },
   DEFAULT_TEST_PHONES: { label: "More test phones", ph: "9999999999,8888888888", hint: "Comma separated. Used only when Test phones is on." },
@@ -253,7 +253,7 @@ const FIELDS = {
  */
 const FIELD_DEFAULTS = {
   // OTP & Login
-  USE_DEFAULT_TEST_PHONE: "false",
+  USE_DEFAULT_OTP: "false", USE_DEFAULT_TEST_PHONE: "false",
   OTP_EXPIRY_MINUTES: "10", OTP_EXPIRY_SECONDS: "300", OTP_MAX_ATTEMPTS: "5", OTP_RATE_LIMIT: "3", OTP_RATE_WINDOW: "600",
   // Payments / calls / email / POS
   RAZORPAY_MODE: "test",

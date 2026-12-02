@@ -124,7 +124,7 @@ export const config = {
     otpExpirySeconds: Number(process.env.OTP_EXPIRY_SECONDS || 300),
     otpRateLimit: Number(process.env.OTP_RATE_LIMIT || 3),
     otpRateWindow: Number(process.env.OTP_RATE_WINDOW || 600),
-    useDefaultOtp: readEnvFlag('USE_DEFAULT_OTP') ?? (process.env.NODE_ENV === 'development'),
+    useDefaultOtp: readEnvFlag('USE_DEFAULT_OTP') ?? false,
     useDefaultTestPhone: readEnvFlag('USE_DEFAULT_TEST_PHONE') ?? false,
     defaultTestPhone: resolveTestPhones()[0] || '',
     defaultTestPhones: resolveTestPhones(),
@@ -265,7 +265,7 @@ export const updateConfig = () => {
     config.otpExpirySeconds = Number(process.env.OTP_EXPIRY_SECONDS || config.otpExpirySeconds);
     config.otpRateLimit = Number(process.env.OTP_RATE_LIMIT || config.otpRateLimit);
     config.otpRateWindow = Number(process.env.OTP_RATE_WINDOW || config.otpRateWindow);
-    config.useDefaultOtp = readEnvFlag('USE_DEFAULT_OTP') ?? (process.env.NODE_ENV === 'development');
+    config.useDefaultOtp = readEnvFlag('USE_DEFAULT_OTP') ?? false;
     config.useDefaultTestPhone = readEnvFlag('USE_DEFAULT_TEST_PHONE') ?? false;
     config.defaultTestPhones = resolveTestPhones();
     config.defaultTestPhone = config.defaultTestPhones[0] || '';
