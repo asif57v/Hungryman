@@ -1,5 +1,5 @@
 // Port of components/user/home/FestBanner.jsx, shown on Home when landing settings have
-// no festBannerImages: "CityFood Missions" pill, FEAST BONANZA / VEGGIE DELIGHT title,
+// no festBannerImages: "Hungryman Missions" pill, FEAST BONANZA / VEGGIE DELIGHT title,
 // the pulsing offer pill and three floating food photos that rotate every 4 s.
 // Home always passes images=[] and hideFoodImages=false, so the background slider is not ported.
 import { ArrowRightCircle, Flame, Leaf, Sparkles } from "lucide-react-native";
@@ -145,7 +145,7 @@ export default function FestBanner({ isVegMode = false }) {
           <Animated.View style={{ opacity: sparkleOpacity }}>
             <Sparkles size={10} color={YELLOW} />
           </Animated.View>
-          <Text style={styles.missionText}>CITYFOOD MISSIONS</Text>
+          <Text style={styles.missionText}>HUNGRYMAN MISSIONS</Text>
           <Animated.View style={{ opacity: sparkleOpacity }}>
             <Sparkles size={10} color={YELLOW} />
           </Animated.View>

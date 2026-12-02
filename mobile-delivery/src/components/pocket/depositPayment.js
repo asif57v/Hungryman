@@ -9,9 +9,9 @@ import { ASSET_ORIGIN } from "../../config";
 async function getCompanyNameAsync() {
   try {
     const res = await getBusinessSettings();
-    return res?.data?.companyName || "CityFood";
+    return res?.data?.companyName || "Hungryman";
   } catch {
-    return "CityFood";
+    return "Hungryman";
   }
 }
 
@@ -47,7 +47,7 @@ export async function payCashDeposit(amount) {
   if (!rp?.orderId) return { status: "invalid" };
 
   let profile = {};
-  let companyName = "CityFood";
+  let companyName = "Hungryman";
   try {
     const profileRes = await getProfile();
     profile = profileRes?.data?.profile || {};
@@ -64,7 +64,7 @@ export async function payCashDeposit(amount) {
       amount: rp.amount,
       currency: rp.currency || "INR",
       order_id: rp.orderId,
-      name: companyName || "CityFood",
+      name: companyName || "Hungryman",
       description: `Cash limit deposit - ₹${amount}`,
       image: `${ASSET_ORIGIN}/logo.png`,
       prefill: { name: profile.name || "", email: profile.email || "", contact: profile.phone || "" },

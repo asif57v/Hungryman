@@ -61,7 +61,7 @@ function ShareFeedbackScreen() {
   const insets = useSafeAreaInsets();
   const bottomInset = useShellBottomInset();
   const { companyName: storedName } = useBusinessSettings();
-  const companyName = storedName || "CityFood";
+  const companyName = storedName || "Hungryman";
   const goBack = useAppBack();
   const [rating, setRating] = useState(null);
   const [showThanks, setShowThanks] = useState(false);

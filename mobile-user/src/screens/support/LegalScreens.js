@@ -16,7 +16,7 @@ export function TermsScreen() {
     <LegalPage
       pageKey="terms"
       defaultTitle="Terms of Service"
-      tagline="CityFood Policy"
+      tagline="Hungryman Policy"
       EmptyIcon={FileText}
       onBack={historyBack}
     />
@@ -28,7 +28,7 @@ export function PrivacyScreen() {
     <LegalPage
       pageKey="privacy"
       defaultTitle="Privacy Policy"
-      tagline="CityFood Policy"
+      tagline="Hungryman Policy"
       EmptyIcon={Lock}
       onBack={historyBack}
     />
@@ -50,7 +50,7 @@ export function RefundScreen() {
     <LegalPage
       pageKey="refund"
       defaultTitle="Refund Policy"
-      tagline="CityFood Ecosystem"
+      tagline="Hungryman Ecosystem"
       EmptyIcon={Receipt}
       onBack={onBack}
     />
@@ -63,7 +63,7 @@ export function ShippingScreen() {
     <LegalPage
       pageKey="shipping"
       defaultTitle="Shipping Policy"
-      tagline="CityFood Ecosystem"
+      tagline="Hungryman Ecosystem"
       EmptyIcon={Truck}
       onBack={onBack}
     />
@@ -82,7 +82,7 @@ export function CancellationScreen() {
     <LegalPage
       pageKey="cancellation"
       defaultTitle="Cancellation Policy"
-      tagline="CityFood Ecosystem"
+      tagline="Hungryman Ecosystem"
       EmptyIcon={XCircle}
       onBack={onBack}
     />

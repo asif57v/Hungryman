@@ -2,7 +2,8 @@ import { useState, useEffect } from "react"
 import { Outlet, useLocation } from "react-router-dom"
 import AdminSidebar from "./AdminSidebar"
 import AdminNavbar from "./AdminNavbar"
-import FranchiseFilterBar from "./FranchiseFilterBar"
+// [FRANCHISE DISABLED]
+// import FranchiseFilterBar from "./FranchiseFilterBar"
 import { isFranchiseSession } from "@food/utils/adminSidebarMenu"
 import { FRANCHISE_FILTER_EVENT, getFranchiseFilter, isFranchiseFilterPage } from "@food/utils/franchiseFilter"
 import { API_BASE_URL } from "@food/api/config"
@@ -141,7 +142,7 @@ export default function AdminLayout() {
 
         {/* Page Content */}
         <main className="flex-1 min-h-0 w-full max-w-full overflow-x-hidden overflow-y-auto bg-neutral-100">
-          {showFranchiseFilter && <FranchiseFilterBar />}
+          {/* [FRANCHISE DISABLED] {showFranchiseFilter && <FranchiseFilterBar />} */}
           {/* Re-mount the page when the franchise filter changes so it refetches its data. */}
           <Outlet key={showFranchiseFilter ? franchiseFilter : "page"} />
         </main>

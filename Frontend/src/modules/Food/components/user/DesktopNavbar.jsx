@@ -196,7 +196,7 @@ export default function DesktopNavbar({ showLogo = true, variant = "fixed" }) {
                                 />
                             ) : (
                                 <span className="text-lg lg:text-xl font-bold text-gray-900 dark:text-white">
-                                    {companyName || "CityFood"}
+                                    {companyName || "Hungryman"}
                                 </span>
                             )}
                         </Link>

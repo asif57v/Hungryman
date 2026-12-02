@@ -97,7 +97,7 @@ beforeEach(async () => {
     ctx.restaurant = (await M.Restaurant.collection.insertOne({ restaurantName: 'Indori Poha', zoneId: zone, status: 'approved' })).insertedId;
     ctx.rider = (await M.Rider.collection.insertOne({ name: 'Raju', phone: '9200000001', zoneId: zone, status: 'approved' })).insertedId;
     const franchise = await M.Franchise.create({
-        name: 'CityFood Indore',
+        name: 'Hungryman Indore',
         code: 'IND',
         zoneId: zone,
         owner: { name: 'Ramesh', phone: '9876543210' },

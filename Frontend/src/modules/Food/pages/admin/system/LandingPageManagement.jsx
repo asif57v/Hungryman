@@ -105,29 +105,29 @@ export default function LandingPageManagement() {
       ]
     },
     heroHeadline: "India’s #1 food delivery app",
-    heroSubtitle: "Experience fast & easy online ordering on the CityFood app",
+    heroSubtitle: "Experience fast & easy online ordering on the Hungryman app",
     appsSectionSubtitle: "EVERYTHING YOU NEED, DELIVERED IN MINUTES",
-    userAppTitle: "cityfood user",
+    userAppTitle: "hungryman user",
     userAppDesc: "Get the app now to start ordering your favorite food & groceries!",
     userAppLink: "/food/user",
     userAppIcon: "",
-    restaurantAppTitle: "cityfood restaurant",
+    restaurantAppTitle: "hungryman restaurant",
     restaurantAppDesc: "Partner with us to grow your restaurant business & manage orders!",
     restaurantAppLink: "/res/landingpage",
     restaurantAppIcon: "",
-    sellerAppTitle: "cityfood franchise",
-    sellerAppDesc: "Join CityFood as our exclusive city franchise partner & grow exponentially!",
+    sellerAppTitle: "hungryman franchise",
+    sellerAppDesc: "Join Hungryman as our exclusive city franchise partner & grow exponentially!",
     sellerAppLink: "/franchise/landingpage",
     sellerAppIcon: "",
-    deliveryAppTitle: "cityfood delivery",
-    deliveryAppDesc: "Deliver with CityFood & earn flexible daily income with zero hassle!",
+    deliveryAppTitle: "hungryman delivery",
+    deliveryAppDesc: "Deliver with Hungryman & earn flexible daily income with zero hassle!",
     deliveryAppLink: "/deli/landingpage",
     deliveryAppIcon: "",
     qrCodeHeadline: "Download the app now!",
-    qrCodeSubtitle: "Experience seamless online ordering only on the CityFood app",
+    qrCodeSubtitle: "Experience seamless online ordering only on the Hungryman app",
     qrCodeText: "Scan the QR code to download the app",
     qrCodeImage: "",
-    copyrightText: '© 2026 CityFood™ Ltd. All rights reserved.',
+    copyrightText: '© 2026 Hungryman™ Ltd. All rights reserved.',
     heroSlides: []
   })
   const [settingsLoading, setSettingsLoading] = useState(true)
@@ -1244,29 +1244,29 @@ export default function LandingPageManagement() {
               { label: 'Sitemap', url: '#' }
             ]
           },
-          copyrightText: nextSettings.copyrightText || '© 2026 CityFood™ Ltd. All rights reserved.',
+          copyrightText: nextSettings.copyrightText || '© 2026 Hungryman™ Ltd. All rights reserved.',
           heroSlides: Array.isArray(nextSettings.heroSlides) ? nextSettings.heroSlides : [],
           heroHeadline: nextSettings.heroHeadline || "India’s #1 food delivery app",
-          heroSubtitle: nextSettings.heroSubtitle || "Experience fast & easy online ordering on the CityFood app",
+          heroSubtitle: nextSettings.heroSubtitle || "Experience fast & easy online ordering on the Hungryman app",
           appsSectionSubtitle: nextSettings.appsSectionSubtitle || "EVERYTHING YOU NEED, DELIVERED IN MINUTES",
-          userAppTitle: nextSettings.userAppTitle || "cityfood user",
+          userAppTitle: nextSettings.userAppTitle || "hungryman user",
           userAppDesc: nextSettings.userAppDesc || "Get the app now to start ordering your favorite food & groceries!",
           userAppLink: nextSettings.userAppLink || "/food/user",
           userAppIcon: nextSettings.userAppIcon || "",
-          restaurantAppTitle: nextSettings.restaurantAppTitle || "cityfood restaurant",
+          restaurantAppTitle: nextSettings.restaurantAppTitle || "hungryman restaurant",
           restaurantAppDesc: nextSettings.restaurantAppDesc || "Partner with us to grow your restaurant business & manage orders!",
           restaurantAppLink: nextSettings.restaurantAppLink || "/res/landingpage",
           restaurantAppIcon: nextSettings.restaurantAppIcon || "",
-          sellerAppTitle: nextSettings.sellerAppTitle || "cityfood franchise",
-          sellerAppDesc: nextSettings.sellerAppDesc || "Join CityFood as our exclusive city franchise partner & grow exponentially!",
+          sellerAppTitle: nextSettings.sellerAppTitle || "hungryman franchise",
+          sellerAppDesc: nextSettings.sellerAppDesc || "Join Hungryman as our exclusive city franchise partner & grow exponentially!",
           sellerAppLink: nextSettings.sellerAppLink || "/franchise/landingpage",
           sellerAppIcon: nextSettings.sellerAppIcon || "",
-          deliveryAppTitle: nextSettings.deliveryAppTitle || "cityfood delivery",
-          deliveryAppDesc: nextSettings.deliveryAppDesc || "Deliver with CityFood & earn flexible daily income with zero hassle!",
+          deliveryAppTitle: nextSettings.deliveryAppTitle || "hungryman delivery",
+          deliveryAppDesc: nextSettings.deliveryAppDesc || "Deliver with Hungryman & earn flexible daily income with zero hassle!",
           deliveryAppLink: nextSettings.deliveryAppLink || "/deli/landingpage",
           deliveryAppIcon: nextSettings.deliveryAppIcon || "",
           qrCodeHeadline: nextSettings.qrCodeHeadline || "Download the app now!",
-          qrCodeSubtitle: nextSettings.qrCodeSubtitle || "Experience seamless online ordering only on the CityFood app",
+          qrCodeSubtitle: nextSettings.qrCodeSubtitle || "Experience seamless online ordering only on the Hungryman app",
           qrCodeText: nextSettings.qrCodeText || "Scan the QR code to download the app",
           qrCodeImage: nextSettings.qrCodeImage || ""
         })
@@ -2907,7 +2907,7 @@ export default function LandingPageManagement() {
                     <Input
                       value={settings.heroSubtitle || ''}
                       onChange={(e) => setSettings({ ...settings, heroSubtitle: e.target.value })}
-                      placeholder="e.g. Experience fast & easy online ordering on the CityFood app"
+                      placeholder="e.g. Experience fast & easy online ordering on the Hungryman app"
                     />
                   </div>
                 </div>
@@ -2923,7 +2923,7 @@ export default function LandingPageManagement() {
                     onChange={(e) => setSettings({ ...settings, appsSectionSubtitle: e.target.value })}
                     placeholder="e.g. EVERYTHING YOU NEED, DELIVERED IN MINUTES"
                   />
-                  <p className="text-xs text-slate-500 mt-1">Appears directly under the "CityFood" header divider in Section 4.</p>
+                  <p className="text-xs text-slate-500 mt-1">Appears directly under the "Hungryman" header divider in Section 4.</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
@@ -2940,7 +2940,7 @@ export default function LandingPageManagement() {
                       <Input
                         value={settings.userAppTitle || ''}
                         onChange={(e) => setSettings({ ...settings, userAppTitle: e.target.value })}
-                        placeholder="cityfood user"
+                        placeholder="hungryman user"
                       />
                     </div>
                     <div>
@@ -3003,7 +3003,7 @@ export default function LandingPageManagement() {
                       <Input
                         value={settings.restaurantAppTitle || ''}
                         onChange={(e) => setSettings({ ...settings, restaurantAppTitle: e.target.value })}
-                        placeholder="cityfood restaurant"
+                        placeholder="hungryman restaurant"
                       />
                     </div>
                     <div>
@@ -3066,7 +3066,7 @@ export default function LandingPageManagement() {
                       <Input
                         value={settings.sellerAppTitle || ''}
                         onChange={(e) => setSettings({ ...settings, sellerAppTitle: e.target.value })}
-                        placeholder="cityfood franchise"
+                        placeholder="hungryman franchise"
                       />
                     </div>
                     <div>
@@ -3074,7 +3074,7 @@ export default function LandingPageManagement() {
                       <Input
                         value={settings.sellerAppDesc || ''}
                         onChange={(e) => setSettings({ ...settings, sellerAppDesc: e.target.value })}
-                        placeholder="Join CityFood as our exclusive..."
+                        placeholder="Join Hungryman as our exclusive..."
                       />
                     </div>
                     <div>
@@ -3129,7 +3129,7 @@ export default function LandingPageManagement() {
                       <Input
                         value={settings.deliveryAppTitle || ''}
                         onChange={(e) => setSettings({ ...settings, deliveryAppTitle: e.target.value })}
-                        placeholder="cityfood delivery"
+                        placeholder="hungryman delivery"
                       />
                     </div>
                     <div>
@@ -3137,7 +3137,7 @@ export default function LandingPageManagement() {
                       <Input
                         value={settings.deliveryAppDesc || ''}
                         onChange={(e) => setSettings({ ...settings, deliveryAppDesc: e.target.value })}
-                        placeholder="Deliver with CityFood & earn..."
+                        placeholder="Deliver with Hungryman & earn..."
                       />
                     </div>
                     <div>
@@ -3296,7 +3296,7 @@ export default function LandingPageManagement() {
 
               <div className="mb-6">
                 <Label>Copyright Text</Label>
-                <Input value={settings.copyrightText || ''} onChange={(e) => setSettings({ ...settings, copyrightText: e.target.value })} placeholder="© 2026 CityFood™ Ltd." />
+                <Input value={settings.copyrightText || ''} onChange={(e) => setSettings({ ...settings, copyrightText: e.target.value })} placeholder="© 2026 Hungryman™ Ltd." />
               </div>
 
               <div className="mb-6 space-y-6 mt-8">

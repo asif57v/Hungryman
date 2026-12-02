@@ -37,7 +37,7 @@ const square = [
 ];
 
 const commissionDto = (zoneId, extra = {}) => ({
-    name: 'CityFood Indore',
+    name: 'Hungryman Indore',
     zoneId: String(zoneId),
     owner: { name: 'Ramesh', phone: '9876543210' },
     revenueModel: 'COMMISSION',
@@ -96,7 +96,7 @@ test('a zone can have only one live franchise, and is free again after terminati
 
     await assert.rejects(
         franchiseService.createFranchise(commissionDto(zone._id, { name: 'Second Indore' })),
-        /already belongs to franchise "CityFood Indore"/
+        /already belongs to franchise "Hungryman Indore"/
     );
     assert.equal((await franchiseService.listAvailableZones()).length, 0);
     // While editing, the franchise's own zone stays selectable.
@@ -112,7 +112,7 @@ test('stats count restaurants and riders by zone, orders and earnings by franchi
     const indore = await FoodZone.create({ name: 'Indore', coordinates: square });
     const bhopal = await FoodZone.create({ name: 'Bhopal', coordinates: square });
     const fIndore = await franchiseService.createFranchise(commissionDto(indore._id));
-    const fBhopal = await franchiseService.createFranchise(commissionDto(bhopal._id, { name: 'CityFood Bhopal' }));
+    const fBhopal = await franchiseService.createFranchise(commissionDto(bhopal._id, { name: 'Hungryman Bhopal' }));
 
     await FoodRestaurant.collection.insertMany([
         { zoneId: indore._id, status: 'approved', isAcceptingOrders: true },

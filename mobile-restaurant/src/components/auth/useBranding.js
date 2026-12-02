@@ -49,7 +49,7 @@ export function useBranding() {
     };
   }, []);
 
-  const companyName = String(settings?.companyName || "").trim() || "CityFood";
+  const companyName = String(settings?.companyName || "").trim() || "Hungryman";
   const logo = resolveMediaUrl(settings?.restaurantLogo?.url || settings?.logo?.url || logoUrl || null);
   return { companyName, logo };
 }

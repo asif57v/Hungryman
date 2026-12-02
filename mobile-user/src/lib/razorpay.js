@@ -61,7 +61,7 @@ export async function openRazorpayCheckout({ razorpay, name, description, image,
     amount: razorpay.amount,
     currency: razorpay.currency || "INR",
     order_id: razorpay.orderId,
-    name: name || "CityFood",
+    name: name || "Hungryman",
     description: description || "Order Payment",
     image: image || `${ASSET_ORIGIN}/logo.png`,
     prefill: {

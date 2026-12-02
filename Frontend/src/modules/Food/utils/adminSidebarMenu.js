@@ -23,26 +23,27 @@ export const adminSidebarMenu = [
     path: "/admin/food/daily-sales",
     icon: "Receipt",
   },
-  {
-    type: "section",
-    label: "FRANCHISE MANAGEMENT",
-    // Owner-level: the backend rejects sub-admins on these routes, so they are never offered as sub-admin permissions.
-    superAdminOnly: true,
-    items: [
-      {
-        type: "link",
-        label: "Manage Franchise",
-        path: "/admin/food/franchises",
-        icon: "Building2",
-      },
-      {
-        type: "link",
-        label: "Franchise Withdrawals",
-        path: "/admin/food/franchise-withdrawals",
-        icon: "Wallet",
-      },
-    ],
-  },
+  // [FRANCHISE DISABLED]
+  // {
+    // type: "section",
+    // label: "FRANCHISE MANAGEMENT",
+    // // Owner-level: the backend rejects sub-admins on these routes, so they are never offered as sub-admin permissions.
+    // superAdminOnly: true,
+    // items: [
+      // {
+        // type: "link",
+        // label: "Manage Franchise",
+        // path: "/admin/food/franchises",
+        // icon: "Building2",
+      // },
+      // {
+        // type: "link",
+        // label: "Franchise Withdrawals",
+        // path: "/admin/food/franchise-withdrawals",
+        // icon: "Wallet",
+      // },
+    // ],
+  // },
   {
     type: "section",
     label: "MANAGE INQUIRY",
@@ -54,23 +55,25 @@ export const adminSidebarMenu = [
         subItems: [
           { label: "Restaurant Inquiries", path: "/admin/food/inquiries/restaurant" },
           { label: "Delivery Inquiries", path: "/admin/food/inquiries/delivery" },
-          { label: "Franchise Inquiries", path: "/admin/food/inquiries/franchise" },
+          // [FRANCHISE DISABLED]
+          // { label: "Franchise Inquiries", path: "/admin/food/inquiries/franchise" },
         ],
       },
     ],
   },
-  {
-    type: "section",
-    label: "MY FRANCHISE",
-    // Shown only to franchise owners (who use this same admin panel for their own zone).
-    franchiseOnly: true,
-    items: [
-      { type: "link", label: "Wallet & Withdraw", path: "/admin/food/my-franchise/wallet", icon: "Wallet" },
-      { type: "link", label: "Fees & Commission", path: "/admin/food/my-franchise/fees", icon: "IndianRupee" },
-      { type: "link", label: "Notify Customers", path: "/admin/food/my-franchise/notify-customers", icon: "Bell" },
-      { type: "link", label: "Franchise Settings", path: "/admin/food/my-franchise/settings", icon: "Settings" },
-    ],
-  },
+  // [FRANCHISE DISABLED]
+  // {
+    // type: "section",
+    // label: "MY FRANCHISE",
+    // // Shown only to franchise owners (who use this same admin panel for their own zone).
+    // franchiseOnly: true,
+    // items: [
+      // { type: "link", label: "Wallet & Withdraw", path: "/admin/food/my-franchise/wallet", icon: "Wallet" },
+      // { type: "link", label: "Fees & Commission", path: "/admin/food/my-franchise/fees", icon: "IndianRupee" },
+      // { type: "link", label: "Notify Customers", path: "/admin/food/my-franchise/notify-customers", icon: "Bell" },
+      // { type: "link", label: "Franchise Settings", path: "/admin/food/my-franchise/settings", icon: "Settings" },
+    // ],
+  // },
   {
     type: "section",
     label: "ORDER MANAGEMENT",

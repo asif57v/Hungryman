@@ -53,7 +53,7 @@ export default function FranchiseLogin() {
         {/* Logo badge overlapping the card */}
         <img
           src="/logo.png"
-          alt="CityFood"
+          alt="Hungryman"
           className="relative z-10 w-36 h-36 sm:w-44 sm:h-44 -mb-10 sm:-mb-12 rounded-full object-cover drop-shadow-[0_10px_24px_rgba(0,0,0,0.18)] select-none"
           onError={(e) => { e.currentTarget.style.display = "none" }}
         />
@@ -68,7 +68,7 @@ export default function FranchiseLogin() {
             </div>
             <div>
               <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-slate-900 leading-tight">Franchise login</h1>
-              <p className="text-[15px] text-slate-500">Manage your city on CityFood</p>
+              <p className="text-[15px] text-slate-500">Manage your city on Hungryman</p>
             </div>
           </div>
 

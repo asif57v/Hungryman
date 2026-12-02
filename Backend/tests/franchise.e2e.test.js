@@ -150,7 +150,7 @@ test('1. HQ gives the Indore franchise with an owner login; sub-admins cannot', 
     const created = await api('POST', '/food/admin/franchises', {
         token: ctx.hq,
         body: {
-            name: 'CityFood Indore',
+            name: 'Hungryman Indore',
             zoneId: String(ctx.indore),
             owner: { name: 'Ramesh', phone: '9876543210', email: 'ramesh@indore.test' },
             revenueModel: 'COMMISSION',
@@ -183,7 +183,7 @@ test('2. Owner logs in; the token reaches only franchise-allowed APIs', opts, as
 
     const me = await api('GET', '/food/auth/me', { token: ctx.owner });
     assert.equal(me.data.user.role, 'FRANCHISE_OWNER');
-    assert.equal(me.data.user.franchise.name, 'CityFood Indore');
+    assert.equal(me.data.user.franchise.name, 'Hungryman Indore');
 
     const refreshed = await api('POST', '/food/auth/refresh-token', { body: { refreshToken: ctx.ownerRefresh } });
     assert.equal(refreshed.status, 200);
@@ -403,7 +403,7 @@ test('8b. Franchise uses the admin panel for its zone; HQ sees only its commissi
     // Orders list tells HQ which franchise an order belongs to and what HQ earns from it.
     const hqOrders = await api('GET', '/food/admin/orders?franchise=any', { token: ctx.hq });
     assert.ok(hqOrders.data.orders.length > 0);
-    assert.ok(hqOrders.data.orders.every((o) => o.franchise?.name === 'CityFood Indore'));
+    assert.ok(hqOrders.data.orders.every((o) => o.franchise?.name === 'Hungryman Indore'));
     assert.ok(hqOrders.data.orders.some((o) => o.hqEarning === 17.6));
     const hqOnly = await api('GET', '/food/admin/orders?franchise=hq', { token: ctx.hq });
     assert.equal(hqOnly.data.orders.length, 0);
@@ -447,7 +447,7 @@ test('8b. Franchise uses the admin panel for its zone; HQ sees only its commissi
 
     const list = await api('GET', '/food/admin/franchises/withdrawals?status=pending', { token: ctx.hq });
     assert.equal(list.data.withdrawals.length, 1);
-    assert.equal(list.data.withdrawals[0].franchiseId.name, 'CityFood Indore');
+    assert.equal(list.data.withdrawals[0].franchiseId.name, 'Hungryman Indore');
     assert.equal((await api('PATCH', `/food/admin/franchises/withdrawals/${req1.data.withdrawal._id}/approve`, { token: owner, body: { utr: 'X-1' } })).status, 403);
     const approved = await api('PATCH', `/food/admin/franchises/withdrawals/${req1.data.withdrawal._id}/approve`, { token: ctx.hq, body: { utr: 'NEFT-FR-1' } });
     assert.equal(approved.status, 200, JSON.stringify(approved.body));
@@ -490,7 +490,7 @@ test('9. Subscription franchise: billed, goes to grace, then suspended, then act
     const created = await api('POST', '/food/admin/franchises', {
         token: ctx.hq,
         body: {
-            name: 'CityFood Ujjain',
+            name: 'Hungryman Ujjain',
             zoneId: String(ctx.ujjain),
             owner: { name: 'Suresh', phone: '9876500011' },
             revenueModel: 'SUBSCRIPTION',

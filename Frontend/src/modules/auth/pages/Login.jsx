@@ -469,7 +469,7 @@ export default function UnifiedOTPFastLogin() {
         <div className="absolute inset-0 z-0 pointer-events-none select-none">
           <img
             src="/food/user-login-hero.png"
-            alt="CityFood Delivery"
+            alt="Hungryman Delivery"
             className="w-full h-full object-cover object-left-bottom"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#FAF7F2]/10 to-[#FAF7F2]/65 pointer-events-none" />
@@ -485,7 +485,7 @@ export default function UnifiedOTPFastLogin() {
 
         {/* Left Column Content (Branding & Catchphrase) */}
         <div className="relative z-10 max-w-lg xl:max-w-xl pl-4 xl:pl-8 flex flex-col items-start select-none">
-          {/* Circular CityFood Badge Logo */}
+          {/* Circular Hungryman Badge Logo */}
           <motion.div
             initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -494,7 +494,7 @@ export default function UnifiedOTPFastLogin() {
           >
             <img
               src="/logo.png"
-              alt="CityFood Logo"
+              alt="Hungryman Logo"
               className="w-full h-full object-cover scale-[1.05]"
               onError={(e) => {
                 e.target.onerror = null
@@ -675,7 +675,7 @@ export default function UnifiedOTPFastLogin() {
         {/* --- Main Content Area --- */}
         <div className="w-full px-6 flex-1 flex flex-col items-center justify-center relative z-20 pt-1 pb-4">
           
-          {/* Circular CityFood Badge Logo (Rounded-full with border & shadow to clip white background) */}
+          {/* Circular Hungryman Badge Logo (Rounded-full with border & shadow to clip white background) */}
           <motion.div
             initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -684,7 +684,7 @@ export default function UnifiedOTPFastLogin() {
           >
             <img
               src="/logo.png"
-              alt="CityFood Logo"
+              alt="Hungryman Logo"
               className="w-full h-full object-cover scale-[1.04] select-none pointer-events-none transition-transform hover:scale-108 duration-300"
               onError={(e) => {
                 e.target.onerror = null
@@ -908,7 +908,7 @@ export default function UnifiedOTPFastLogin() {
         <div className="w-full relative z-10 leading-none select-none pointer-events-none mt-auto">
           <img
             src="/food/login-bottom-banner.png"
-            alt="CityFood - Good Food, Fast Delivery, Better Tomorrow"
+            alt="Hungryman - Good Food, Fast Delivery, Better Tomorrow"
             className="w-full object-cover object-top block drop-shadow-sm"
           />
         </div>
@@ -918,7 +918,7 @@ export default function UnifiedOTPFastLogin() {
       <Dialog open={showNameModal} onOpenChange={setShowNameModal}>
         <DialogContent className="sm:max-w-md bg-white rounded-3xl p-6 shadow-2xl border-0">
           <DialogTitle className="text-xl font-extrabold text-[#0A4D27] text-center">
-            Welcome to CityFood! 🎉
+            Welcome to Hungryman! 🎉
           </DialogTitle>
           <DialogDescription className="text-center text-gray-600 text-sm mt-1">
             What should we call you? Please enter your name to complete your profile.
@@ -946,7 +946,7 @@ export default function UnifiedOTPFastLogin() {
               {isUpdatingName ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
-                "Continue to CityFood"
+                "Continue to Hungryman"
               )}
             </Button>
           </form>

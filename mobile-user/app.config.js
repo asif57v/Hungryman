@@ -9,7 +9,7 @@ const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.j
 
 module.exports = {
   expo: {
-    name: "CityFood",
+    name: "Hungryman",
     slug: "cityfood-user",
     scheme: "cityfood",
     version: "1.0.0",
@@ -70,12 +70,12 @@ module.exports = {
         "expo-location",
         {
           locationWhenInUsePermission:
-            "CityFood uses your location to show restaurants and deliver to your address.",
+            "Hungryman uses your location to show restaurants and deliver to your address.",
         },
       ],
       [
         "expo-image-picker",
-        { photosPermission: "Allow CityFood to choose a profile photo.", cameraPermission: "Allow CityFood to take a profile photo." },
+        { photosPermission: "Allow Hungryman to choose a profile photo.", cameraPermission: "Allow Hungryman to take a profile photo." },
       ],
       [
         "expo-notifications",
@@ -88,7 +88,7 @@ module.exports = {
       ],
       [
         "expo-speech-recognition",
-        { microphonePermission: "Allow CityFood to use the microphone for voice search." },
+        { microphonePermission: "Allow Hungryman to use the microphone for voice search." },
       ],
       "@react-native-community/datetimepicker",
       ["expo-audio", { microphonePermission: false }],

@@ -17,16 +17,16 @@ const Category = lazy(() => import("@food/pages/admin/categories/Category"));
 const FeeSettings = lazy(() => import("@food/pages/admin/fee-settings/FeeSettings"));
 const ReferralSettings = lazy(() => import("@food/pages/admin/referral-settings/ReferralSettings"));
 // Franchise Management (owner / super admin only)
-const FranchiseList = lazy(() => import("@food/pages/admin/franchise/FranchiseList"));
-const FranchiseForm = lazy(() => import("@food/pages/admin/franchise/FranchiseForm"));
-const FranchiseDetail = lazy(() => import("@food/pages/admin/franchise/FranchiseDetail"));
-const RidersWithoutZone = lazy(() => import("@food/pages/admin/franchise/RidersWithoutZone"));
-const FranchiseWithdrawals = lazy(() => import("@food/pages/admin/franchise/FranchiseWithdrawals"));
+// [FRANCHISE DISABLED] const FranchiseList = lazy(() => import("@food/pages/admin/franchise/FranchiseList"));
+// [FRANCHISE DISABLED] const FranchiseForm = lazy(() => import("@food/pages/admin/franchise/FranchiseForm"));
+// [FRANCHISE DISABLED] const FranchiseDetail = lazy(() => import("@food/pages/admin/franchise/FranchiseDetail"));
+// [FRANCHISE DISABLED] const RidersWithoutZone = lazy(() => import("@food/pages/admin/franchise/RidersWithoutZone"));
+// [FRANCHISE DISABLED] const FranchiseWithdrawals = lazy(() => import("@food/pages/admin/franchise/FranchiseWithdrawals"));
 // Franchise owner's own pages (the owner uses this admin panel for its zone)
-const MyFranchiseWallet = lazy(() => import("@food/pages/admin/myFranchise/Wallet"));
-const MyFranchiseFees = lazy(() => import("@food/pages/admin/myFranchise/Fees"));
-const MyFranchiseSettings = lazy(() => import("@food/pages/admin/myFranchise/FranchiseSettings"));
-const MyFranchiseNotifyCustomers = lazy(() => import("@food/pages/admin/myFranchise/NotifyCustomers"));
+// [FRANCHISE DISABLED] const MyFranchiseWallet = lazy(() => import("@food/pages/admin/myFranchise/Wallet"));
+// [FRANCHISE DISABLED] const MyFranchiseFees = lazy(() => import("@food/pages/admin/myFranchise/Fees"));
+// [FRANCHISE DISABLED] const MyFranchiseSettings = lazy(() => import("@food/pages/admin/myFranchise/FranchiseSettings"));
+// [FRANCHISE DISABLED] const MyFranchiseNotifyCustomers = lazy(() => import("@food/pages/admin/myFranchise/NotifyCustomers"));
 // Restaurant Management
 const ZoneSetup = lazy(() => import("@food/pages/admin/restaurant/ZoneSetup"));
 const ZoneRanking = lazy(() => import("@food/pages/admin/restaurant/ZoneRanking"));
@@ -163,10 +163,10 @@ export default function AdminRouter() {
     const manifestLink = document.querySelector('link[rel="manifest"]');
     const appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     const previousManifest = manifestLink?.getAttribute("href") || "/manifest.json";
-    const previousTitle = appTitle?.getAttribute("content") || "CityFood";
+    const previousTitle = appTitle?.getAttribute("content") || "Hungryman";
 
     manifestLink?.setAttribute("href", "/admin-manifest.json?v=1");
-    appTitle?.setAttribute("content", "CityFood Admin");
+    appTitle?.setAttribute("content", "Hungryman Admin");
 
     return () => {
       manifestLink?.setAttribute("href", previousManifest);
@@ -226,16 +226,16 @@ export default function AdminRouter() {
             <Route path="order-refunds/new" element={<NewRefundRequests />} />
 
             {/* RESTAURANT MANAGEMENT */}
-            <Route path="franchises" element={<FranchiseList />} />
-            <Route path="franchises/add" element={<FranchiseForm />} />
-            <Route path="franchises/edit/:id" element={<FranchiseForm />} />
-            <Route path="franchises/riders-without-zone" element={<RidersWithoutZone />} />
-            <Route path="franchise-withdrawals" element={<FranchiseWithdrawals />} />
-            <Route path="my-franchise/wallet" element={<MyFranchiseWallet />} />
-            <Route path="my-franchise/fees" element={<MyFranchiseFees />} />
-            <Route path="my-franchise/settings" element={<MyFranchiseSettings />} />
-            <Route path="my-franchise/notify-customers" element={<MyFranchiseNotifyCustomers />} />
-            <Route path="franchises/:id" element={<FranchiseDetail />} />
+            {/* [FRANCHISE DISABLED] <Route path="franchises" element={<FranchiseList />} /> */}
+            {/* [FRANCHISE DISABLED] <Route path="franchises/add" element={<FranchiseForm />} /> */}
+            {/* [FRANCHISE DISABLED] <Route path="franchises/edit/:id" element={<FranchiseForm />} /> */}
+            {/* [FRANCHISE DISABLED] <Route path="franchises/riders-without-zone" element={<RidersWithoutZone />} /> */}
+            {/* [FRANCHISE DISABLED] <Route path="franchise-withdrawals" element={<FranchiseWithdrawals />} /> */}
+            {/* [FRANCHISE DISABLED] <Route path="my-franchise/wallet" element={<MyFranchiseWallet />} /> */}
+            {/* [FRANCHISE DISABLED] <Route path="my-franchise/fees" element={<MyFranchiseFees />} /> */}
+            {/* [FRANCHISE DISABLED] <Route path="my-franchise/settings" element={<MyFranchiseSettings />} /> */}
+            {/* [FRANCHISE DISABLED] <Route path="my-franchise/notify-customers" element={<MyFranchiseNotifyCustomers />} /> */}
+            {/* [FRANCHISE DISABLED] <Route path="franchises/:id" element={<FranchiseDetail />} /> */}
             <Route path="zone-setup" element={<ZoneSetup />} />
             <Route path="zone-ranking" element={<ZoneRanking />} />
             <Route path="zone-setup/map" element={<AllZonesMap />} />
@@ -280,7 +280,7 @@ export default function AdminRouter() {
             <Route path="safety-emergency-reports" element={<SafetyEmergencyReports />} />
             <Route path="inquiries/restaurant" element={<PartnerInquiries key="restaurant" type="restaurant" />} />
             <Route path="inquiries/delivery" element={<PartnerInquiries key="delivery" type="delivery" />} />
-            <Route path="inquiries/franchise" element={<PartnerInquiries key="franchise" type="franchise" />} />
+            {/* [FRANCHISE DISABLED] <Route path="inquiries/franchise" element={<PartnerInquiries key="franchise" type="franchise" />} /> */}
             
             <Route path="customers" element={<Customers />} />
             <Route path="support-tickets" element={<SupportTickets />} />

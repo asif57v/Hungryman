@@ -36,21 +36,21 @@ const PAGES = {
     dark: false,
     badge: { icon: Building2, text: "Exclusive City Franchise Opportunity" },
     title: "Start Your Own Food Delivery Business in Your City.",
-    subtitle: "Become a CityFood Franchise Partner & Earn on Every Local Order.",
+    subtitle: "Become a Hungryman Franchise Partner & Earn on Every Local Order.",
     intro: (
       <>
-        Launch and operate CityFood in your city with <b className="font-semibold text-slate-900">100% exclusive territorial rights</b>.
+        Launch and operate Hungryman in your city with <b className="font-semibold text-slate-900">100% exclusive territorial rights</b>.
         You get a ready-to-use customer app, restaurant partner app, delivery rider app, and a powerful city admin dashboard — with zero tech setup required. Onboard your local restaurants, manage deliveries, and build a high-growth food tech business.
       </>
     ),
     showcase: {
       tag: "Now Expanding: New Cities",
-      title: "Run Your City on CityFood",
+      title: "Run Your City on Hungryman",
       text: "Onboard restaurants and delivery partners, set your own pricing and watch your city grow from one simple dashboard.",
     },
     widget: "franchise",
     cards: [
-      { icon: MapPin, title: "Exclusive City Rights", text: "Operate CityFood in your own city and build a local business that belongs to you.", foot: "Your City, Your Business" },
+      { icon: MapPin, title: "Exclusive City Rights", text: "Operate Hungryman in your own city and build a local business that belongs to you.", foot: "Your City, Your Business" },
       { icon: Sparkles, title: "Ready Tech Platform", text: "Customer app, restaurant app, rider app and a full admin panel, ready on day one.", foot: "Launch Without Building" },
       { icon: Megaphone, title: "Brand & Launch Support", text: "Marketing, training and on-ground help from our team while you set up and launch.", foot: "Never Alone" },
       { icon: LineChart, title: "Transparent Earnings", text: "See every order, payout and settlement clearly, and track your growth day by day.", foot: "Clear Numbers" },
@@ -66,7 +66,7 @@ const PAGES = {
     subtitle: "Reach More Hungry Customers.",
     intro: (
       <>
-        List your restaurant on CityFood and start receiving online orders from customers near you, with{" "}
+        List your restaurant on Hungryman and start receiving online orders from customers near you, with{" "}
         <b className="font-semibold text-slate-900">easy menu control and timely payouts</b>.
       </>
     ),
@@ -83,7 +83,7 @@ const PAGES = {
       { icon: Headphones, title: "Dedicated Support", text: "A partner team that helps you with onboarding, menu setup and anything you need later.", foot: "Always Reachable" },
     ],
     formTitle: "Become a Restaurant Partner",
-    formText: "Fill out the form below to register your interest, and our onboarding team will contact you to set up your restaurant on CityFood.",
+    formText: "Fill out the form below to register your interest, and our onboarding team will contact you to set up your restaurant on Hungryman.",
     fields: "restaurant",
   },
   delivery: {
@@ -93,7 +93,7 @@ const PAGES = {
     subtitle: "Earn More, Every Single Day.",
     intro: (
       <>
-        Join the CityFood delivery crew. Choose your own hours, earn for every delivery and get{" "}
+        Join the Hungryman delivery crew. Choose your own hours, earn for every delivery and get{" "}
         <b className="font-semibold text-white">regular payouts</b> straight to your account.
       </>
     ),
@@ -109,7 +109,7 @@ const PAGES = {
       { icon: TrendingUp, title: "Regular Payouts", text: "Withdraw your earnings to your bank account easily from the rider app.", foot: "Steady Cash Flow" },
       { icon: ShieldCheck, title: "Rider Support", text: "Help over chat and phone whenever you are on the road.", foot: "Supported Every Mile" },
     ],
-    formTitle: "Start Earning with CityFood",
+    formTitle: "Start Earning with Hungryman",
     formText: "Fill out the form below and our team will call you to complete your onboarding.",
     fields: "delivery",
   },
@@ -337,7 +337,7 @@ export default function PartnerLandingPage({ type = "franchise" }) {
           <Link to="/" className="flex items-center gap-2">
             <img src="/logo.png" alt="" className="h-9 w-9 rounded-full object-contain" />
             <span className={`pl-display text-xl font-black ${t.logoText}`}>
-              CityFood<span style={{ color: RED }}>.</span>
+              Hungryman<span style={{ color: RED }}>.</span>
             </span>
           </Link>
           <div className="flex items-center gap-2 sm:gap-3">
@@ -426,7 +426,7 @@ export default function PartnerLandingPage({ type = "franchise" }) {
                 onClick={() => navigate("/")}
                 className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-white/10 active:scale-95"
               >
-                Explore CityFood
+                Explore Hungryman
               </button>
             </div>
           </div>
@@ -510,7 +510,7 @@ export default function PartnerLandingPage({ type = "franchise" }) {
                   ) : page.fields === "franchise" ? (
                     <label className="block">
                       <span className={`mb-2 block text-xs font-extrabold uppercase tracking-[0.08em] ${t.label}`}>Franchise Name</span>
-                      <input className={inputClass} value={form.restaurantName} onChange={set("restaurantName")} placeholder="Ex: CityFood Indore Hub" maxLength={120} />
+                      <input className={inputClass} value={form.restaurantName} onChange={set("restaurantName")} placeholder="Ex: Hungryman Indore Hub" maxLength={120} />
                     </label>
                   ) : (
                     <label className="block">
@@ -539,7 +539,7 @@ export default function PartnerLandingPage({ type = "franchise" }) {
       </section>
 
       <footer className={`border-t py-8 text-center text-xs font-semibold ${t.footer}`}>
-        © {new Date().getFullYear()} CityFood. All rights reserved.
+        © {new Date().getFullYear()} Hungryman. All rights reserved.
       </footer>
     </div>
   )

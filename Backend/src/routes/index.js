@@ -74,11 +74,14 @@ router.use('/v1/food/admin/env', envSettingRoutes);
 // Franchise names for the "filter by franchise" dropdown; sub-admins see it on the pages they manage.
 router.get('/v1/food/admin/franchise-options', authMiddleware, requireRoles('ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN'), listFranchiseOptionsController);
 // Franchise management is owner-level only: sub-admins are excluded.
-router.use('/v1/food/admin/franchises', authMiddleware, requireRoles('ADMIN', 'SUPER_ADMIN'), franchiseAdminRoutes);
+// [FRANCHISE DISABLED]
+// router.use('/v1/food/admin/franchises', authMiddleware, requireRoles('ADMIN', 'SUPER_ADMIN'), franchiseAdminRoutes);
 // Franchise owner panel (own login; every route scoped to the owner's franchise zone).
-router.use('/v1/food/franchise', franchisePanelRoutes);
+// [FRANCHISE DISABLED]
+// router.use('/v1/food/franchise', franchisePanelRoutes);
 // Franchise owners use the same admin APIs; franchiseAdminGate limits them to their zone and to operational actions.
-router.use('/v1/food/admin', authMiddleware, requireRoles('ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN', 'FRANCHISE_OWNER'), franchiseAdminGate, restaurantAdminRoutes);
+// [FRANCHISE DISABLED] 'FRANCHISE_OWNER' role removed from the admin APIs below
+router.use('/v1/food/admin', authMiddleware, requireRoles('ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN'), franchiseAdminGate, restaurantAdminRoutes);
 router.use('/v1/food/user', authMiddleware, requireRoles('USER'), userRoutes);
 router.use('/v1/food/notifications', authMiddleware, requireRoles('USER', 'RESTAURANT', 'DELIVERY_PARTNER'), notificationRoutes);
 router.use('/v1/food/orders', authMiddleware, requireRoles('USER'), orderUserRoutes);

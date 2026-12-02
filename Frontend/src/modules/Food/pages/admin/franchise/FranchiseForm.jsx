@@ -117,13 +117,13 @@ export default function FranchiseForm() {
 
   const selectedZone = useMemo(() => zones.find((z) => z._id === form.zoneId), [zones, form.zoneId])
 
-  // Suggest "CityFood <Zone>" as the name until the admin types one.
+  // Suggest "Hungryman <Zone>" as the name until the admin types one.
   const handleZoneChange = (zoneId) => {
     const zone = zones.find((z) => z._id === zoneId)
     setForm((prev) => {
       const prevZone = zones.find((z) => z._id === prev.zoneId)
-      const autoName = !prev.name || (prevZone && prev.name === `CityFood ${prevZone.name}`)
-      return { ...prev, zoneId, name: autoName && zone ? `CityFood ${zone.name}` : prev.name }
+      const autoName = !prev.name || (prevZone && prev.name === `Hungryman ${prevZone.name}`)
+      return { ...prev, zoneId, name: autoName && zone ? `Hungryman ${zone.name}` : prev.name }
     })
   }
 
@@ -251,7 +251,7 @@ export default function FranchiseForm() {
             </select>
           </Field>
           <Field id="fr-name" label="Franchise name" required>
-            <input id="fr-name" className={inputClass} value={form.name} onChange={(e) => setField("name", e.target.value)} placeholder="CityFood Indore" />
+            <input id="fr-name" className={inputClass} value={form.name} onChange={(e) => setField("name", e.target.value)} placeholder="Hungryman Indore" />
           </Field>
         </Section>
 

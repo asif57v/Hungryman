@@ -9,7 +9,7 @@ const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.j
 
 module.exports = {
   expo: {
-    name: "CityFood Delivery",
+    name: "Hungryman Delivery",
     slug: "cityfood-delivery",
     scheme: "cityfood-delivery",
     version: "1.0.0",
@@ -76,12 +76,12 @@ module.exports = {
           isAndroidForegroundServiceEnabled: true,
           androidForegroundServiceIcon: "./assets/notification-icon.png",
           locationWhenInUsePermission:
-            "CityFood Delivery uses your location to receive nearby orders and share live tracking while you are online.",
+            "Hungryman Delivery uses your location to receive nearby orders and share live tracking while you are online.",
         },
       ],
       [
         "expo-image-picker",
-        { photosPermission: "Allow CityFood Delivery to choose photos for your documents.", cameraPermission: "Allow CityFood Delivery to take your selfie and document photos." },
+        { photosPermission: "Allow Hungryman Delivery to choose photos for your documents.", cameraPermission: "Allow Hungryman Delivery to take your selfie and document photos." },
       ],
       [
         "expo-notifications",

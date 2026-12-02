@@ -142,7 +142,7 @@ export default function PageNavbar({ textColor = "white", showProfile = false, s
             {logoUrl ? (
               <NavLogo uri={logoUrl} companyName={companyName} />
             ) : (
-              <Text style={[styles.companyName, { color: textMain }]}>{companyName || "CityFood"}</Text>
+              <Text style={[styles.companyName, { color: textMain }]}>{companyName || "Hungryman"}</Text>
             )}
           </Pressable>
         ) : null}

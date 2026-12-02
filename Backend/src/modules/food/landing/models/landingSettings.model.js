@@ -57,26 +57,26 @@ const foodLandingSettingsSchema = new mongoose.Schema(
             orders: { type: String, default: '3 billion+' }
         },
         heroHeadline: { type: String, default: "India’s #1 food delivery app" },
-        heroSubtitle: { type: String, default: "Experience fast & easy online ordering on the CityFood app" },
+        heroSubtitle: { type: String, default: "Experience fast & easy online ordering on the Hungryman app" },
         appsSectionSubtitle: { type: String, default: "EVERYTHING YOU NEED, DELIVERED IN MINUTES" },
-        userAppTitle: { type: String, default: "cityfood user" },
+        userAppTitle: { type: String, default: "hungryman user" },
         userAppDesc: { type: String, default: "Get the app now to start ordering your favorite food & groceries!" },
         userAppLink: { type: String, default: "/food/user" },
         userAppIcon: { type: String, default: "" },
-        restaurantAppTitle: { type: String, default: "cityfood restaurant" },
+        restaurantAppTitle: { type: String, default: "hungryman restaurant" },
         restaurantAppDesc: { type: String, default: "Partner with us to grow your restaurant business & manage orders!" },
         restaurantAppLink: { type: String, default: "/res/landingpage" },
         restaurantAppIcon: { type: String, default: "" },
-        sellerAppTitle: { type: String, default: "cityfood franchise" },
-        sellerAppDesc: { type: String, default: "Join CityFood as our exclusive city franchise partner & grow exponentially!" },
+        sellerAppTitle: { type: String, default: "hungryman franchise" },
+        sellerAppDesc: { type: String, default: "Join Hungryman as our exclusive city franchise partner & grow exponentially!" },
         sellerAppLink: { type: String, default: "/franchise/landingpage" },
         sellerAppIcon: { type: String, default: "" },
-        deliveryAppTitle: { type: String, default: "cityfood delivery" },
-        deliveryAppDesc: { type: String, default: "Deliver with CityFood & earn flexible daily income with zero hassle!" },
+        deliveryAppTitle: { type: String, default: "hungryman delivery" },
+        deliveryAppDesc: { type: String, default: "Deliver with Hungryman & earn flexible daily income with zero hassle!" },
         deliveryAppLink: { type: String, default: "/deli/landingpage" },
         deliveryAppIcon: { type: String, default: "" },
         qrCodeHeadline: { type: String, default: "Download the app now!" },
-        qrCodeSubtitle: { type: String, default: "Experience seamless online ordering only on the CityFood app" },
+        qrCodeSubtitle: { type: String, default: "Experience seamless online ordering only on the Hungryman app" },
         qrCodeText: { type: String, default: "Scan the QR code to download the app" },
         qrCodeImage: { type: String, default: "" },
         appLinks: {
@@ -117,7 +117,7 @@ const foodLandingSettingsSchema = new mongoose.Schema(
         },
         copyrightText: {
             type: String,
-            default: '© 2026 CityFood™ Ltd. All rights reserved.'
+            default: '© 2026 Hungryman™ Ltd. All rights reserved.'
         },
         heroSlides: {
             type: Array,
