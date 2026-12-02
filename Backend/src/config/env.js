@@ -154,7 +154,9 @@ export const config = {
 
     // Rate limiting
     rateLimitWindowMinutes: Number(process.env.RATE_LIMIT_WINDOW || 15),
-    rateLimitMaxRequests: Number(process.env.RATE_LIMIT_MAX || 100),
+    rateLimitMaxRequests: Number(process.env.RATE_LIMIT_MAX || 3500),
+    rateLimitEnabled: String(process.env.RATE_LIMIT_ENABLED ?? 'true').trim().toLowerCase() !== 'false',
+    rateLimitDevMax: Number(process.env.RATE_LIMIT_DEV_MAX || 2000),
     authRateLimitWindowMinutes: Number(process.env.AUTH_RATE_LIMIT_WINDOW || 15),
     authRateLimitMax: Number(process.env.AUTH_RATE_LIMIT_MAX || 30),
 
@@ -279,7 +281,9 @@ export const updateConfig = () => {
     config.smsWalaTemplateId = process.env.SMSWALA_TEMPLATE_ID || config.smsWalaTemplateId;
     config.smsWalaPeId = process.env.SMSWALA_PE_ID || config.smsWalaPeId;
     config.rateLimitWindowMinutes = Number(process.env.RATE_LIMIT_WINDOW || config.rateLimitWindowMinutes);
-    config.rateLimitMaxRequests = Number(process.env.RATE_LIMIT_MAX || config.rateLimitMaxRequests);
+    config.rateLimitMaxRequests = Number(process.env.RATE_LIMIT_MAX || 3500);
+    config.rateLimitEnabled = String(process.env.RATE_LIMIT_ENABLED ?? 'true').trim().toLowerCase() !== 'false';
+    config.rateLimitDevMax = Number(process.env.RATE_LIMIT_DEV_MAX || 2000);
     config.authRateLimitWindowMinutes = Number(process.env.AUTH_RATE_LIMIT_WINDOW || config.authRateLimitWindowMinutes);
     config.authRateLimitMax = Number(process.env.AUTH_RATE_LIMIT_MAX || config.authRateLimitMax);
     config.bcryptSaltRounds = Number(process.env.BCRYPT_SALT_ROUNDS || config.bcryptSaltRounds);

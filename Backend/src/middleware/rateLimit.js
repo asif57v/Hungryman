@@ -5,9 +5,10 @@ const windowMs = config.rateLimitWindowMinutes * 60 * 1000;
 
 export const apiRateLimiter = rateLimit({
     windowMs,
-    // Dev UX: local UI can generate lots of background API calls (location, polling, etc).
-    // Keep production strict, but avoid blocking local development.
-    max: config.nodeEnv === 'development' ? Math.max(config.rateLimitMaxRequests, 2000) : config.rateLimitMaxRequests,
+    // Limits come from the admin panel (or defaults: 3500 per window, 2000 in development).
+    // max is a function so a change in the admin panel applies without a restart.
+    max: () => (config.nodeEnv === 'development' ? config.rateLimitDevMax : config.rateLimitMaxRequests),
+    skip: () => !config.rateLimitEnabled,
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => {
@@ -30,9 +31,9 @@ const authWindowMs = config.authRateLimitWindowMinutes * 60 * 1000;
 /** Stricter rate limit for auth routes (OTP, login, refresh, logout). Applied in addition to global limiter. */
 export const authRateLimiter = rateLimit({
     windowMs: authWindowMs,
-    // Dev UX: login/otp testing can be frequent. Keep production strict (e.g. 30), 
-    // but relax local development to avoid 429 when testing flows.
-    max: config.nodeEnv === 'development' ? Math.max(config.authRateLimitMax, 100) : config.authRateLimitMax,
+    // Relaxed in development so login/OTP testing does not hit 429.
+    max: () => (config.nodeEnv === 'development' ? Math.max(config.authRateLimitMax, 100) : config.authRateLimitMax),
+    skip: () => !config.rateLimitEnabled,
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => {

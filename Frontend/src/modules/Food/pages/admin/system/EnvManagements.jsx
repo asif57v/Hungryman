@@ -101,7 +101,7 @@ const SECTIONS = [
   {
     id: "security", title: "Rate limiting & Security", icon: ShieldCheck, source: "db",
     subtitle: "Request limits per user/IP and password hashing strength.",
-    keys: ["RATE_LIMIT_ENABLED", "RATE_LIMIT_WINDOW", "RATE_LIMIT_WINDOW_MS", "RATE_LIMIT_MAX", "AUTH_RATE_LIMIT_WINDOW", "AUTH_RATE_LIMIT_MAX", "BCRYPT_SALT_ROUNDS"],
+    keys: ["RATE_LIMIT_ENABLED", "RATE_LIMIT_WINDOW", "RATE_LIMIT_WINDOW_MS", "RATE_LIMIT_MAX", "RATE_LIMIT_DEV_MAX", "AUTH_RATE_LIMIT_WINDOW", "AUTH_RATE_LIMIT_MAX", "BCRYPT_SALT_ROUNDS"],
   },
 ];
 
@@ -221,12 +221,13 @@ const FIELDS = {
   // Analytics
   FB_PIXEL_ID: { label: "Meta (Facebook) Pixel ID", ph: "1234567890123456", hint: "Leave empty to turn tracking off." },
   // Security
-  RATE_LIMIT_ENABLED: { label: "Rate limiting", type: "bool" },
-  RATE_LIMIT_WINDOW: { label: "API window (minutes)", type: "number", ph: "15" },
+  RATE_LIMIT_ENABLED: { label: "Rate limiting", type: "bool", hint: "Default: on." },
+  RATE_LIMIT_WINDOW: { label: "API window (minutes)", type: "number", ph: "15", hint: "Default 15." },
   RATE_LIMIT_WINDOW_MS: { label: "API window (milliseconds)", type: "number", ph: "900000" },
-  RATE_LIMIT_MAX: { label: "API requests per window", type: "number", ph: "100" },
-  AUTH_RATE_LIMIT_WINDOW: { label: "Login window (minutes)", type: "number", ph: "15" },
-  AUTH_RATE_LIMIT_MAX: { label: "Login requests per window", type: "number", ph: "20" },
+  RATE_LIMIT_MAX: { label: "API requests per window", type: "number", ph: "3500", hint: "Default 3500 per IP (per user when logged in)." },
+  RATE_LIMIT_DEV_MAX: { label: "API requests per window (development)", type: "number", ph: "2000", hint: "Default 2000. Used only when NODE_ENV=development." },
+  AUTH_RATE_LIMIT_WINDOW: { label: "Login window (minutes)", type: "number", ph: "15", hint: "Default 15." },
+  AUTH_RATE_LIMIT_MAX: { label: "Login requests per window", type: "number", ph: "30", hint: "Default 30." },
   BCRYPT_SALT_ROUNDS: { label: "Password hash rounds", type: "number", ph: "10", hint: "10–12 recommended. Higher is slower." },
   // Server (.env)
   NODE_ENV: { label: "Environment", type: "select", options: ["development", "production", "test"] },
