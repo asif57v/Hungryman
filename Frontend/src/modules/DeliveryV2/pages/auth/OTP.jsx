@@ -14,7 +14,7 @@ const debugError = (...args) => {}
 
 export default function DeliveryOTP() {
   const navigate = useNavigate()
-  const [otp, setOtp] = useState(["", "", "", "", "", ""])
+  const [otp, setOtp] = useState(["", "", "", ""])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
@@ -119,12 +119,12 @@ export default function DeliveryOTP() {
     setError("")
 
     // Auto-focus next input
-    if (value && index < 5) {
+    if (value && index < 3) {
       inputRefs.current[index + 1]?.focus()
     }
 
-    // Auto-submit when all 6 digits are entered and we are in OTP step
-    if (!showNameInput && newOtp.every((digit) => digit !== "") && newOtp.length === 6) {
+    // Auto-submit when all 4 digits are entered and we are in OTP step
+    if (!showNameInput && newOtp.every((digit) => digit !== "") && newOtp.length === 4) {
       handleVerify(newOtp.join(""))
     }
   }
@@ -149,15 +149,15 @@ export default function DeliveryOTP() {
     if (e.key === "v" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
       navigator.clipboard.readText().then((text) => {
-        const digits = text.replace(/\D/g, "").slice(0, 6).split("")
+        const digits = text.replace(/\D/g, "").slice(0, 4).split("")
         const newOtp = [...otp]
         digits.forEach((digit, i) => {
-          if (i < 6) {
+          if (i < 4) {
             newOtp[i] = digit
           }
         })
         setOtp(newOtp)
-        if (digits.length === 6) {
+        if (digits.length === 4) {
           handleVerify(newOtp.join(""))
         } else {
           inputRefs.current[digits.length]?.focus()
@@ -169,15 +169,15 @@ export default function DeliveryOTP() {
   const handlePaste = (e) => {
     e.preventDefault()
     const pastedData = e.clipboardData.getData("text")
-    const digits = pastedData.replace(/\D/g, "").slice(0, 6).split("")
+    const digits = pastedData.replace(/\D/g, "").slice(0, 4).split("")
     const newOtp = [...otp]
     digits.forEach((digit, i) => {
-      if (i < 6) {
+      if (i < 4) {
         newOtp[i] = digit
       }
     })
     setOtp(newOtp)
-    if (!showNameInput && digits.length === 6) {
+    if (!showNameInput && digits.length === 4) {
       handleVerify(newOtp.join(""))
       return
     }
@@ -192,7 +192,7 @@ export default function DeliveryOTP() {
 
     const code = otpValue || otp.join("")
 
-    if (code.length !== 6) {
+    if (code.length !== 4) {
       return
     }
 
@@ -467,7 +467,7 @@ export default function DeliveryOTP() {
       })
     }, 1000)
 
-    setOtp(["", "", "", "", "", ""])
+    setOtp(["", "", "", ""])
     setShowNameInput(false)
     setName("")
     setNameError("")

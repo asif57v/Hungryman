@@ -10,7 +10,7 @@ import { setAuthData as setUserAuthData } from "@food/utils/auth"
 
 export default function OTP() {
   const navigate = useNavigate()
-  const [otp, setOtp] = useState(["", "", "", "", "", ""]) // exactly 6 digits
+  const [otp, setOtp] = useState(["", "", "", ""]) // exactly 4 digits
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
@@ -86,7 +86,7 @@ export default function OTP() {
   }, [showNameInput])
 
   const handleChange = (index, value) => {
-    // Only allow digits; OTP is exactly 6 digits
+    // Only allow digits; OTP is exactly 4 digits
     if (value && !/^\d$/.test(value)) {
       return
     }
@@ -96,14 +96,14 @@ export default function OTP() {
     setOtp(newOtp)
     setError("")
 
-    // Auto-focus next input (6 boxes only)
-    if (value && index < 5) {
+    // Auto-focus next input ((4 boxes only))
+    if (value && index < 3) {
       inputRefs.current[index + 1]?.focus()
     }
 
-    // Auto-submit when all 6 digits are entered
-    if (!showNameInput && newOtp.slice(0, 6).every((digit) => digit !== "")) {
-      handleVerify(newOtp.slice(0, 6).join(""))
+    // Auto-submit when all 4 digits are entered
+    if (!showNameInput && newOtp.slice(0, 4).every((digit) => digit !== "")) {
+      handleVerify(newOtp.slice(0, 4).join(""))
     }
   }
 
@@ -123,20 +123,20 @@ export default function OTP() {
         setOtp(newOtp)
       }
     }
-    // Handle paste (6 digits only)
+    // Handle paste (4 digits only)
     if (e.key === "v" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
       navigator.clipboard.readText().then((text) => {
-        const digits = text.replace(/\D/g, "").slice(0, 6).split("")
+        const digits = text.replace(/\D/g, "").slice(0, 4).split("")
         const newOtp = [...otp]
         digits.forEach((digit, i) => {
-          if (i < 6) newOtp[i] = digit
+          if (i < 4) newOtp[i] = digit
         })
         setOtp(newOtp)
-        if (!showNameInput && digits.length === 6) {
-          handleVerify(newOtp.slice(0, 6).join(""))
+        if (!showNameInput && digits.length === 4) {
+          handleVerify(newOtp.slice(0, 4).join(""))
         } else {
-          inputRefs.current[Math.min(digits.length, 5)]?.focus()
+          inputRefs.current[Math.min(digits.length, 3)]?.focus()
         }
       })
     }
@@ -145,16 +145,16 @@ export default function OTP() {
   const handlePaste = (e) => {
     e.preventDefault()
     const pastedData = e.clipboardData.getData("text")
-    const digits = pastedData.replace(/\D/g, "").slice(0, 6).split("")
+    const digits = pastedData.replace(/\D/g, "").slice(0, 4).split("")
     const newOtp = [...otp]
     digits.forEach((digit, i) => {
-      if (i < 6) newOtp[i] = digit
+      if (i < 4) newOtp[i] = digit
     })
     setOtp(newOtp)
-    if (!showNameInput && digits.length === 6) {
-      handleVerify(newOtp.slice(0, 6).join(""))
+    if (!showNameInput && digits.length === 4) {
+      handleVerify(newOtp.slice(0, 4).join(""))
     } else {
-      inputRefs.current[Math.min(digits.length, 5)]?.focus()
+      inputRefs.current[Math.min(digits.length, 3)]?.focus()
     }
   }
 
@@ -163,9 +163,9 @@ export default function OTP() {
     if (submittingRef.current) return
 
     const code = (otpValue || otp.join("")).replace(/\D/g, "")
-    const code6 = code.slice(0, 6)
-    if (code6.length !== 6) {
-      setError("OTP must be exactly 6 digits")
+    const code6 = code.slice(0, 4)
+    if (code6.length !== 4) {
+      setError("OTP must be exactly 4 digits")
       return
     }
 
@@ -394,7 +394,7 @@ export default function OTP() {
       })
     }, 1000)
 
-    setOtp(["", "", "", "", "", ""])
+    setOtp(["", "", "", ""])
     setShowNameInput(false)
     setName("")
     setNameError("")
@@ -461,7 +461,7 @@ export default function OTP() {
               <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
                 {showNameInput
                   ? "We're excited to have you join us! Please tell us your full name to get started."
-                  : `We've sent a 6-digit code to ${contactInfo}`}
+                  : `We've sent a 4-digit code to ${contactInfo}`}
               </p>
             </div>
           </div>

@@ -146,9 +146,9 @@ export default function UnifiedOTPFastLogin() {
 
   const handleVerifyOTP = async (e) => {
     if (e && e.preventDefault) e.preventDefault()
-    const otpDigits = String(otp).replace(/\D/g, "").slice(0, 6)
-    if (otpDigits.length !== 6) {
-      toast.error("Please enter the 6-digit OTP")
+    const otpDigits = String(otp).replace(/\D/g, "").slice(0, 4)
+    if (otpDigits.length !== 4) {
+      toast.error("Please enter the 4-digit OTP")
       return
     }
     if (submitting.current) return
@@ -381,9 +381,9 @@ export default function UnifiedOTPFastLogin() {
           onSubmit={handleVerifyOTP}
           className="w-full flex flex-col items-center"
         >
-          {/* 6 Digit OTP Inputs */}
+          {/* 4 Digit OTP Inputs */}
           <div className="flex justify-between gap-2.5 w-full mb-4">
-            {[0, 1, 2, 3, 4, 5].map((index) => (
+            {[0, 1, 2, 3].map((index) => (
               <input
                 key={index}
                 id={`${isDesktop ? "desktop-" : ""}otp-${index}`}
@@ -397,9 +397,9 @@ export default function UnifiedOTPFastLogin() {
                   const val = e.target.value.replace(/\D/g, "").slice(-1)
                   const newOtp = otp.split("")
                   newOtp[index] = val || ""
-                  const combined = newOtp.join("").slice(0, 6)
+                  const combined = newOtp.join("").slice(0, 4)
                   setOtp(combined)
-                  if (index < 5 && val) {
+                  if (index < 3 && val) {
                     document.getElementById(`${isDesktop ? "desktop-" : ""}otp-${index + 1}`)?.focus()
                   }
                 }}
@@ -445,7 +445,7 @@ export default function UnifiedOTPFastLogin() {
           {/* Verify OTP Button */}
           <button
             type="submit"
-            disabled={loading || otp.replace(/\D/g, "").length !== 6}
+            disabled={loading || otp.replace(/\D/g, "").length !== 4}
             className="w-full h-[56px] rounded-full bg-[#E52E2E] hover:bg-[#D92323] text-white font-bold text-[17px] shadow-[0_12px_28px_rgba(229,46,46,0.36)] hover:shadow-[0_16px_34px_rgba(229,46,46,0.46)] hover:brightness-105 active:scale-[0.98] transition-all flex items-center justify-center gap-2 mt-3 cursor-pointer disabled:opacity-60"
           >
             {loading ? (
@@ -823,9 +823,9 @@ export default function UnifiedOTPFastLogin() {
                   onSubmit={handleVerifyOTP}
                   className="w-full flex flex-col items-center"
                 >
-                  {/* 6 Digit OTP Inputs */}
+                  {/* 4 Digit OTP Inputs */}
                   <div className="flex justify-between gap-2.5 w-full mb-4">
-                    {[0, 1, 2, 3, 4, 5].map((index) => (
+                    {[0, 1, 2, 3].map((index) => (
                       <input
                         key={index}
                         id={`otp-${index}`}
@@ -839,9 +839,9 @@ export default function UnifiedOTPFastLogin() {
                           const val = e.target.value.replace(/\D/g, "").slice(-1)
                           const newOtp = otp.split("")
                           newOtp[index] = val || ""
-                          const combined = newOtp.join("").slice(0, 6)
+                          const combined = newOtp.join("").slice(0, 4)
                           setOtp(combined)
-                          if (index < 5 && val) {
+                          if (index < 3 && val) {
                             document.getElementById(`otp-${index + 1}`)?.focus()
                           }
                         }}
@@ -887,7 +887,7 @@ export default function UnifiedOTPFastLogin() {
                   {/* Verify OTP Button */}
                   <button
                     type="submit"
-                    disabled={loading || otp.replace(/\D/g, "").length !== 6}
+                    disabled={loading || otp.replace(/\D/g, "").length !== 4}
                     className="w-full h-[56px] rounded-full bg-[#E52E2E] hover:bg-[#D92323] text-white font-bold text-[17px] shadow-[0_12px_28px_rgba(229,46,46,0.36)] hover:shadow-[0_16px_34px_rgba(229,46,46,0.46)] hover:brightness-105 active:scale-[0.98] transition-all flex items-center justify-center gap-2 mt-3 cursor-pointer disabled:opacity-60"
                   >
                     {loading ? (

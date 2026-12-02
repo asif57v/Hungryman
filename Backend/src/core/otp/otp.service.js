@@ -11,7 +11,7 @@ const isTestPhone = (phone) =>
     (config.defaultTestPhones || []).includes(String(phone).replace(/\D/g, '').slice(-10));
 
 const generateOtpCode = () => {
-    const code = crypto.randomInt(100000, 999999);
+    const code = crypto.randomInt(1000, 10000);
     return String(code);
 };
 
@@ -109,7 +109,7 @@ export const createOrUpdateOtp = async (phone) => {
 
     let otp;
     if (config.useDefaultOtp || isTestPhone(phone)) {
-        otp = '123456';
+        otp = '1234';
         logger.info(`Default OTP mode enabled – OTP is ${otp} for phone ${phone}`);
     } else {
         otp = generateOtpCode();

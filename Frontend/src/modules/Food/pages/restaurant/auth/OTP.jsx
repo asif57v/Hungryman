@@ -12,7 +12,7 @@ import { checkOnboardingStatus, isRestaurantOnboardingComplete } from "@food/uti
 
 export default function RestaurantOTP() {
   const navigate = useNavigate()
-  const [otp, setOtp] = useState(["", "", "", "", "", ""])
+  const [otp, setOtp] = useState(["", "", "", ""])
   const [isLoading, setIsLoading] = useState(false)
   const [resendTimer, setResendTimer] = useState(0)
   const [authData, setAuthData] = useState(null)
@@ -87,7 +87,7 @@ export default function RestaurantOTP() {
     newOtp[index] = value
     setOtp(newOtp)
 
-    if (value && index < 5) {
+    if (value && index < 3) {
       inputRefs.current[index + 1]?.focus()
     }
 
@@ -113,8 +113,8 @@ export default function RestaurantOTP() {
   const handleVerify = async (otpValue = null) => {
     const code = otpValue || otp.join("")
 
-    if (code.length !== 6) {
-      toast.error("Please enter the complete 6-digit code")
+    if (code.length !== 4) {
+      toast.error("Please enter the complete 4-digit code")
       hasSubmittedRef.current = false
       return
     }
@@ -216,7 +216,7 @@ export default function RestaurantOTP() {
       }
 
       toast.error(message)
-      setOtp(["", "", "", "", "", ""])
+      setOtp(["", "", "", ""])
       hasSubmittedRef.current = false
       inputRefs.current[0]?.focus()
     } finally {
@@ -299,7 +299,7 @@ export default function RestaurantOTP() {
               Verify Account
             </h1>
             <p className="text-gray-500 dark:text-gray-400 font-medium">
-              We've sent a 6-digit code to <br />
+              We've sent a 4-digit code to <br />
               <span className="text-primary font-bold">{contactInfo}</span>
             </p>
           </div>

@@ -26,7 +26,7 @@ function getTransporter() {
 /**
  * Send OTP email for admin forgot password.
  * @param {string} to - Recipient email
- * @param {string} otp - 6-digit OTP
+ * @param {string} otp - 4-digit OTP
  * @returns {Promise<boolean>} true if sent, false if skipped/failed
  */
 export async function sendAdminResetOtpEmail(to, otp) {

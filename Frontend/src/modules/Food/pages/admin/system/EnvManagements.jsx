@@ -130,8 +130,8 @@ const FIELDS = {
   RAZORPAY_KEY_ID: { label: "Active key ID (override)", ph: "rzp_test_xxxxxxxxxxxx", hint: "Optional. Used when it matches the mode." },
   RAZORPAY_KEY_SECRET: { label: "Active key secret (override)", type: "secret" },
   // OTP
-  USE_DEFAULT_OTP: { label: "Default OTP 123456 for everyone", type: "bool", hint: "When on, every phone logs in with 123456, no SMS is sent and the OTP is returned by the API. Default off. Use only for testing." },
-  USE_DEFAULT_TEST_PHONE: { label: "Test phones", type: "bool", hint: "When on, only the phones listed below log in with 123456 (no SMS), and the first one is prefilled on the login page." },
+  USE_DEFAULT_OTP: { label: "Default OTP 1234 for everyone", type: "bool", hint: "When on, every phone logs in with 1234, no SMS is sent and the OTP is returned by the API. Default off. Use only for testing." },
+  USE_DEFAULT_TEST_PHONE: { label: "Test phones", type: "bool", hint: "When on, only the phones listed below log in with 1234 (no SMS), and the first one is prefilled on the login page." },
   DEFAULT_TEST_PHONE: { label: "Test phone", ph: "9999999999", hint: "10-digit number. Used only when Test phones is on." },
   DEFAULT_TEST_PHONES: { label: "More test phones", ph: "9999999999,8888888888", hint: "Comma separated. Used only when Test phones is on." },
   OTP_EXPIRY_MINUTES: { label: "Admin OTP expiry (minutes)", type: "number", ph: "10", hint: "Admin password-reset OTP. Default 10." },
