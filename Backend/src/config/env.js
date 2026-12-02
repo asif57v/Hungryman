@@ -105,7 +105,8 @@ export const config = {
     port: process.env.PORT || 5000,
     socketPort: process.env.SOCKET_PORT || 5001,
     host: process.env.HOST || '0.0.0.0',
-    nodeEnv: process.env.NODE_ENV || 'development',
+    // Fail-safe: when NODE_ENV is missing the server behaves as production (no default OTP, no OTP in API responses)
+    nodeEnv: process.env.NODE_ENV || 'production',
 
     // Database
     mongodbUri: resolveMongoUri(),
@@ -235,8 +236,8 @@ export const config = {
         // Voice call alerts work only when OBD_ENABLED is on
         enabled: envFlag(process.env.OBD_ENABLED),
         apiUrl: process.env.OBD_API_URL || 'http://202.89.79.132/OBDAPI/webresources/CreateOBDCampaignPost',
-        ukey: process.env.OBD_UKEY || 'xI4u4NTPUK2kji8yevL7gUtBL',
-        serviceno: process.env.OBD_SERVICENO || '7557132559',
+        ukey: process.env.OBD_UKEY || '',
+        serviceno: process.env.OBD_SERVICENO || '',
         voicefile: process.env.OBD_VOICEFILE || 'Ravi.wav',
         sourcetype: process.env.OBD_SOURCETYPE || '0',
         campaigntype: process.env.OBD_CAMPAIGNTYPE || '4',
@@ -252,7 +253,7 @@ export const updateConfig = () => {
     config.port = process.env.PORT || config.port;
     config.socketPort = process.env.SOCKET_PORT || config.socketPort;
     config.host = process.env.HOST || config.host;
-    config.nodeEnv = process.env.NODE_ENV || config.nodeEnv;
+    config.nodeEnv = process.env.NODE_ENV || 'production';
     config.mongodbUri = resolveMongoUri();
     config.jwtAccessSecret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || config.jwtAccessSecret;
     config.jwtRefreshSecret = process.env.JWT_REFRESH_SECRET || config.jwtRefreshSecret;

@@ -82,7 +82,24 @@ app.use(helmet({
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
-app.use(cors());
+// CORS. Development: open. Production: only FRONTEND_URL / SOCKET_CORS_ORIGIN (comma separated, Admin > Environment Managements),
+// plus requests with no Origin (mobile apps, webhooks, server calls) and app WebViews (capacitor/ionic/localhost).
+// If nothing is configured yet it stays open, so a first deploy cannot lock everyone out.
+const APP_WEBVIEW_ORIGINS = ['capacitor://localhost', 'ionic://localhost', 'http://localhost', 'https://localhost'];
+const parseOrigins = (value) =>
+    String(value || '').split(',').map((o) => o.trim().replace(/\/+$/, '')).filter((o) => o && o !== '*');
+const allowedOrigins = () => [...parseOrigins(process.env.FRONTEND_URL), ...parseOrigins(process.env.SOCKET_CORS_ORIGIN)];
+if (config.nodeEnv === 'production' && !allowedOrigins().length) {
+    console.warn('[CORS] FRONTEND_URL is not set, so every origin is allowed. Set it in Admin > Environment Managements.');
+}
+app.use(cors({
+    origin(origin, callback) {
+        if (!origin || config.nodeEnv !== 'production') return callback(null, true);
+        const allowed = allowedOrigins();
+        if (!allowed.length) return callback(null, true);
+        return callback(null, allowed.includes(origin) || APP_WEBVIEW_ORIGINS.includes(origin));
+    },
+}));
 app.use(morgan('dev'));
 app.use(express.json({
     limit: '15mb',
