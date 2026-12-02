@@ -138,6 +138,10 @@ const getApnsClient = () => {
 const parsePushDevices = (doc) => (Array.isArray(doc?.pushDevices) ? doc.pushDevices : []);
 
 export const logVoipConfigurationWarnings = () => {
+    if (!config.voipEnabled) {
+        logger.info('[VoIP] VoIP calls are turned off (VOIP_ENABLED). Turn them on in Admin > Environment Managements.');
+        return;
+    }
     const restaurantTopic = normalizeVoipTopic(config.apnsVoipTopicRestaurant || process.env.APNS_VOIP_TOPIC_RESTAURANT || process.env.APNS_TOPIC_RESTAURANT);
     const deliveryTopic = normalizeVoipTopic(config.apnsVoipTopicDelivery || process.env.APNS_VOIP_TOPIC_DELIVERY || process.env.APNS_TOPIC_DELIVERY);
     const fallbackTopic = normalizeVoipTopic(config.apnsVoipTopic || process.env.APNS_VOIP_TOPIC || process.env.APNS_TOPIC);
@@ -204,6 +208,9 @@ export const listOwnerUrgentPushTargets = async ({ ownerType, ownerId } = {}) =>
 };
 
 export const sendVoipPushNotification = async (tokens, payload = {}, options = {}) => {
+    if (!config.voipEnabled) {
+        return { successCount: 0, failureCount: 0, results: [], skipped: true, reason: 'VoIP calls are turned off (VOIP_ENABLED).' };
+    }
     const uniqueTokens = normalizeTokenList(tokens);
     if (!uniqueTokens.length) {
         return { successCount: 0, failureCount: 0, results: [] };
@@ -302,6 +309,9 @@ export const sendVoipPushNotification = async (tokens, payload = {}, options = {
 };
 
 export const sendVoipNotificationToOwner = async ({ ownerType, ownerId, payload } = {}) => {
+    if (!config.voipEnabled) {
+        return { voip: { successCount: 0, failureCount: 0, results: [], skipped: true, reason: 'VoIP calls are turned off (VOIP_ENABLED).' } };
+    }
     const { iosVoipTokens } = await listOwnerUrgentPushTargets({ ownerType, ownerId });
 
     if (!iosVoipTokens.length) {
@@ -331,7 +341,7 @@ export const sendUrgentOrderNotificationToOwner = async ({ ownerType, ownerId, p
 
     logger.info(`[VoIP-Trace] Initiating Urgent Push for ${ownerType}:${ownerId}`);
 
-    if (iosVoipTokens.length > 0) {
+    if (config.voipEnabled && iosVoipTokens.length > 0) {
         try {
             responses.voip = await sendVoipPushNotification(iosVoipTokens, payload, { ownerType });
         } catch (error) {

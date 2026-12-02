@@ -6,6 +6,9 @@ import { resolveUploadRoot } from '../utils/uploadPaths.js';
 // Timezone is fixed to India for the whole server (not configurable)
 process.env.TZ = 'Asia/Kolkata';
 
+// On/off switches from the admin panel: true | 1 | yes | on. Anything else (or unset) = off.
+const envFlag = (value) => /^(true|1|yes|on)$/i.test(String(value ?? '').trim().replace(/^['"]|['"]$/g, ''));
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const backendEnvPath = path.resolve(__dirname, '../../.env');
@@ -194,6 +197,8 @@ export const config = {
     apnsVoipTopicRestaurant: process.env.APNS_VOIP_TOPIC_RESTAURANT || process.env.APNS_TOPIC_RESTAURANT,
     apnsVoipTopicDelivery: process.env.APNS_VOIP_TOPIC_DELIVERY || process.env.APNS_TOPIC_DELIVERY,
     apnsProduction: process.env.APNS_PRODUCTION || 'true',
+    // VoIP calls (Apple) work only when VOIP_ENABLED is on
+    voipEnabled: envFlag(process.env.VOIP_ENABLED),
 
     // Socket.io
     socketCorsOrigin: process.env.SOCKET_CORS_ORIGIN || '*',
@@ -227,6 +232,8 @@ export const config = {
 
     // OBD Call Alert Configuration
     obd: {
+        // Voice call alerts work only when OBD_ENABLED is on
+        enabled: envFlag(process.env.OBD_ENABLED),
         apiUrl: process.env.OBD_API_URL || 'http://202.89.79.132/OBDAPI/webresources/CreateOBDCampaignPost',
         ukey: process.env.OBD_UKEY || 'xI4u4NTPUK2kji8yevL7gUtBL',
         serviceno: process.env.OBD_SERVICENO || '7557132559',
@@ -309,6 +316,7 @@ export const updateConfig = () => {
     config.apnsVoipTopicRestaurant = process.env.APNS_VOIP_TOPIC_RESTAURANT || process.env.APNS_TOPIC_RESTAURANT || config.apnsVoipTopicRestaurant;
     config.apnsVoipTopicDelivery = process.env.APNS_VOIP_TOPIC_DELIVERY || process.env.APNS_TOPIC_DELIVERY || config.apnsVoipTopicDelivery;
     config.apnsProduction = process.env.APNS_PRODUCTION || config.apnsProduction;
+    config.voipEnabled = envFlag(process.env.VOIP_ENABLED);
     config.socketCorsOrigin = process.env.SOCKET_CORS_ORIGIN || config.socketCorsOrigin;
     config.razorpayWebhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || config.razorpayWebhookSecret;
     config.emailHost = process.env.EMAIL_HOST || config.emailHost;
@@ -322,6 +330,7 @@ export const updateConfig = () => {
     config.googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY || config.googleMapsApiKey;
 
     if (config.obd) {
+        config.obd.enabled = envFlag(process.env.OBD_ENABLED);
         config.obd.apiUrl = process.env.OBD_API_URL || config.obd.apiUrl;
         config.obd.ukey = process.env.OBD_UKEY || config.obd.ukey;
         config.obd.serviceno = process.env.OBD_SERVICENO || config.obd.serviceno;

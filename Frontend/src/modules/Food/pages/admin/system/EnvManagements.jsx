@@ -81,12 +81,12 @@ const SECTIONS = [
   {
     id: "voip", title: "VoIP calls (Apple)", icon: PhoneCall, source: "db",
     subtitle: "Apple Push Notification service for incoming-call alerts on iPhone.",
-    keys: ["APNS_TEAM_ID", "APNS_KEY_ID", "APNS_VOIP_P8_PATH", "APNS_VOIP_PFX_PATH", "APNS_VOIP_CERT_PASSWORD", "APNS_PRODUCTION", "APNS_VOIP_TOPIC", "APNS_VOIP_TOPIC_RESTAURANT", "APNS_VOIP_TOPIC_DELIVERY", "APNS_TOPIC", "APNS_TOPIC_RESTAURANT", "APNS_TOPIC_DELIVERY"],
+    keys: ["VOIP_ENABLED", "APNS_TEAM_ID", "APNS_KEY_ID", "APNS_VOIP_P8_PATH", "APNS_VOIP_PFX_PATH", "APNS_VOIP_CERT_PASSWORD", "APNS_PRODUCTION", "APNS_VOIP_TOPIC", "APNS_VOIP_TOPIC_RESTAURANT", "APNS_VOIP_TOPIC_DELIVERY", "APNS_TOPIC", "APNS_TOPIC_RESTAURANT", "APNS_TOPIC_DELIVERY"],
   },
   {
     id: "obd", title: "Voice call alerts", icon: PhoneIncoming, source: "db",
     subtitle: "Automated phone calls (OBD) that alert restaurants about new orders.",
-    keys: ["OBD_API_URL", "OBD_UKEY", "OBD_SERVICENO", "OBD_VOICEFILE", "OBD_IVRTEMPLATEID", "OBD_SOURCETYPE", "OBD_CAMPAIGNTYPE", "OBD_FILETYPE", "OBD_RETRYDURATION", "OBD_DTMFLENGTH", "OBD_WAITDURATION"],
+    keys: ["OBD_ENABLED", "OBD_API_URL", "OBD_UKEY", "OBD_SERVICENO", "OBD_VOICEFILE", "OBD_IVRTEMPLATEID", "OBD_SOURCETYPE", "OBD_CAMPAIGNTYPE", "OBD_FILETYPE", "OBD_RETRYDURATION", "OBD_DTMFLENGTH", "OBD_WAITDURATION"],
   },
   {
     id: "petpooja", title: "Petpooja POS", icon: Store, source: "db",
@@ -195,6 +195,8 @@ const FIELDS = {
   APNS_VOIP_P8_PATH: { label: ".p8 key file path", ph: "certs/AuthKey_XYZ987WVUT.p8", hint: "Path to the file on the server." },
   APNS_VOIP_PFX_PATH: { label: ".p12 certificate path", ph: "certs/voip.p12", hint: "Path to the file on the server." },
   APNS_VOIP_CERT_PASSWORD: { label: "Certificate password", type: "secret" },
+  VOIP_ENABLED: { label: "VoIP calls", type: "bool", hint: "Turn on to send incoming-call alerts to iPhones. Off: no VoIP push is sent." },
+  OBD_ENABLED: { label: "Voice call alerts", type: "bool", hint: "Turn on to phone restaurants about unaccepted orders. Off: no calls are made." },
   APNS_PRODUCTION: { label: "Production APNs", type: "bool", hint: "Off uses Apple's sandbox (development builds)." },
   APNS_VOIP_TOPIC: { label: "VoIP topic (default)", ph: "com.yourapp.voip" },
   APNS_VOIP_TOPIC_RESTAURANT: { label: "VoIP topic · Restaurant app", ph: "com.yourapp.restaurant.voip" },
@@ -221,7 +223,7 @@ const FIELDS = {
   // Analytics
   FB_PIXEL_ID: { label: "Meta (Facebook) Pixel ID", ph: "1234567890123456", hint: "Leave empty to turn tracking off." },
   // Security
-  RATE_LIMIT_ENABLED: { label: "Rate limiting", type: "bool", hint: "Default: on." },
+  RATE_LIMIT_ENABLED: { label: "Rate limiting", type: "bool", defaultOn: true, hint: "Default: on." },
   RATE_LIMIT_WINDOW: { label: "API window (minutes)", type: "number", ph: "15", hint: "Default 15." },
   RATE_LIMIT_WINDOW_MS: { label: "API window (milliseconds)", type: "number", ph: "900000" },
   RATE_LIMIT_MAX: { label: "API requests per window", type: "number", ph: "3500", hint: "Default 3500 per IP (per user when logged in)." },
@@ -386,23 +388,30 @@ function Field({ envKey, value, original, isSet, masked, readOnly, onChange, onU
       </div>
     );
   } else if (type === "bool") {
+    // Switch: green when on. An empty value shows the key's default (meta.defaultOn, else off).
+    const isOn = value === "" ? Boolean(meta.defaultOn) : /^(true|1|yes|on)$/i.test(value.trim());
     control = (
-      <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
-        {[["true", "On"], ["false", "Off"]].map(([v, l]) => (
-          <button
-            key={v}
-            type="button"
-            disabled={readOnly}
-            onClick={() => onChange(v)}
-            className={`rounded px-3 py-1 text-xs font-medium transition ${
-              value === v
-                ? v === "true" ? "bg-emerald-600 text-white shadow-sm" : "bg-slate-400 text-white shadow-sm dark:bg-slate-600"
-                : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+      <div className="flex items-center gap-3 py-0.5">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isOn}
+          aria-label={meta.label}
+          disabled={readOnly}
+          onClick={() => onChange(isOn ? "false" : "true")}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-slate-800 ${
+            isOn ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"
+          }`}
+        >
+          <span
+            className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+              isOn ? "translate-x-[22px]" : "translate-x-0.5"
             }`}
-          >
-            {l}
-          </button>
-        ))}
+          />
+        </button>
+        <span className={`text-sm font-medium ${isOn ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>
+          {isOn ? "On" : "Off"}
+        </span>
       </div>
     );
   } else if (type === "select") {

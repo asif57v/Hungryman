@@ -39,6 +39,10 @@ export function normalizeIndianPhoneNumber(inputPhone) {
  * @returns {Promise<{ success: boolean, statusCode?: number, response?: any, error?: string, msisdn?: string }>}
  */
 export async function triggerObdVoiceCall({ phoneNumber, voiceFile = null, meta = {} }) {
+    if (!config.obd?.enabled) {
+        logger.info('[OBD] Voice call alerts are turned off (OBD_ENABLED). No call made.');
+        return { success: false, skipped: true, error: 'Voice call alerts are turned off (OBD_ENABLED).' };
+    }
     const cleanPhone = normalizeIndianPhoneNumber(phoneNumber);
     if (!cleanPhone) {
         logger.warn(`[OBD] Invalid phone number provided for call alert: "${phoneNumber}" meta=${JSON.stringify(meta)}`);

@@ -16,7 +16,8 @@ export async function getCallAlertConfig() {
         const obd = settings?.obdCallAlert;
 
         return {
-            enabled: obd?.enabled !== undefined ? Boolean(obd.enabled) : true,
+            // Master switch (OBD_ENABLED in the admin panel) must be on; then the per-setting flag applies
+            enabled: Boolean(config.obd?.enabled) && (obd?.enabled !== undefined ? Boolean(obd.enabled) : true),
             delayMinutes: Math.max(1, Number(obd?.delayMinutes || 3)),
             escalationDelaySeconds: Math.max(30, Number(obd?.escalationDelaySeconds || 90)),
             voiceFile: String(obd?.voiceFile || config.obd?.voicefile || 'Ravi.wav').trim(),
@@ -26,7 +27,7 @@ export async function getCallAlertConfig() {
     } catch (err) {
         logger.error(`[CallAlert] Error reading call alert config: ${err.message}`);
         return {
-            enabled: true,
+            enabled: Boolean(config.obd?.enabled),
             delayMinutes: 3,
             escalationDelaySeconds: 90,
             voiceFile: config.obd?.voicefile || 'Ravi.wav',
