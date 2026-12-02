@@ -10,15 +10,88 @@ const backendEnvPath = path.resolve(__dirname, '../../.env');
 dotenv.config();
 dotenv.config({ path: backendEnvPath, override: false });
 
-const resolveMongoUri = () => {
-    const mongoEnv = (process.env.MONGO_ENV || '').toLowerCase().trim();
-    if (mongoEnv === 'production' || mongoEnv === 'prod') {
-        return process.env.MONGO_URI_PRODUCTION || process.env.MONGODB_URI;
+/** true/false for true|1|yes|on / false|0|no|off (any case, quotes ok); undefined when unset. */
+function readEnvFlag(name) {
+    const raw = String(process.env[name] ?? '').trim().replace(/^["']|["']$/g, '').trim();
+    if (!raw) return undefined;
+    if (/^(true|1|yes|on)$/i.test(raw)) return true;
+    if (/^(false|0|no|off)$/i.test(raw)) return false;
+    return undefined;
+}
+
+// One database connection string: MONGODB_URI
+const resolveMongoUri = () => String(process.env.MONGODB_URI || process.env.MONGO_URI || '').trim();
+
+/**
+ * Phones that may log in with the default OTP: ONLY the numbers set in
+ * DEFAULT_TEST_PHONE / DEFAULT_TEST_PHONES (Admin > Environment & Keys). No built-in numbers.
+ */
+const resolveTestPhones = () => {
+    const raw = [
+        ...String(process.env.DEFAULT_TEST_PHONE || '').split(','),
+        ...String(process.env.DEFAULT_TEST_PHONES || '').split(','),
+    ];
+    return [...new Set(raw.map((p) => String(p).replace(/\D/g, '').slice(-10)).filter((p) => p.length === 10))];
+};
+
+/**
+ * Which SMS gateway sends OTPs: 'smsindiahub' | 'smswala' | 'msg91' | 'none'.
+ * SMS_PROVIDER (set in the admin panel) wins. Without it, the older on/off flags decide,
+ * exactly as before: SMS India Hub, then MSG91, then SMSWala.
+ */
+export const SMS_PROVIDERS = ['smsindiahub', 'smswala', 'msg91'];
+export const resolveSmsProvider = () => {
+    const chosen = String(process.env.SMS_PROVIDER || '').trim().toLowerCase();
+    if (SMS_PROVIDERS.includes(chosen)) return chosen;
+
+    const hubFlag = readEnvFlag('SMS_HUB_ENABLED');
+    const hubEnabled = hubFlag !== undefined
+        ? hubFlag
+        : readEnvFlag('MSG91_ENABLED') !== true && Boolean(
+            String(process.env.SMS_INDIA_HUB_API_KEY || '').trim() &&
+            String(process.env.SMS_INDIA_HUB_SENDER_ID || '').trim()
+        );
+    if (hubEnabled) return 'smsindiahub';
+    if (readEnvFlag('MSG91_ENABLED') === true) return 'msg91';
+    if (readEnvFlag('SMSWALA_ENABLED') === true) return 'smswala';
+    return 'none';
+};
+
+export const resolveRazorpayKeys = () => {
+    const nodeEnv = (process.env.NODE_ENV || '').toLowerCase().trim();
+    const razorpayMode = (process.env.RAZORPAY_MODE || '').toLowerCase().trim();
+    const testModeFlag = readEnvFlag('RAZORPAY_TEST_MODE');
+    const explicitKeyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+
+    // No hardcoded fallbacks: keys come only from the admin panel (DB) or .env
+    const liveKeyId = (process.env.RAZORPAY_LIVE_KEY_ID || '').trim();
+    const liveKeySecret = (process.env.RAZORPAY_LIVE_KEY_SECRET || '').trim();
+
+    const testKeyId = (process.env.RAZORPAY_TEST_KEY_ID || '').trim();
+    const testKeySecret = (process.env.RAZORPAY_TEST_KEY_SECRET || '').trim();
+
+    // Only switch to LIVE mode if explicitly configured via RAZORPAY_MODE=live
+    const isLive = razorpayMode === 'live' && testModeFlag !== true;
+
+    if (isLive) {
+        return {
+            keyId: explicitKeyId.startsWith('rzp_live_') ? explicitKeyId : liveKeyId,
+            keySecret: (explicitKeyId.startsWith('rzp_live_') && process.env.RAZORPAY_KEY_SECRET)
+                ? process.env.RAZORPAY_KEY_SECRET
+                : liveKeySecret,
+            isLive: true,
+        };
     }
-    if (mongoEnv === 'local' || mongoEnv === 'dev') {
-        return process.env.MONGO_URI_LOCAL || 'mongodb://127.0.0.1:27017/tuggo';
-    }
-    return process.env.MONGO_URI || process.env.MONGODB_URI || process.env.MONGO_URI_LOCAL || 'mongodb://127.0.0.1:27017/tuggo';
+
+    // Default: Always use TEST mode everywhere across the platform.
+    // Zero real money, safe simulation, no real SMS OTPs sent to phones.
+    return {
+        keyId: explicitKeyId.startsWith('rzp_test_') ? explicitKeyId : testKeyId,
+        keySecret: (explicitKeyId.startsWith('rzp_test_') && process.env.RAZORPAY_KEY_SECRET)
+            ? process.env.RAZORPAY_KEY_SECRET
+            : testKeySecret,
+        isLive: false,
+    };
 };
 
 export const config = {
@@ -29,7 +102,6 @@ export const config = {
     nodeEnv: process.env.NODE_ENV || 'development',
 
     // Database
-    mongoEnv: (process.env.MONGO_ENV || 'local').toLowerCase().trim(),
     mongodbUri: resolveMongoUri(),
 
     // JWT
@@ -45,7 +117,28 @@ export const config = {
     otpExpirySeconds: Number(process.env.OTP_EXPIRY_SECONDS || 300),
     otpRateLimit: Number(process.env.OTP_RATE_LIMIT || 3),
     otpRateWindow: Number(process.env.OTP_RATE_WINDOW || 600),
-    useDefaultOtp: process.env.USE_DEFAULT_OTP === 'true',
+    useDefaultOtp: readEnvFlag('USE_DEFAULT_OTP') ?? (process.env.NODE_ENV === 'development'),
+    useDefaultTestPhone: readEnvFlag('USE_DEFAULT_TEST_PHONE') ?? true,
+    defaultTestPhone: resolveTestPhones()[0] || '',
+    defaultTestPhones: resolveTestPhones(),
+
+    // SMS India Hub
+    smsIndiaHubUsername: process.env.SMS_INDIA_HUB_USERNAME || 'JHARKHANDRASOI',
+    smsApiKey: process.env.SMS_INDIA_HUB_API_KEY,
+    smsSenderId: process.env.SMS_INDIA_HUB_SENDER_ID || 'BGADPL',
+    smsDltTemplateId: process.env.SMS_INDIA_HUB_DLT_TEMPLATE_ID || '1077104580057767222',
+    smsIndiaHubOtpTemplate: process.env.SMS_INDIA_HUB_OTP_TEMPLATE,
+
+    // SMS gateway (exactly one is active)
+    smsProvider: resolveSmsProvider(),
+    smsHubEnabled: resolveSmsProvider() === 'smsindiahub',
+    msg91Enabled: resolveSmsProvider() === 'msg91',
+    smsWalaEnabled: resolveSmsProvider() === 'smswala',
+
+    // MSG91
+    msg91AuthKey: process.env.MSG91_AUTH_KEY,
+    msg91SenderId: process.env.MSG91_SENDER_ID,
+    msg91TemplateId: process.env.MSG91_TEMPLATE_ID,
 
     // SMSWala India
     smsWalaApiUrl: process.env.SMSWALA_API_URL || 'https://sms.smswala.in/app/smsapi/index.php',
@@ -101,8 +194,15 @@ export const config = {
     socketCorsOrigin: process.env.SOCKET_CORS_ORIGIN || '*',
 
     // Razorpay (payments)
-    razorpayKeyId: process.env.RAZORPAY_KEY_ID,
-    razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET,
+    get razorpayKeyId() {
+        return resolveRazorpayKeys().keyId;
+    },
+    get razorpayKeySecret() {
+        return resolveRazorpayKeys().keySecret;
+    },
+    get isRazorpayLive() {
+        return resolveRazorpayKeys().isLive;
+    },
     razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
 
     // Email (SMTP) – for admin forgot password OTP etc.
@@ -118,7 +218,7 @@ export const config = {
     petpoojaAppSecret: process.env.PETPOOJA_APP_SECRET,
 
     // Google Maps
-    googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY,
+    googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY || '',
 
     // OBD Call Alert Configuration
     obd: {
@@ -141,7 +241,6 @@ export const updateConfig = () => {
     config.socketPort = process.env.SOCKET_PORT || config.socketPort;
     config.host = process.env.HOST || config.host;
     config.nodeEnv = process.env.NODE_ENV || config.nodeEnv;
-    config.mongoEnv = (process.env.MONGO_ENV || config.mongoEnv || 'local').toLowerCase().trim();
     config.mongodbUri = resolveMongoUri();
     config.jwtAccessSecret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || config.jwtAccessSecret;
     config.jwtRefreshSecret = process.env.JWT_REFRESH_SECRET || config.jwtRefreshSecret;
@@ -153,7 +252,22 @@ export const updateConfig = () => {
     config.otpExpirySeconds = Number(process.env.OTP_EXPIRY_SECONDS || config.otpExpirySeconds);
     config.otpRateLimit = Number(process.env.OTP_RATE_LIMIT || config.otpRateLimit);
     config.otpRateWindow = Number(process.env.OTP_RATE_WINDOW || config.otpRateWindow);
-    config.useDefaultOtp = process.env.USE_DEFAULT_OTP === 'true';
+    config.useDefaultOtp = readEnvFlag('USE_DEFAULT_OTP') ?? (process.env.NODE_ENV === 'development');
+    config.useDefaultTestPhone = readEnvFlag('USE_DEFAULT_TEST_PHONE') ?? true;
+    config.defaultTestPhones = resolveTestPhones();
+    config.defaultTestPhone = config.defaultTestPhones[0] || '';
+    config.smsIndiaHubUsername = process.env.SMS_INDIA_HUB_USERNAME || 'JHARKHANDRASOI';
+    config.smsApiKey = process.env.SMS_INDIA_HUB_API_KEY || config.smsApiKey;
+    config.smsSenderId = process.env.SMS_INDIA_HUB_SENDER_ID || config.smsSenderId || 'BGADPL';
+    config.smsDltTemplateId = process.env.SMS_INDIA_HUB_DLT_TEMPLATE_ID || config.smsDltTemplateId || '1077104580057767222';
+    config.smsIndiaHubOtpTemplate = process.env.SMS_INDIA_HUB_OTP_TEMPLATE || config.smsIndiaHubOtpTemplate;
+    config.smsProvider = resolveSmsProvider();
+    config.smsHubEnabled = config.smsProvider === 'smsindiahub';
+    config.msg91Enabled = config.smsProvider === 'msg91';
+    config.smsWalaEnabled = config.smsProvider === 'smswala';
+    config.msg91AuthKey = process.env.MSG91_AUTH_KEY || config.msg91AuthKey;
+    config.msg91SenderId = process.env.MSG91_SENDER_ID || config.msg91SenderId;
+    config.msg91TemplateId = process.env.MSG91_TEMPLATE_ID || config.msg91TemplateId;
     config.smsWalaApiUrl = process.env.SMSWALA_API_URL || config.smsWalaApiUrl;
     config.smsWalaApiKey = process.env.SMSWALA_API_KEY || config.smsWalaApiKey;
     config.smsWalaCampaignId = process.env.SMSWALA_CAMPAIGN_ID || config.smsWalaCampaignId;
@@ -189,8 +303,6 @@ export const updateConfig = () => {
     config.apnsVoipTopicDelivery = process.env.APNS_VOIP_TOPIC_DELIVERY || process.env.APNS_TOPIC_DELIVERY || config.apnsVoipTopicDelivery;
     config.apnsProduction = process.env.APNS_PRODUCTION || config.apnsProduction;
     config.socketCorsOrigin = process.env.SOCKET_CORS_ORIGIN || config.socketCorsOrigin;
-    config.razorpayKeyId = process.env.RAZORPAY_KEY_ID || config.razorpayKeyId;
-    config.razorpayKeySecret = process.env.RAZORPAY_KEY_SECRET || config.razorpayKeySecret;
     config.razorpayWebhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || config.razorpayWebhookSecret;
     config.emailHost = process.env.EMAIL_HOST || config.emailHost;
     config.emailPort = Number(process.env.EMAIL_PORT) || config.emailPort;
