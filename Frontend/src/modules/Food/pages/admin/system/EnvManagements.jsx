@@ -33,7 +33,7 @@ const SECTIONS = [
   {
     id: "otp", title: "OTP & Login", icon: KeyRound, source: "db",
     subtitle: "How login codes are generated, limited and tested.",
-    keys: ["USE_DEFAULT_OTP", "USE_DEFAULT_TEST_PHONE", "DEFAULT_TEST_PHONE", "DEFAULT_TEST_PHONES", "OTP_EXPIRY_MINUTES", "OTP_EXPIRY_SECONDS", "OTP_EXPIRY", "OTP_MAX_ATTEMPTS", "OTP_RATE_LIMIT", "OTP_RATE_WINDOW"],
+    keys: ["USE_DEFAULT_OTP", "USE_DEFAULT_TEST_PHONE", "DEFAULT_TEST_PHONE", "DEFAULT_TEST_PHONES", "OTP_EXPIRY_MINUTES", "OTP_EXPIRY_SECONDS", "OTP_MAX_ATTEMPTS", "OTP_RATE_LIMIT", "OTP_RATE_WINDOW"],
   },
   {
     id: "sms", title: "SMS", icon: MessageSquare, source: "db",
@@ -130,16 +130,15 @@ const FIELDS = {
   RAZORPAY_KEY_ID: { label: "Active key ID (override)", ph: "rzp_test_xxxxxxxxxxxx", hint: "Optional. Used when it matches the mode." },
   RAZORPAY_KEY_SECRET: { label: "Active key secret (override)", type: "secret" },
   // OTP
-  USE_DEFAULT_OTP: { label: "Default OTP 123456", type: "bool", hint: "Development only. Keep off in production." },
-  USE_DEFAULT_TEST_PHONE: { label: "Prefill test phone on login", type: "bool" },
-  DEFAULT_TEST_PHONE: { label: "Test phone", ph: "9999999999" },
-  DEFAULT_TEST_PHONES: { label: "Test phones", ph: "9999999999,8888888888", hint: "Comma separated." },
-  OTP_EXPIRY_MINUTES: { label: "OTP expiry (minutes)", type: "number", ph: "5" },
-  OTP_EXPIRY_SECONDS: { label: "OTP expiry (seconds)", type: "number", ph: "300" },
-  OTP_EXPIRY: { label: "OTP expiry (legacy, seconds)", type: "number", ph: "300" },
-  OTP_MAX_ATTEMPTS: { label: "Max wrong attempts", type: "number", ph: "5" },
-  OTP_RATE_LIMIT: { label: "OTP requests allowed", type: "number", ph: "3" },
-  OTP_RATE_WINDOW: { label: "Request window (seconds)", type: "number", ph: "600" },
+  USE_DEFAULT_OTP: { label: "Default OTP 123456 for everyone", type: "bool", hint: "Development only. When on, every phone logs in with 123456 and no SMS is sent. Keep off in production." },
+  USE_DEFAULT_TEST_PHONE: { label: "Test phones", type: "bool", hint: "When on, only the phones listed below log in with 123456 (no SMS), and the first one is prefilled on the login page." },
+  DEFAULT_TEST_PHONE: { label: "Test phone", ph: "9999999999", hint: "10-digit number. Used only when Test phones is on." },
+  DEFAULT_TEST_PHONES: { label: "More test phones", ph: "9999999999,8888888888", hint: "Comma separated. Used only when Test phones is on." },
+  OTP_EXPIRY_MINUTES: { label: "Admin OTP expiry (minutes)", type: "number", ph: "10", hint: "Admin password-reset OTP. Default 10." },
+  OTP_EXPIRY_SECONDS: { label: "User OTP expiry (seconds)", type: "number", ph: "300", hint: "Customer, restaurant and delivery login OTP. Default 300." },
+  OTP_MAX_ATTEMPTS: { label: "Max wrong attempts", type: "number", ph: "5", hint: "Default 5." },
+  OTP_RATE_LIMIT: { label: "OTP requests allowed", type: "number", ph: "3", hint: "Per phone, within the window below. Default 3." },
+  OTP_RATE_WINDOW: { label: "Request window (seconds)", type: "number", ph: "600", hint: "Default 600." },
   // SMS
   SMS_PROVIDER: {
     label: "SMS provider", type: "choice", fallback: "smsindiahub", hint: "Only this gateway is used to send OTPs.",

@@ -124,7 +124,7 @@ export const config = {
     otpRateLimit: Number(process.env.OTP_RATE_LIMIT || 3),
     otpRateWindow: Number(process.env.OTP_RATE_WINDOW || 600),
     useDefaultOtp: readEnvFlag('USE_DEFAULT_OTP') ?? (process.env.NODE_ENV === 'development'),
-    useDefaultTestPhone: readEnvFlag('USE_DEFAULT_TEST_PHONE') ?? true,
+    useDefaultTestPhone: readEnvFlag('USE_DEFAULT_TEST_PHONE') ?? false,
     defaultTestPhone: resolveTestPhones()[0] || '',
     defaultTestPhones: resolveTestPhones(),
 
@@ -265,7 +265,7 @@ export const updateConfig = () => {
     config.otpRateLimit = Number(process.env.OTP_RATE_LIMIT || config.otpRateLimit);
     config.otpRateWindow = Number(process.env.OTP_RATE_WINDOW || config.otpRateWindow);
     config.useDefaultOtp = readEnvFlag('USE_DEFAULT_OTP') ?? (process.env.NODE_ENV === 'development');
-    config.useDefaultTestPhone = readEnvFlag('USE_DEFAULT_TEST_PHONE') ?? true;
+    config.useDefaultTestPhone = readEnvFlag('USE_DEFAULT_TEST_PHONE') ?? false;
     config.defaultTestPhones = resolveTestPhones();
     config.defaultTestPhone = config.defaultTestPhones[0] || '';
     config.smsIndiaHubUsername = process.env.SMS_INDIA_HUB_USERNAME || 'JHARKHANDRASOI';

@@ -5,6 +5,11 @@ import { config } from '../../config/env.js';
 import { logger } from '../../utils/logger.js';
 import { ValidationError } from '../auth/errors.js';
 
+// Test phones set in the admin panel (USE_DEFAULT_TEST_PHONE on + DEFAULT_TEST_PHONE / DEFAULT_TEST_PHONES) always get the default OTP.
+const isTestPhone = (phone) =>
+    Boolean(config.useDefaultTestPhone) &&
+    (config.defaultTestPhones || []).includes(String(phone).replace(/\D/g, '').slice(-10));
+
 const generateOtpCode = () => {
     const code = crypto.randomInt(100000, 999999);
     return String(code);
@@ -103,7 +108,7 @@ export const createOrUpdateOtp = async (phone) => {
     }
 
     let otp;
-    if (config.useDefaultOtp || phone.endsWith('9755633147') || phone.endsWith('8624862400')) {
+    if (config.useDefaultOtp || isTestPhone(phone)) {
         otp = '123456';
         logger.info(`Default OTP mode enabled – OTP is ${otp} for phone ${phone}`);
     } else {
@@ -138,7 +143,7 @@ export const createOrUpdateOtp = async (phone) => {
     }
 
     // Only send SMS if not in default OTP mode
-    if (!config.useDefaultOtp && !phone.endsWith('9755633147') && !phone.endsWith('8624862400')) {
+    if (!config.useDefaultOtp && !isTestPhone(phone)) {
         await sendSmsViaSmsWala(phone, otp);
     }
 

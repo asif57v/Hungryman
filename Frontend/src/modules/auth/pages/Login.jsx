@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { authAPI, userAPI } from "@food/api"
+import { getPublicConfig } from "@/services/publicConfig"
 import { setAuthData } from "@food/utils/auth"
 import {
   Dialog,
@@ -61,7 +62,7 @@ const BotanicalLeaf = ({ className = "w-8 h-8", rotate = 0, opacity = 0.85 }) =>
 
 export default function UnifiedOTPFastLogin() {
   const RESEND_COOLDOWN_SECONDS = 60
-  const [phoneNumber, setPhoneNumber] = useState(() => sessionStorage.getItem("draft_phone_login") || "")
+  const [phoneNumber, setPhoneNumber] = useState(() => getPublicConfig().defaultTestPhone || sessionStorage.getItem("draft_phone_login") || "")
   const [otp, setOtp] = useState("")
   const [step, setStep] = useState(1)
   const [loading, setLoading] = useState(false)
