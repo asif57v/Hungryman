@@ -1,11 +1,10 @@
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-// NODE_ENV-based default when UPLOAD_DIR / UPLOAD_PATH aren't set:
-// development -> <cwd>/uploads, production -> /var/www/uploads
-export const defaultUploadRoot = () =>
-    process.env.NODE_ENV === 'production'
-        ? '/var/www/uploads'
-        : path.join(process.cwd(), 'uploads');
+// Uploads always go to <Backend>/uploads. Fixed on purpose: not configurable from .env or the admin panel.
+const BACKEND_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const UPLOAD_ROOT = path.join(BACKEND_ROOT, 'uploads');
 
-export const resolveUploadRoot = () =>
-    process.env.UPLOAD_DIR || process.env.UPLOAD_PATH || defaultUploadRoot();
+export const defaultUploadRoot = () => UPLOAD_ROOT;
+
+export const resolveUploadRoot = () => UPLOAD_ROOT;

@@ -20,7 +20,6 @@ export const SERVER_ENV_FIELDS = {
     NODE_ENV: { options: ['development', 'production', 'test'] },
     PORT: { type: 'port' },
     SOCKET_PORT: { type: 'port' },
-    TZ: {},
     MONGODB_URI: { secret: true, type: 'mongo' },
     JWT_ACCESS_SECRET: { secret: true, minLength: 16 },
     JWT_ACCESS_EXPIRES: {},
@@ -31,7 +30,6 @@ export const SERVER_ENV_FIELDS = {
     REDIS_ENABLED: { options: ['true', 'false'] },
     REDIS_URL: { secret: true },
     BULLMQ_ENABLED: { options: ['true', 'false'] },
-    UPLOAD_PATH: {},
     ENCRYPTION_KEY: { secret: true, readOnly: true },
 };
 

@@ -15,7 +15,7 @@ const SECTIONS = [
   {
     id: "server", title: "Server (.env file)", icon: Server, source: "server",
     subtitle: "Startup settings kept in the server's .env file. Needed before the database connects.",
-    keys: ["NODE_ENV", "PORT", "SOCKET_PORT", "TZ", "MONGODB_URI", "JWT_ACCESS_SECRET", "JWT_ACCESS_EXPIRES", "JWT_REFRESH_SECRET", "JWT_REFRESH_EXPIRES", "FRONTEND_URL", "SOCKET_CORS_ORIGIN", "REDIS_ENABLED", "REDIS_URL", "BULLMQ_ENABLED", "UPLOAD_PATH", "ENCRYPTION_KEY"],
+    keys: ["NODE_ENV", "PORT", "SOCKET_PORT", "MONGODB_URI", "JWT_ACCESS_SECRET", "JWT_ACCESS_EXPIRES", "JWT_REFRESH_SECRET", "JWT_REFRESH_EXPIRES", "FRONTEND_URL", "SOCKET_CORS_ORIGIN", "REDIS_ENABLED", "REDIS_URL", "BULLMQ_ENABLED", "ENCRYPTION_KEY"],
   },
   {
     id: "payments", title: "Payments", icon: CreditCard, source: "db",
@@ -232,18 +232,16 @@ const FIELDS = {
   NODE_ENV: { label: "Environment", type: "select", options: ["development", "production", "test"] },
   PORT: { label: "API port", type: "number", ph: "5000" },
   SOCKET_PORT: { label: "Socket port", type: "number", ph: "5001" },
-  TZ: { label: "Timezone", ph: "Asia/Kolkata" },
   MONGODB_URI: { label: "MongoDB URI", type: "secret", wide: true, ph: "mongodb+srv://user:pass@cluster/db" },
   JWT_ACCESS_SECRET: { label: "Access token secret", type: "secret", hint: "Changing it logs everyone out." },
-  JWT_ACCESS_EXPIRES: { label: "Access token lifetime", ph: "15m" },
+  JWT_ACCESS_EXPIRES: { label: "Access token lifetime", ph: "365d", hint: "Default 365d. Leave empty to keep the default." },
   JWT_REFRESH_SECRET: { label: "Refresh token secret", type: "secret", hint: "Changing it logs everyone out." },
-  JWT_REFRESH_EXPIRES: { label: "Refresh token lifetime", ph: "7d" },
+  JWT_REFRESH_EXPIRES: { label: "Refresh token lifetime", ph: "365d", hint: "Default 365d. Leave empty to keep the default." },
   FRONTEND_URL: { label: "Frontend URL", ph: "https://yourdomain.com", hint: "Allowed for CORS." },
   SOCKET_CORS_ORIGIN: { label: "Socket allowed origins", ph: "https://yourdomain.com" },
   REDIS_ENABLED: { label: "Redis", type: "bool" },
-  REDIS_URL: { label: "Redis URL", type: "secret", ph: "redis://127.0.0.1:6379" },
+  REDIS_URL: { label: "Redis URL", type: "secret", ph: "redis://127.0.0.1:6379", hint: "Default redis://127.0.0.1:6379. Only used when Redis is on." },
   BULLMQ_ENABLED: { label: "Background queues (BullMQ)", type: "bool" },
-  UPLOAD_PATH: { label: "Upload folder", ph: "uploads/ (default)", hint: "Leave empty for the default folder." },
   ENCRYPTION_KEY: { label: "Encryption key", type: "secret", hint: "Encrypts the keys saved in the database. Can't be changed here." },
 };
 
@@ -1088,22 +1086,55 @@ export default function EnvManagements() {
                 )}
 
                 {/* Fields */}
-                <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-700/60 dark:border-slate-700 dark:bg-slate-800">
-                  {s.visibleKeys.map((k) =>
-                    isServer ? (
-                      <Field
-                        key={k}
-                        envKey={k}
-                        value={serverDraft[k] ?? ""}
-                        original={serverOriginal[k] ?? ""}
-                        isSet={server[k]?.isSet}
-                        masked={server[k]?.masked}
-                        readOnly={server[k]?.readOnly}
-                        onChange={(v) => setServerDraft((d) => ({ ...d, [k]: v }))}
-                        onUndo={() => setServerDraft((d) => ({ ...d, [k]: serverOriginal[k] ?? "" }))}
-                        onClear={server[k]?.isSecret ? null : () => setServerDraft((d) => ({ ...d, [k]: "" }))}
-                      />
-                    ) : (
+                {isServer ? (
+                  // Keys already in Backend/.env are listed apart from the ones still to add.
+                  // Grouped by the saved state, so a row does not jump while it is being typed.
+                  [
+                    {
+                      id: "in-env",
+                      title: "Already in .env",
+                      hint: "Present in Backend/.env. Edit only if you need to change them.",
+                      tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+                      keys: s.visibleKeys.filter((k) => server[k]?.isSet),
+                    },
+                    {
+                      id: "to-add",
+                      title: "Still to add",
+                      hint: "Not in Backend/.env yet. Fill these in and save to add them.",
+                      tone: "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
+                      keys: s.visibleKeys.filter((k) => !server[k]?.isSet),
+                    },
+                  ]
+                    .filter((g) => g.keys.length)
+                    .map((g) => (
+                      <div key={g.id} className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${g.tone}`}>
+                            {g.title} · {g.keys.length}
+                          </span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400">{g.hint}</span>
+                        </div>
+                        <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-700/60 dark:border-slate-700 dark:bg-slate-800">
+                          {g.keys.map((k) => (
+                            <Field
+                              key={k}
+                              envKey={k}
+                              value={serverDraft[k] ?? ""}
+                              original={serverOriginal[k] ?? ""}
+                              isSet={server[k]?.isSet}
+                              masked={server[k]?.masked}
+                              readOnly={server[k]?.readOnly}
+                              onChange={(v) => setServerDraft((d) => ({ ...d, [k]: v }))}
+                              onUndo={() => setServerDraft((d) => ({ ...d, [k]: serverOriginal[k] ?? "" }))}
+                              onClear={server[k]?.isSecret ? null : () => setServerDraft((d) => ({ ...d, [k]: "" }))}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))
+                ) : (
+                  <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-700/60 dark:border-slate-700 dark:bg-slate-800">
+                    {s.visibleKeys.map((k) => (
                       <Field
                         key={k}
                         envKey={k}
@@ -1113,9 +1144,9 @@ export default function EnvManagements() {
                         onUndo={() => setDbDraft((d) => ({ ...d, [k]: dbOriginal[k] ?? "" }))}
                         onClear={() => setDbDraft((d) => ({ ...d, [k]: "" }))}
                       />
-                    )
-                  )}
-                </div>
+                    ))}
+                  </div>
+                )}
               </section>
             );
           })}

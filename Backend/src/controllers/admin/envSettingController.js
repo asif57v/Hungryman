@@ -8,11 +8,11 @@ import { updateConfig } from '../../config/env.js';
 // Keys that must stay in the server's .env file: they are needed before the DB is
 // connected, or are read only once while the app is being built. Never taken from the DB.
 export const BOOTSTRAP_ENV_KEYS = [
-    'PORT', 'SOCKET_PORT', 'HOST', 'NODE_ENV', 'TZ', 'ENCRYPTION_KEY',
+    'PORT', 'SOCKET_PORT', 'HOST', 'NODE_ENV', 'ENCRYPTION_KEY',
     'MONGODB_URI',
     'JWT_SECRET', 'JWT_ACCESS_SECRET', 'JWT_ACCESS_EXPIRES', 'JWT_REFRESH_SECRET', 'JWT_REFRESH_EXPIRES',
     'REDIS_ENABLED', 'REDIS_URL', 'BULLMQ_ENABLED',
-    'FRONTEND_URL', 'SOCKET_CORS_ORIGIN', 'UPLOAD_PATH', 'UPLOAD_DIR'
+    'FRONTEND_URL', 'SOCKET_CORS_ORIGIN'
 ];
 
 // Keys managed from the admin panel, grouped by service (see config/envGroups.js)

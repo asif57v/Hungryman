@@ -3,6 +3,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { resolveUploadRoot } from '../utils/uploadPaths.js';
 
+// Timezone is fixed to India for the whole server (not configurable)
+process.env.TZ = 'Asia/Kolkata';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const backendEnvPath = path.resolve(__dirname, '../../.env');
@@ -163,7 +166,7 @@ export const config = {
 
     // Redis
     redisEnabled: process.env.REDIS_ENABLED === 'true',
-    redisUrl: process.env.REDIS_URL,
+    redisUrl: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
 
     // BullMQ
     bullmqEnabled: process.env.BULLMQ_ENABLED === 'true',
@@ -282,7 +285,7 @@ export const updateConfig = () => {
     config.bcryptSaltRounds = Number(process.env.BCRYPT_SALT_ROUNDS || config.bcryptSaltRounds);
     config.uploadPath = resolveUploadRoot();
     config.redisEnabled = process.env.REDIS_ENABLED === 'true';
-    config.redisUrl = process.env.REDIS_URL || config.redisUrl;
+    config.redisUrl = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
     config.bullmqEnabled = process.env.BULLMQ_ENABLED === 'true';
 
     config.firebaseProjectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || config.firebaseProjectId;
