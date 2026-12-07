@@ -181,9 +181,13 @@ const buildMessagePayload = (payload = {}, token) => {
 
     message.data = data;
 
+    // android.notification is always sent, so Android always posts a tray notification.
+    // Carry the text here too; otherwise dataOnly pushes show up on phones with no title or body.
     message.android = {
         priority: 'high',
         notification: {
+            title: notification.title,
+            body: notification.body,
             channel_id: 'default',
             // sound: 'default',
             default_vibrate_timings: true,
@@ -331,40 +335,50 @@ export const upsertOwnerPushDevice = async ({
         throw new Error(`Unsupported owner type: ${ownerType}`);
     }
 
-    const doc = await model.findById(ownerId);
-    if (!doc) {
-        throw new Error('Owner profile not found.');
+    // Read-modify-write of whole arrays: two concurrent saves for the same owner (the mobile
+    // app registers and its token listener fires at login) make the second one fail with a
+    // Mongoose VersionError. Re-read the document and retry instead of returning a 500.
+    const MAX_ATTEMPTS = 3;
+    for (let attempt = 1; ; attempt += 1) {
+        const doc = await model.findById(ownerId);
+        if (!doc) {
+            throw new Error('Owner profile not found.');
+        }
+
+        const pushDevices = Array.isArray(doc.pushDevices) ? [...doc.pushDevices] : [];
+        const index = findPushDeviceIndex(pushDevices, {
+            fcmToken: normalizedFcmToken,
+            voipToken: normalizedVoipToken,
+            devicePlatform: normalizedDevicePlatform,
+        });
+
+        const nextDevice = {
+            ...(index >= 0 && pushDevices[index] ? pushDevices[index].toObject?.() || pushDevices[index] : {}),
+            ...(normalizedFcmToken ? { fcmToken: normalizedFcmToken } : {}),
+            ...(normalizedVoipToken ? { voipToken: normalizedVoipToken } : {}),
+            pushPlatform: normalizedPushPlatform,
+            devicePlatform: normalizedDevicePlatform,
+            lastSeenAt: new Date(),
+        };
+
+        if (index >= 0) pushDevices[index] = nextDevice;
+        else pushDevices.push(nextDevice);
+
+        doc.pushDevices = pushDevices;
+
+        if (normalizedFcmToken) {
+            const field = getTokenFieldForPlatform(normalizedPushPlatform);
+            const existingTokens = Array.isArray(doc[field]) ? doc[field] : [];
+            doc[field] = normalizeTokenList([...existingTokens, normalizedFcmToken]);
+        }
+
+        try {
+            await doc.save();
+            return { success: true, data: nextDevice };
+        } catch (error) {
+            if (error?.name !== 'VersionError' || attempt >= MAX_ATTEMPTS) throw error;
+        }
     }
-
-    const pushDevices = Array.isArray(doc.pushDevices) ? [...doc.pushDevices] : [];
-    const index = findPushDeviceIndex(pushDevices, {
-        fcmToken: normalizedFcmToken,
-        voipToken: normalizedVoipToken,
-        devicePlatform: normalizedDevicePlatform,
-    });
-
-    const nextDevice = {
-        ...(index >= 0 && pushDevices[index] ? pushDevices[index].toObject?.() || pushDevices[index] : {}),
-        ...(normalizedFcmToken ? { fcmToken: normalizedFcmToken } : {}),
-        ...(normalizedVoipToken ? { voipToken: normalizedVoipToken } : {}),
-        pushPlatform: normalizedPushPlatform,
-        devicePlatform: normalizedDevicePlatform,
-        lastSeenAt: new Date(),
-    };
-
-    if (index >= 0) pushDevices[index] = nextDevice;
-    else pushDevices.push(nextDevice);
-
-    doc.pushDevices = pushDevices;
-
-    if (normalizedFcmToken) {
-        const field = getTokenFieldForPlatform(normalizedPushPlatform);
-        const existingTokens = Array.isArray(doc[field]) ? doc[field] : [];
-        doc[field] = normalizeTokenList([...existingTokens, normalizedFcmToken]);
-    }
-
-    await doc.save();
-    return { success: true, data: nextDevice };
 };
 
 export const upsertFirebaseDeviceToken = async ({ ownerType, ownerId, token, platform = 'web' }) => {

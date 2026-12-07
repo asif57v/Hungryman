@@ -1,11 +1,11 @@
-// auth/OTP.jsx (/otp): "Verify your number", six code boxes with auto-verify on the 6th digit and a 60 s
+// auth/OTP.jsx (/otp): "Verify your number", OTP code boxes with auto-verify on the last digit and a 60 s
 // resend timer. verifyOtp outcomes are routed like the web:
 //   authenticated     -> "/" (replace)
 //   needsRegistration -> /signup/details (replace)
 //   pendingApproval   -> stay here and show the amber "Pending Verification" or red "Application
 //                        Rejected" card (with the reason and "Re-apply Now"), plus "Back to login".
 // The web's name step (showNameInput / handleSubmitName) is dead code and is not ported.
-// One hidden TextInput drives the six boxes: per-box inputs that hop focus lose digits on Android.
+// One hidden TextInput drives the code boxes: per-box inputs that hop focus lose digits on Android.
 import { router } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,7 +19,9 @@ import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { brand, mixWithWhite, tw } from "../../theme/tokens";
 
-const OTP_INDEXES = [0, 1, 2, 3, 4, 5];
+// Backend issues 4-digit OTPs (otp.service generateOtpCode: 1000-9999; test OTP 1234).
+const OTP_LENGTH = 4;
+const OTP_INDEXES = Array.from({ length: OTP_LENGTH }, (_, i) => i);
 const RESEND_SECONDS = 60;
 const CYAN = "#4CB8C4";
 const AMBER = { bg: "rgba(255,251,235,0.8)", title: "#bb4d00", text: "#e17100" }; // amber-50/80, 700, 600
@@ -93,7 +95,7 @@ export default function OtpScreen() {
 
   const handleVerify = useCallback(
     async (code) => {
-      if (code.length !== 6 || verifying.current) return;
+      if (code.length !== OTP_LENGTH || verifying.current) return;
       const phone = authData?.phone;
       if (!phone) {
         setError("Phone number not found. Please try again.");
@@ -133,10 +135,10 @@ export default function OtpScreen() {
   );
 
   const onChangeOtp = (text) => {
-    const next = text.replace(/\D/g, "").slice(0, 6);
+    const next = text.replace(/\D/g, "").slice(0, OTP_LENGTH);
     setOtp(next);
     setError("");
-    if (next.length === 6) handleVerify(next);
+    if (next.length === OTP_LENGTH) handleVerify(next);
   };
 
   const handleResend = async () => {
@@ -167,7 +169,7 @@ export default function OtpScreen() {
 
   if (!authData) return null;
 
-  const activeIndex = focused && !isLoading ? Math.min(otp.length, 5) : -1;
+  const activeIndex = focused && !isLoading ? Math.min(otp.length, OTP_LENGTH - 1) : -1;
   const focusBorder = mixWithWhite(colors.primary, 0.55);
   const tone = pending?.isRejected ? RED : AMBER;
 
@@ -276,7 +278,7 @@ export default function OtpScreen() {
                     keyboardType="number-pad"
                     textContentType="oneTimeCode"
                     autoComplete="sms-otp"
-                    maxLength={6}
+                    maxLength={OTP_LENGTH}
                     autoFocus
                     caretHidden
                     style={styles.otpHiddenInput}

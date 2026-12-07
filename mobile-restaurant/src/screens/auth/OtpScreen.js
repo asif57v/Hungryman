@@ -1,9 +1,9 @@
-// auth/OTP.jsx: "Verify Account" with six code boxes, auto-verify on the 6th digit, a 60 s resend
+// auth/OTP.jsx: "Verify Account" with OTP code boxes, auto-verify on the last digit, a 60 s resend
 // countdown, and the three verify-otp outcomes routed exactly as the web does:
 //   needsRegistration -> /onboarding, pendingApproval -> /pending-verification,
 //   tokens -> (after 800 ms) signup ? /onboarding : incomplete ? /onboarding?step=N : "/".
 // The phone/isSignUp handoff (web sessionStorage.restaurantAuthData) comes in as route params.
-// One hidden TextInput drives the six boxes: per-box inputs that hop focus lose digits on Android.
+// One hidden TextInput drives the code boxes: per-box inputs that hop focus lose digits on Android.
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, RefreshCw, ShieldCheck, Timer } from "lucide-react-native";
@@ -24,7 +24,9 @@ import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 
-const OTP_INDEXES = [0, 1, 2, 3, 4, 5];
+// Backend issues 4-digit OTPs (otp.service generateOtpCode: 1000-9999; test OTP 1234).
+const OTP_LENGTH = 4;
+const OTP_INDEXES = Array.from({ length: OTP_LENGTH }, (_, i) => i);
 const RESEND_SECONDS = 60;
 
 function formatContact(phone) {
@@ -71,8 +73,8 @@ export default function OtpScreen() {
 
   const handleVerify = useCallback(
     async (code) => {
-      if (code.length !== 6) {
-        toast.error("Please enter the complete 6-digit code");
+      if (code.length !== OTP_LENGTH) {
+        toast.error(`Please enter the complete ${OTP_LENGTH}-digit code`);
         hasSubmittedRef.current = false;
         return;
       }
@@ -118,9 +120,9 @@ export default function OtpScreen() {
   );
 
   const onChangeOtp = (text) => {
-    const next = text.replace(/\D/g, "").slice(0, 6);
+    const next = text.replace(/\D/g, "").slice(0, OTP_LENGTH);
     setOtp(next);
-    if (next.length === 6 && !hasSubmittedRef.current) {
+    if (next.length === OTP_LENGTH && !hasSubmittedRef.current) {
       hasSubmittedRef.current = true;
       handleVerify(next);
     }
@@ -142,8 +144,8 @@ export default function OtpScreen() {
 
   if (!phone) return null;
 
-  const isOtpComplete = otp.length === 6;
-  const activeIndex = focused ? Math.min(otp.length, 5) : -1;
+  const isOtpComplete = otp.length === OTP_LENGTH;
+  const activeIndex = focused ? Math.min(otp.length, OTP_LENGTH - 1) : -1;
   const primary = colors.primary;
 
   return (
@@ -185,7 +187,7 @@ export default function OtpScreen() {
               </Animated.View>
               <Text style={[styles.title, { color: primary }]}>Verify Account</Text>
               <Text style={styles.subtitle}>
-                {"We've sent a 6-digit code to\n"}
+                {`We've sent a ${OTP_LENGTH}-digit code to\n`}
                 <Text style={[styles.subtitle, styles.contact, { color: primary }]}>{formatContact(phone)}</Text>
               </Text>
             </View>
@@ -222,7 +224,7 @@ export default function OtpScreen() {
                   keyboardType="number-pad"
                   textContentType="oneTimeCode"
                   autoComplete="sms-otp"
-                  maxLength={6}
+                  maxLength={OTP_LENGTH}
                   autoFocus
                   caretHidden
                   style={styles.hiddenInput}

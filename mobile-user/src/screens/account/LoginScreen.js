@@ -36,7 +36,9 @@ import { tw } from "../../theme/tokens";
 const RESEND_COOLDOWN_SECONDS = 60;
 const RED = "#E52E2E";
 const GREEN = "#0A4D27";
-const OTP_INDEXES = [0, 1, 2, 3, 4, 5];
+// Backend issues 4-digit OTPs (otp.service generateOtpCode: 1000-9999; test OTP 1234).
+const OTP_LENGTH = 4;
+const OTP_INDEXES = Array.from({ length: OTP_LENGTH }, (_, i) => i);
 const LOGO = require("../../../assets/images/logo.png");
 const BOTTOM_BANNER = require("../../../assets/images/public-food/login-bottom-banner.png");
 
@@ -149,9 +151,9 @@ function LoginScreenContent() {
   });
 
   const handleVerifyOTP = async () => {
-    const otpDigits = String(otp).replace(/\D/g, "").slice(0, 6);
-    if (otpDigits.length !== 6) {
-      toast.error("Please enter the 6-digit OTP");
+    const otpDigits = String(otp).replace(/\D/g, "").slice(0, OTP_LENGTH);
+    if (otpDigits.length !== OTP_LENGTH) {
+      toast.error(`Please enter the ${OTP_LENGTH}-digit OTP`);
       return;
     }
     if (submitting.current) return;
@@ -253,7 +255,7 @@ function LoginScreenContent() {
     return () => clearInterval(intervalId);
   }, [step, resendTimer]);
 
-  const otpFilled = otp.replace(/\D/g, "").length === 6;
+  const otpFilled = otp.replace(/\D/g, "").length === OTP_LENGTH;
 
   return (
     <Screen background="#FAF7F2" edges={["top"]} statusBarStyle="dark">
@@ -373,12 +375,12 @@ function LoginScreenContent() {
                   </FadeInUp>
                 ) : (
                   <FadeInUp key="step-2" style={styles.formInner}>
-                    {/* One hidden input holds the code and the six boxes display it. The web uses six
+                    {/* One hidden input holds the code and the OTP boxes display it. The web uses six
                         inputs that move focus between each other; on Android focus moves
                         asynchronously, so fast typing, paste and autofill lost digits. */}
                     <View style={styles.otpRow}>
                       {OTP_INDEXES.map((index) => {
-                        const active = focusedOtp >= 0 && index === Math.min(otp.length, 5);
+                        const active = focusedOtp >= 0 && index === Math.min(otp.length, OTP_LENGTH - 1);
                         return (
                           <View
                             key={index}
@@ -397,11 +399,11 @@ function LoginScreenContent() {
                       <TextInput
                         ref={otpInputRef}
                         value={otp}
-                        onChangeText={(text) => setOtp(text.replace(/\D/g, "").slice(0, 6))}
+                        onChangeText={(text) => setOtp(text.replace(/\D/g, "").slice(0, OTP_LENGTH))}
                         onFocus={() => setFocusedOtp(0)}
                         onBlur={() => setFocusedOtp(-1)}
                         keyboardType="number-pad"
-                        maxLength={6}
+                        maxLength={OTP_LENGTH}
                         autoFocus
                         caretHidden
                         style={styles.otpHiddenInput}

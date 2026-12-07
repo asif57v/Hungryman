@@ -306,7 +306,7 @@ export default function RestaurantOTP() {
 
           {/* OTP Input Card */}
           <div className="bg-white/80 dark:bg-[#1a1a1a]/80 backdrop-blur-2xl rounded-[3rem] p-10 shadow-[0_40px_80px_-20px_rgba(126,56,102,0.2)] border border-white/20 dark:border-gray-800">
-            <div className="grid grid-cols-6 gap-3 mb-10">
+            <div className="grid grid-cols-4 gap-3 sm:gap-4 max-w-[320px] mx-auto mb-10">
               {otp.map((digit, index) => (
                 <div key={index} className="relative group">
                   <input

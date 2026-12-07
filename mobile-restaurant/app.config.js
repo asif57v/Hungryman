@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-// Push needs Firebase's google-services.json for com.cityfood.user. Until it is
+// Push needs Firebase's google-services.json for com.hungryman.restaurant. Until it is
 // added (see CONVERSION_CHECKLIST.md), the app builds without FCM.
 const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.json"))
   ? "./google-services.json"
@@ -17,7 +17,7 @@ module.exports = {
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
-      package: "com.cityfood.restaurant",
+      package: "com.hungryman.restaurant",
       versionCode: 1,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",

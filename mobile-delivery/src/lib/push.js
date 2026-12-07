@@ -157,7 +157,8 @@ export function ensureAndroidChannels() {
         description: "Picked up, arrived and delivered updates",
         // eslint-disable-next-line import/namespace
         importance: Notifications.AndroidImportance.HIGH,
-        sound: "default",
+        // No `sound`: the channel then uses the system default sound. expo-notifications treats
+        // the string "default" as a custom res/raw file name and logs "Custom sound 'default' not found".
         enableVibrate: true,
       }),
     ]).catch((err) => {

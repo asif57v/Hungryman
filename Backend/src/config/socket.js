@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Server } from 'socket.io';
 import { Emitter } from '@socket.io/redis-emitter';
 import { config } from './env.js';
@@ -443,23 +444,55 @@ export const initRedisEmitter = (redisClient) => {
     logger.info('[SocketInit] Redis emitter already initialized; reusing existing emitter');
 };
 
+// ─── HTTP bridge (API process -> socket-server.js) when Redis is off ───
+// Without Redis the API process has no Socket.IO server and no emitter, so every
+// io.to(room).emit(...) used to be dropped silently: restaurants and riders only saw
+// new orders after a manual refresh. The bridge forwards each emit to the dedicated
+// socket server over localhost. Auth: loopback only + a key derived from the JWT secret
+// (both processes read the same .env).
+export const getSocketBridgeKey = () =>
+    crypto.createHash('sha256').update(`socket-bridge:${config.jwtAccessSecret || ''}`).digest('hex');
+
+let lastBridgeErrorLog = 0;
+const postToSocketServer = (roomList, event, payload) => {
+    const url = `http://127.0.0.1:${config.socketPort || 5001}/internal/emit`;
+    fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-socket-bridge-key': getSocketBridgeKey() },
+        body: JSON.stringify({ rooms: roomList, event, payload }),
+        signal: AbortSignal.timeout(5000),
+    })
+        .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        })
+        .catch((err) => {
+            const now = Date.now();
+            if (now - lastBridgeErrorLog > 30000) {
+                lastBridgeErrorLog = now;
+                logger.error(`[SocketBridge] emit '${event}' to ${roomList.join(',') || '(all)'} failed: ${err.message}. Is socket-server.js running on port ${config.socketPort || 5001}?`);
+            }
+        });
+};
+
+const makeBridgeTarget = (roomList) => ({
+    to: (room) => makeBridgeTarget([...roomList, String(room)]),
+    in: (room) => makeBridgeTarget([...roomList, String(room)]),
+    emit: (event, payload) => {
+        postToSocketServer(roomList, event, payload);
+        return true;
+    },
+});
+const socketBridge = makeBridgeTarget([]);
+
 /**
- * Returns the initialized Socket.IO instance or Redis Emitter.
- * @returns {Server | Emitter | null}
+ * Returns the initialized Socket.IO instance, the Redis Emitter, or (no Redis) the HTTP bridge
+ * to socket-server.js.
+ * @returns {Server | Emitter | object}
  */
 export const getIO = () => {
     if (io) return io;
     if (redisEmitter) return redisEmitter;
-    
-    logger.warn(
-        `[SocketInit] Socket.IO not initialized (No local Server or Redis Emitter). redisEnabled=${config.redisEnabled} redisUrlPresent=${Boolean(config.redisUrl)} pid=${process.pid}`
-    );
-    
-    // Return a mock object to prevent crashes if called when disabled
-    return {
-        to: () => ({ emit: () => {} }),
-        emit: () => {}
-    };
+    return socketBridge;
 };
 
 export const rooms = roomNames;

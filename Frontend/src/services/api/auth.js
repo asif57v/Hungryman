@@ -32,6 +32,7 @@ function normalizePhone(phone) {
 
 /** User phone: exactly 10 digits, numeric only. */
 const USER_PHONE_LENGTH = 10;
+const OTP_LENGTH = 4; // backend sends 4-digit OTPs
 
 /**
  * Request OTP for user login.
@@ -59,10 +60,10 @@ export function requestUserOtp(phone) {
 
 /**
  * Verify OTP and login (user).
- * Validation: phone 10 digits, OTP required, exactly 6 digits numeric.
+ * Validation: phone 10 digits, OTP required, exactly 4 digits numeric.
  * Backend returns { accessToken, refreshToken, user }.
  * @param {string} phone - Same format as request
- * @param {string} otp - 6-digit OTP only
+ * @param {string} otp - 4-digit OTP only
  */
 export function verifyUserOtp(
   phone,
@@ -86,12 +87,12 @@ export function verifyUserOtp(
   }
   const otpStr = String(otp ?? "")
     .replace(/\D/g, "")
-    .slice(0, 6);
+    .slice(0, OTP_LENGTH);
   if (!otpStr) {
     return Promise.reject(new Error("OTP is required"));
   }
-  if (otpStr.length !== 6) {
-    return Promise.reject(new Error("OTP must be exactly 6 digits"));
+  if (otpStr.length !== OTP_LENGTH) {
+    return Promise.reject(new Error(`OTP must be exactly ${OTP_LENGTH} digits`));
   }
   const refValue = typeof ref === "string" ? ref.trim() : "";
   return userClient.post(AUTH.USER_VERIFY_OTP, {
@@ -250,7 +251,7 @@ function getMeOnce(module) {
 }
 
 /**
- * Restaurant OTP auth (backend: same phone format as user, 6-digit OTP e.g. 123456).
+ * Restaurant OTP auth (backend: same phone format as user, 4-digit OTP e.g. 1234).
  */
 export function requestRestaurantOtp(phone) {
   const normalized = normalizePhone(phone);
@@ -262,9 +263,9 @@ export function requestRestaurantOtp(phone) {
 
 export function verifyRestaurantOtp(phone, otp, fcmToken = null, platform = "web") {
   const normalized = normalizePhone(phone);
-  const otpStr = String(otp).replace(/\D/g, "").slice(0, 6);
-  if (!normalized || otpStr.length < 6) {
-    return Promise.reject(new Error("Phone and 6-digit OTP are required"));
+  const otpStr = String(otp).replace(/\D/g, "").slice(0, OTP_LENGTH);
+  if (!normalized || otpStr.length !== OTP_LENGTH) {
+    return Promise.reject(new Error(`Phone and ${OTP_LENGTH}-digit OTP are required`));
   }
   return restaurantClient.post(AUTH.RESTAURANT_VERIFY_OTP, {
     phone: normalized,
@@ -274,7 +275,7 @@ export function verifyRestaurantOtp(phone, otp, fcmToken = null, platform = "web
 }
 
 /**
- * Delivery partner OTP auth (backend: same phone + 6-digit OTP).
+ * Delivery partner OTP auth (backend: same phone + 4-digit OTP).
  */
 export function requestDeliveryOtp(phone) {
   const normalized = normalizePhone(phone);
@@ -286,9 +287,9 @@ export function requestDeliveryOtp(phone) {
 
 export function verifyDeliveryOtp(phone, otp, fcmToken = null, platform = "web") {
   const normalized = normalizePhone(phone);
-  const otpStr = String(otp).replace(/\D/g, "").slice(0, 6);
-  if (!normalized || otpStr.length < 6) {
-    return Promise.reject(new Error("Phone and 6-digit OTP are required"));
+  const otpStr = String(otp).replace(/\D/g, "").slice(0, OTP_LENGTH);
+  if (!normalized || otpStr.length !== OTP_LENGTH) {
+    return Promise.reject(new Error(`Phone and ${OTP_LENGTH}-digit OTP are required`));
   }
   return deliveryClient.post(AUTH.DELIVERY_VERIFY_OTP, {
     phone: normalized,
