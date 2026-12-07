@@ -1,7 +1,7 @@
 module.exports = {
   apps: [
     {
-      name: 'city-foods-api',
+      name: 'hungryman-api',
       script: './server.js',
       instances: 'max',
       exec_mode: 'cluster',
@@ -15,7 +15,7 @@ module.exports = {
       },
     },
     {
-      name: 'city-foods-socket',
+      name: 'hungryman-socket',
       script: './socket-server.js',
       instances: 1,
       exec_mode: 'fork',
@@ -29,7 +29,7 @@ module.exports = {
       },
     },
     {
-      name: 'city-foods-scheduler',
+      name: 'hungryman-scheduler',
       script: './scheduler-server.js',
       instances: 1,
       exec_mode: 'fork',
@@ -43,7 +43,7 @@ module.exports = {
       },
     },
     {
-      name: 'city-foods-worker-otp',
+      name: 'hungryman-worker-otp',
       script: './src/queues/workers/otp.worker.js',
       instances: 1,
       exec_mode: 'fork',
@@ -54,7 +54,7 @@ module.exports = {
       env: { NODE_ENV: 'production' },
     },
     {
-      name: 'city-foods-worker-notification',
+      name: 'hungryman-worker-notification',
       script: './src/queues/workers/notification.worker.js',
       instances: 1,
       exec_mode: 'fork',
@@ -65,7 +65,7 @@ module.exports = {
       env: { NODE_ENV: 'production' },
     },
     {
-      name: 'city-foods-worker-order',
+      name: 'hungryman-worker-order',
       script: './src/queues/workers/order.worker.js',
       instances: 1,
       exec_mode: 'fork',
@@ -76,7 +76,7 @@ module.exports = {
       env: { NODE_ENV: 'production' },
     },
     {
-      name: 'city-foods-worker-tracking',
+      name: 'hungryman-worker-tracking',
       script: './src/queues/workers/tracking.worker.js',
       instances: 1,
       exec_mode: 'fork',
