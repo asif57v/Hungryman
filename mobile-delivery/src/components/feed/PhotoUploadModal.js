@@ -4,6 +4,8 @@
 // elsewhere), so there is no live preview or "Scanning Face..." state. After the shot: preview with
 // "Retake Photo", the current location (GPS fix -> address) and "Go Online".
 // onUpload(base64, address, coords) does the go-online call.
+// initialPhoto ({uri, base64}): a selfie recovered after Android killed the app while the camera was
+// open (FeedScreen, bug D3); the sheet opens on the preview step with it.
 import { AlertTriangle, Camera, MapPin, X } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
@@ -14,7 +16,7 @@ import { BottomSheet } from "../ui/Sheet";
 import Text from "../ui/Text";
 import { p } from "./palette";
 
-export default function PhotoUploadModal({ isOpen, onClose, onUpload }) {
+export default function PhotoUploadModal({ isOpen, onClose, onUpload, initialPhoto = null }) {
   const { colors } = useTheme();
   const { captureShiftSelfie, prepareGoOnline, resolveShiftAddress } = useDelivery();
   const [photo, setPhoto] = useState(null); // {uri, base64}
@@ -37,13 +39,7 @@ export default function PhotoUploadModal({ isOpen, onClose, onUpload }) {
     setLocationState({ loading: false, address: null, coords: null, error: null });
   }, []);
 
-  // Fresh state each time the sheet opens (web: camera restarts on open).
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (isOpen) reset();
-  }, [isOpen, reset]);
-
-  const fetchLocation = async () => {
+  const fetchLocation = useCallback(async () => {
     setLocationState({ loading: true, address: null, coords: null, error: null });
     try {
       const coords = await prepareGoOnline();
@@ -52,7 +48,24 @@ export default function PhotoUploadModal({ isOpen, onClose, onUpload }) {
     } catch {
       if (alive.current) setLocationState({ loading: false, address: null, coords: null, error: "Location permission denied" });
     }
-  };
+  }, [prepareGoOnline, resolveShiftAddress]);
+
+  // Called through a ref so a new fetchLocation identity never re-runs the open effect (would reset).
+  const fetchLocationRef = useRef(fetchLocation);
+  useEffect(() => {
+    fetchLocationRef.current = fetchLocation;
+  }, [fetchLocation]);
+
+  // Fresh state each time the sheet opens (web: camera restarts on open), or the recovered selfie.
+  useEffect(() => {
+    if (!isOpen) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    reset();
+    if (initialPhoto?.base64) {
+      setPhoto(initialPhoto);
+      fetchLocationRef.current();
+    }
+  }, [initialPhoto, isOpen, reset]);
 
   const capturePhoto = async () => {
     if (capturing) return;

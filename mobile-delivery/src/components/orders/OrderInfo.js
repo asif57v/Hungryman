@@ -62,7 +62,7 @@ export default function OrderInfo({ order }) {
   const customerInfo = getCustomerDisplayInfo(order);
   const paymentInfo = getOrderPaymentInfo(order);
   const distanceKm = order?.pickupDistanceKm ?? order?.distanceKm ?? order?.dropDistanceKm ?? order?.deliveryDistanceKm;
-  const cod = paymentInfo.isCod;
+  const cod = paymentInfo.isCod || paymentInfo.isUnknown; // amber "collect / check" styling
 
   return (
     <>
@@ -122,7 +122,11 @@ export default function OrderInfo({ order }) {
           )}
           <View style={{ flexShrink: 1 }}>
             <Text style={[styles.stripTitle, { color: cod ? twx.amber900 : twx.emerald900 }]} numberOfLines={1}>
-              {cod ? `Cash to Collect: ₹${paymentInfo.totalAmount.toFixed(2)}` : "Pre-paid Online (Collect ₹0)"}
+              {paymentInfo.isUnknown
+                ? paymentInfo.paymentStatusText
+                : cod
+                  ? `Cash to Collect: ₹${paymentInfo.totalAmount.toFixed(2)}`
+                  : "Pre-paid Online (Collect ₹0)"}
             </Text>
             <Text style={[styles.stripNotice, { color: cod ? twx.amber900 : twx.emerald900 }]} numberOfLines={1}>
               {paymentInfo.collectionNotice}

@@ -203,22 +203,26 @@ export function getCustomerDisplayInfo(order) {
   };
 }
 
+// Payment method not known yet (e.g. an offer that so far has only its id). Never shown as PAID:
+// a COD order shown as "Do NOT collect cash" makes the rider hand over food without taking money.
+const UNKNOWN_PAYMENT = {
+  totalAmount: 0,
+  formattedTotal: '₹0.00',
+  isCod: false,
+  isPaid: false,
+  isUnknown: true,
+  paymentMethod: '',
+  paymentLabel: 'CHECKING',
+  paymentStatusText: 'Loading payment details…',
+  collectionNotice: 'Wait for payment details before accepting',
+};
+
 /**
  * Extract order bill amount and payment status (COD vs PAID) for rider display.
+ * isUnknown is true when the order carries no payment method yet; callers must not treat it as paid.
  */
 export function getOrderPaymentInfo(order) {
-  if (!order) {
-    return {
-      totalAmount: 0,
-      formattedTotal: '₹0.00',
-      isCod: false,
-      isPaid: true,
-      paymentMethod: 'online',
-      paymentLabel: 'PAID',
-      paymentStatusText: 'Pre-paid Online',
-      collectionNotice: 'Do not collect cash from customer',
-    };
-  }
+  if (!order) return UNKNOWN_PAYMENT;
 
   // Extract raw order total value
   const rawTotal =
@@ -255,6 +259,10 @@ export function getOrderPaymentInfo(order) {
     method === 'cash_on_delivery' ||
     paymentStatus === 'cod_pending';
 
+  if (!isCod && !method) {
+    return { ...UNKNOWN_PAYMENT, totalAmount, formattedTotal };
+  }
+
   const isPaid = !isCod;
 
   return {
@@ -262,6 +270,7 @@ export function getOrderPaymentInfo(order) {
     formattedTotal,
     isCod,
     isPaid,
+    isUnknown: false,
     paymentMethod: method || (isCod ? 'cod' : 'online'),
     paymentLabel: isCod ? 'COD' : 'PAID',
     paymentStatusText: isCod ? 'Cash on Delivery' : 'Pre-paid Online',

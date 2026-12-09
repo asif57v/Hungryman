@@ -15,6 +15,7 @@ import BackgroundLocationDialog from "../../components/feed/BackgroundLocationDi
 import FeedHeader from "../../components/feed/FeedHeader";
 import { EmergencySheet, NotificationsSheet } from "../../components/feed/FeedSheets";
 import LiveMap from "../../components/feed/LiveMap";
+import OfferCardPermissionBanner from "../../components/feed/OfferCardPermissionBanner";
 import OfflineHero from "../../components/feed/OfflineHero";
 import PhotoUploadModal from "../../components/feed/PhotoUploadModal";
 import useNotificationInbox from "../../components/feed/useNotificationInbox";
@@ -23,6 +24,7 @@ import Screen from "../../components/ui/Screen";
 import Text from "../../components/ui/Text";
 import { toast } from "../../components/ui/Toast";
 import { useDelivery } from "../../context/DeliveryContext";
+import { recoverPendingShiftSelfie } from "../../lib/shift";
 import { tw } from "../../theme/tokens";
 
 const EMPTY_NUMBERS = { medicalEmergency: "", accidentHelpline: "", contactPolice: "", insurance: "", teamLeader: "" };
@@ -52,6 +54,7 @@ export default function FeedScreen() {
   const [showEmergency, setShowEmergency] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
+  const [recoveredSelfie, setRecoveredSelfie] = useState(null); // D3: selfie taken before a restart
   const [checkingGps, setCheckingGps] = useState(false);
   const [askBackground, setAskBackground] = useState(false);
   const [zoom, setZoom] = useState(14);
@@ -74,6 +77,20 @@ export default function FeedScreen() {
     };
   }, []);
 
+  // Bug D3: Android killed the app while the shift-selfie camera was open. Reopen "Verify Identity"
+  // with the photo the rider took, so going online does not loop back to the camera.
+  useEffect(() => {
+    let alive = true;
+    recoverPendingShiftSelfie().then((shot) => {
+      if (!alive || !shot) return;
+      setRecoveredSelfie(shot);
+      setShowPhotoModal(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // Resolve a pending background-permission question if the screen goes away.
   useEffect(() => () => bgResolver.current?.(false), []);
 
@@ -86,6 +103,7 @@ export default function FeedScreen() {
     setCheckingGps(true);
     try {
       await prepareGoOnline();
+      setRecoveredSelfie(null);
       setShowPhotoModal(true);
     } catch {
       toast.error("Please enable your GPS for current location");
@@ -117,6 +135,7 @@ export default function FeedScreen() {
       if (perms && perms.background !== "granted") await askForBackground();
       await goOnline({ selfieBase64: base64, address, coords });
       setShowPhotoModal(false);
+      setRecoveredSelfie(null);
     } catch {
       toast.error("Failed to start shift. Please try again.");
     }
@@ -138,6 +157,8 @@ export default function FeedScreen() {
                 <Text style={styles.locErrorTitle}>Location unavailable</Text>
                 <Text style={styles.locErrorText}>{locationError}</Text>
               </View>
+            ) : !activeOrder && !visibleOffer ? (
+              <OfferCardPermissionBanner style={styles.cardBanner} />
             ) : null}
 
             <View style={styles.fabs}>
@@ -186,7 +207,15 @@ export default function FeedScreen() {
         cashLimitNotice={cashLimitNotice}
       />
 
-      <PhotoUploadModal isOpen={showPhotoModal} onClose={() => setShowPhotoModal(false)} onUpload={handleUpload} />
+      <PhotoUploadModal
+        isOpen={showPhotoModal}
+        initialPhoto={recoveredSelfie}
+        onClose={() => {
+          setShowPhotoModal(false);
+          setRecoveredSelfie(null);
+        }}
+        onUpload={handleUpload}
+      />
       <BackgroundLocationDialog
         visible={askBackground}
         onAllow={() => answerBackground(true)}
@@ -214,6 +243,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     boxShadow: "0px 20px 25px -5px rgba(0,0,0,0.1)",
   },
+  cardBanner: { position: "absolute", top: 180, left: 16, right: 16, zIndex: 110 },
   locErrorTitle: { fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 1, color: "#e7000b" },
   locErrorText: { marginTop: 4, fontSize: 12, fontWeight: "600", color: tw.gray700 },
   fabs: { position: "absolute", right: 16, bottom: 112, gap: 16, zIndex: 120, alignItems: "flex-end" },

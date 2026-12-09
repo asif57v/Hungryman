@@ -11,11 +11,21 @@
 //   - socket disconnected (or not yet connected): poll every 30 s (FALLBACK_POLL_MS);
 //   - app returns to the foreground: one reconciliation fetch (the web's visibilitychange fetch).
 // Worst case 30 requests / 15 min, plus 30 from the 30 s block-guard /current poll.
+import { router } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { getOrderById, getOrders, isCancelledStatus, normalizeOrderStatus, rejectOrder, acceptOrder as apiAcceptOrder, resolveOrderActionId } from "../api/orders";
+import {
+  addOrderCardActionListener,
+  clearOrderCardSession,
+  consumeOrderCardActions,
+  dismissAllOrderCards,
+  dismissOrderCard,
+  orderCardAvailable,
+  showOrderCard,
+} from "../lib/orderCard";
 import { setNewOrderPushHandler } from "../lib/push";
-import { prepareRing, releaseRing, startRing, stopRing, subscribeRing } from "../lib/ring";
+import { isRinging as isRingActive, prepareRing, releaseRing, startRing, stopRing, subscribeRing } from "../lib/ring";
 import {
   connectRestaurantSocket,
   disconnectRestaurantSocket,
@@ -36,6 +46,18 @@ export const AUTO_REJECT_REASON = "No response from restaurant (Auto-rejected)";
 const PICKUP_OTP_MESSAGE = "Delivery partner is requesting the Pickup OTP. Please share this code with them.";
 
 const NotificationsContext = createContext(null);
+
+// After a card action the app may still be starting (cold start from the card): retry briefly
+// until the router can take the navigation.
+function navigateWhenReady(path, attempt = 0) {
+  setTimeout(() => {
+    try {
+      router.navigate(path);
+    } catch {
+      if (attempt < 8) navigateWhenReady(path, attempt + 1);
+    }
+  }, attempt === 0 ? 300 : 500);
+}
 
 // All ids an order-like payload may carry (orderMongoId, orderId display id, _id, id).
 function orderKeys(o) {
@@ -101,6 +123,9 @@ export function RestaurantNotificationsProvider({ children }) {
   const mutedRef = useRef(false);
   const actionRef = useRef(null);
   const connectedRef = useRef(false);
+  // App on screen? While it is not, new orders go to the native card (lib/orderCard), which rings
+  // itself, so the in-app ring stays off until the app is back.
+  const appActiveRef = useRef(AppState.currentState === "active" || AppState.currentState == null);
 
   useEffect(() => {
     popupOrderRef.current = popupOrder;
@@ -146,6 +171,8 @@ export function RestaurantNotificationsProvider({ children }) {
     // Socket events always ring (a "Resend" from the backend rings again); polls/pushes dedupe.
     if (deduped && source !== "socket") return;
     activeOrderRef.current = order || { id: now };
+    // Backgrounded: the card over other apps / the lock screen shows it and rings.
+    if (!appActiveRef.current && orderCardAvailable && showOrderCard(order)) return;
     if (!mutedRef.current) startRing(key || null);
   }, []);
 
@@ -153,6 +180,7 @@ export function RestaurantNotificationsProvider({ children }) {
     (orderLike) => {
       setOrderQueue((prev) => prev.filter((o) => !sameOrder(o, orderLike)));
       if (activeOrderRef.current && sameOrder(activeOrderRef.current, orderLike)) stopAlert();
+      dismissOrderCard(primaryKey(orderLike));
     },
     [stopAlert],
   );
@@ -200,7 +228,8 @@ export function RestaurantNotificationsProvider({ children }) {
       // close stopped the loop, as web clearNewOrder does). Same 6 s / 120 s loop.
       if (!mutedRef.current && !(activeOrderRef.current && sameOrder(activeOrderRef.current, newOrder))) {
         activeOrderRef.current = newOrder;
-        startRing(primaryKey(newOrder) || null);
+        // In the background the native card rings for it (it has its own queue).
+        if (appActiveRef.current || !orderCardAvailable) startRing(primaryKey(newOrder) || null);
       }
     }
     emit({ type: "orders_refresh" });
@@ -306,6 +335,9 @@ export function RestaurantNotificationsProvider({ children }) {
         if (matchesPopup && !actionRef.current) closePopupAndDequeue();
         else if (!matchesPopup) removeOrderFromQueue(data);
       }
+      // No longer waiting for this restaurant: stop its background card too.
+      if (raw && !["created", "pending", "confirmed"].includes(raw)) dismissOrderCard(primaryKey(data));
+      else if (raw === "confirmed" && data.updatedBy === "ADMIN") dismissOrderCard(primaryKey(data));
       emit({ type: "status_update", order: data });
     },
     [removeOrderFromQueue, closePopupAndDequeue, emit],
@@ -363,6 +395,106 @@ export function RestaurantNotificationsProvider({ children }) {
     },
     [enqueueOrder, handleIncomingOrderAlert, handleStatusUpdate, setPickupOtpReveal],
   );
+
+  // ---- native new-order card (lib/orderCard) ----
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (next) => {
+      appActiveRef.current = next === "active";
+    });
+    return () => sub.remove();
+  }, []);
+
+  // What the restaurant did on the card while the app was not on screen.
+  const applyCardActions = useCallback(
+    async (actions) => {
+      for (const action of actions || []) {
+        const id = String(action?.offer?.orderMongoId || "");
+        if (!id) continue;
+        const ref = { orderMongoId: id, orderId: action.offer.orderId || id };
+        const settle = () => {
+          markIds(shownIdsRef.current, ref);
+          markIds(acknowledgedIdsRef.current, ref);
+          const popup = popupOrderRef.current;
+          if (popup && sameOrder(popup, ref)) closePopupAndDequeue();
+          else removeOrderFromQueue(ref);
+        };
+        if (action.type === "expired") {
+          // The card's 180 s auto-reject (done natively, only if the order was still waiting).
+          settle();
+          emit({ type: "auto_rejected", order: ref, orderId: id });
+          emit({ type: "orders_refresh" });
+        } else if (action.type === "accept") {
+          settle();
+          try {
+            await apiAcceptOrder(id);
+            emit({ type: "accepted", order: ref, orderId: id });
+            emit({ type: "orders_refresh" });
+            navigateWhenReady(`/orders/${id}`);
+          } catch (error) {
+            // Accepted elsewhere already -> just open it; still waiting -> show the popup instead.
+            let status = "";
+            try {
+              const res = await getOrderById(id);
+              status = String(res?.data?.order?.orderStatus || "").toLowerCase();
+            } catch {
+              // unknown: treat as still waiting
+            }
+            if (!status || status === "created" || status === "confirmed") {
+              orderKeys(ref).forEach((k) => {
+                shownIdsRef.current.delete(k);
+                acknowledgedIdsRef.current.delete(k);
+              });
+              emit({ type: "card_accept_failed", order: ref, orderId: id, error });
+              reconcile(10);
+              navigateWhenReady("/");
+            } else {
+              emit({ type: "orders_refresh" });
+              navigateWhenReady(`/orders/${id}`);
+            }
+          }
+        } else if (action.type === "view") {
+          // Its new-order popup (items, prep time, reject) comes up on the orders screen.
+          orderKeys(ref).forEach((k) => {
+            shownIdsRef.current.delete(k);
+            acknowledgedIdsRef.current.delete(k);
+          });
+          navigateWhenReady("/");
+        }
+        // "dismissed" (swiped away): nothing; the order still waits and its popup shows here.
+      }
+    },
+    [closePopupAndDequeue, removeOrderFromQueue, emit, reconcile],
+  );
+
+  // App on screen: the card closes (the in-app popup takes over) and its actions are applied. This
+  // effect is declared before the reconcile effect below, so an accepted / expired order is marked
+  // handled before the REST catch-up could queue it again.
+  useEffect(() => {
+    if (!isAuthenticated || !orderCardAvailable) return undefined;
+    const sync = () => {
+      dismissAllOrderCards();
+      applyCardActions(consumeOrderCardActions());
+      // The popup's ring was held back while the card was ringing.
+      const popup = popupOrderRef.current;
+      if (popup && !mutedRef.current && !isRingActive()) {
+        activeOrderRef.current = popup;
+        startRing(primaryKey(popup) || null);
+      }
+    };
+    if (AppState.currentState === "active" || AppState.currentState == null) sync();
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") sync();
+    });
+    // Expiry while the JS runtime is alive in the background: settle the popup right away
+    // (accept / view open the app and are handled by sync()).
+    const offCard = addOrderCardActionListener((action) => {
+      if (action?.type === "expired") applyCardActions([action]);
+    });
+    return () => {
+      sub.remove();
+      offCard();
+    };
+  }, [isAuthenticated, applyCardActions]);
 
   // ---- foreground new-order push -> same path as a socket event (deduped) ----
   useEffect(() => {
@@ -457,6 +589,7 @@ export function RestaurantNotificationsProvider({ children }) {
   useEffect(
     () =>
       onLogout(() => {
+        clearOrderCardSession();
         stopAlert();
         releaseRing();
         setOrderQueue([]);

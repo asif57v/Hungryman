@@ -13,3 +13,7 @@ releases/*.aab
 keystores/
 config.bat
 node_modules
+
+# native module build output / gradle cache
+**/modules/*/android/build/
+**/modules/*/android/.gradle/

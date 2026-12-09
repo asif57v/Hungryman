@@ -34,8 +34,13 @@ module.exports = {
         "android.permission.CAMERA",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
+        // New-order card (modules/offer-alert): drawn over other apps, over the lock screen, and kept
+        // alive by a short foreground service while it rings.
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.WAKE_LOCK",
       ],
-      blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.RECORD_AUDIO"],
+      blockedPermissions: ["android.permission.RECORD_AUDIO"],
     },
     plugins: [
       [

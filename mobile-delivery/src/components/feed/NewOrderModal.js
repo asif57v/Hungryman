@@ -72,7 +72,7 @@ function QueueChip({ queuedOrder, index, active, onPress }) {
   const qRest = getRestaurantDisplayInfo(queuedOrder);
   const qCust = getCustomerDisplayInfo(queuedOrder);
   const qPayment = getOrderPaymentInfo(queuedOrder);
-  const pill = qPayment.isCod
+  const pill = qPayment.isCod || qPayment.isUnknown
     ? active
       ? { bg: alpha(p.amber400, 0.3), fg: p.amber300 }
       : { bg: p.amber100, fg: p.amber800 }
@@ -156,7 +156,9 @@ export default function NewOrderModal({
   const earnings = order.earnings || order.riderEarning || (order.orderAmount ? order.orderAmount * 0.1 : 0);
   const baseEarnings = Math.max(0, earnings - bonus);
   const customerName = customerInfo.name && customerInfo.name !== "Customer" ? customerInfo.name : "Customer Drop";
-  const cod = paymentInfo.isCod;
+  // Amber "collect / check" styling for COD and for an offer whose payment is not known yet.
+  const cod = paymentInfo.isCod || paymentInfo.isUnknown;
+  const paymentPending = Boolean(paymentInfo.isUnknown);
   const greenTile = { tileBg: colors.primarySoft, tileBorder: colors.primaryBorder, iconColor: colors.primary, labelColor: alpha(p.green600, 0.8) };
   const blueTile = { tileBg: colors.primarySoft, tileBorder: colors.primaryBorder, iconColor: colors.primary, labelColor: alpha(p.blue600, 0.8) };
 
@@ -306,7 +308,8 @@ export default function NewOrderModal({
           <View style={styles.actions}>
             <ActionSlider
               key={orderKey}
-              label="Slide to Accept"
+              label={paymentPending ? "Loading order details…" : "Slide to Accept"}
+              disabled={paymentPending}
               onConfirm={() => onAccept(order)}
               color="#000000"
               successLabel="Order Accepted ✓"

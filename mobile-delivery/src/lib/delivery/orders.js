@@ -60,6 +60,42 @@ export function normalizeIncomingOrder(order) {
   };
 }
 
+/**
+ * Offer from an FCM "new_order" data message (order-dispatch.service.js). All values arrive as
+ * strings; empty ones are left out so merging into the queue never wipes fields a fuller source
+ * (socket, /orders/available) already filled in.
+ */
+export function offerFromPushData(data = {}) {
+  const mongoId = String(data.orderMongoId || data.orderId || "").trim();
+  if (!mongoId) return null;
+  const text = (v) => (v == null ? "" : String(v).trim());
+  const number = (v) => {
+    if (text(v) === "") return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  };
+  const fields = {
+    orderMongoId: mongoId,
+    _id: mongoId,
+    orderId: text(data.displayOrderId) || mongoId,
+    restaurantName: text(data.pickupName),
+    restaurantAddress: text(data.pickupAddress),
+    customerAddress: text(data.dropAddress),
+    paymentMethod: text(data.paymentMethod).toLowerCase(),
+    total: number(data.orderTotal),
+    riderEarning: number(data.riderEarning),
+    dropDistanceKm: number(data.dropDistanceKm),
+    offeredAt: number(data.offeredAt),
+    expiresAt: number(data.expiresAt),
+  };
+  // A zero total from the push means "not sent", not a free order.
+  if (!fields.total) delete fields.total;
+  Object.keys(fields).forEach((k) => {
+    if (fields[k] === "" || fields[k] === undefined) delete fields[k];
+  });
+  return normalizeIncomingOrder(fields);
+}
+
 export function getOrderAlertKey(order = {}) {
   return getOrderMongoId(order) || getOrderDisplayId(order);
 }

@@ -342,6 +342,7 @@ export async function createOrder(userId, dto) {
     deliveryFleet: dto.deliveryFleet || "standard",
     scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
     riderEarning,
+    deliveryDistanceKm: Number.isFinite(distanceKm) ? Math.round(distanceKm * 100) / 100 : null,
     deliveryBonusAmount,
     platformProfit,
   });

@@ -4,6 +4,7 @@
 // ({message} and {error}). No X-Zone-Id / X-User-Lat headers: those are customer-only.
 import axios, { create as createAxios } from "axios";
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from "../config";
+import { setOfferCardToken } from "../lib/offerCard";
 import { KEYS, secure, store } from "../storage";
 
 let accessToken = null;
@@ -13,6 +14,7 @@ let sessionExpiredHandler = null;
 export async function loadTokens() {
   accessToken = await secure.get(KEYS.accessToken);
   refreshToken = await secure.get(KEYS.refreshToken);
+  setOfferCardToken(accessToken); // the new-order card's Reject passes the offer with it
   return { accessToken, refreshToken };
 }
 
@@ -20,6 +22,7 @@ export async function setTokens(next) {
   if ("accessToken" in next) {
     accessToken = next.accessToken || null;
     await secure.set(KEYS.accessToken, accessToken);
+    setOfferCardToken(accessToken);
   }
   if ("refreshToken" in next) {
     refreshToken = next.refreshToken || null;
@@ -30,6 +33,7 @@ export async function setTokens(next) {
 export async function clearTokens() {
   accessToken = null;
   refreshToken = null;
+  setOfferCardToken(null);
   await secure.remove(KEYS.accessToken);
   await secure.remove(KEYS.refreshToken);
 }

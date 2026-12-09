@@ -27,6 +27,9 @@ import {
   clearDeliveryOffersForOrder,
 } from './order-dispatch.firebase.js';
 
+// How long a rider has to accept an offer before the order is re-dispatched.
+export const RIDER_OFFER_WINDOW_MS = 60000;
+
 function isPointInPolygon(lat, lng, polygon) {
   if (!Array.isArray(polygon) || polygon.length < 3) return false;
   let inside = false;
@@ -372,12 +375,15 @@ export async function tryAutoAssign(orderId, options = {}) {
     // Broadcast to ALL eligible riders in this tier (Firebase first, socket fallback).
     logger.info(`[PM2 LOG] [Dispatch] Broadcasting order ${order._id} to ${eligible.length} riders at ${maxKm}km.`);
     const offeredAt = Date.now();
+    // The offer lives until the DISPATCH_TIMEOUT_CHECK below re-dispatches it.
+    const expiresAt = offeredAt + RIDER_OFFER_WINDOW_MS;
     for (const p of eligible) {
       const roomName = rooms.delivery(p.partnerId);
       const eventPayload = {
         ...payload,
         pickupDistanceKm: p.distanceKm,
         offeredAt,
+        expiresAt,
         isResend: Boolean(options.isResend),
       };
 
@@ -415,11 +421,26 @@ export async function tryAutoAssign(orderId, options = {}) {
           title: '🚴 New Order Nearby!',
           body: `Order #${order.order_id || order._id} is waiting. Be the first to accept!`,
           sound: 'default',
+          // Android: no system notification. The delivery app draws its own offer card (Accept/Reject,
+          // countdown) from the data below; web and iOS keep their normal notification.
+          androidDataOnly: true,
+          androidTtl: `${Math.round(RIDER_OFFER_WINDOW_MS / 1000)}s`, // a late offer is useless
+
           data: {
             type: 'new_order',
             orderId: order._id.toString(),
             orderMongoId: order._id?.toString?.() || '',
+            displayOrderId: String(order.order_id || order._id),
             link: `/delivery/orders/${order._id?.toString?.() || ''}`,
+            riderEarning: String(Number(payload.earnings || 0)),
+            dropDistanceKm: payload.dropDistanceKm != null ? String(payload.dropDistanceKm) : '',
+            pickupName: String(payload.restaurantName || ''),
+            pickupAddress: String(payload.restaurantAddress || ''),
+            dropAddress: String(payload.customerAddress || ''),
+            paymentMethod: String(payload.paymentMethod || ''),
+            orderTotal: String(Number(payload.total || 0)),
+            offeredAt: String(offeredAt),
+            expiresAt: String(expiresAt),
           },
         },
       );
@@ -450,7 +471,7 @@ export async function tryAutoAssign(orderId, options = {}) {
       orderMongoId: order._id.toString(),
       orderId: order._id.toString(),
       attempt: attempt + 1
-    }, { delay: 60000 });
+    }, { delay: RIDER_OFFER_WINDOW_MS });
 
     return order;
   } finally {

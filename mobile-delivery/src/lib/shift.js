@@ -8,7 +8,9 @@
 // fallback). The system camera UI is used instead; the screen may add its own confirmation.
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
+import { Platform } from "react-native";
 import { GOOGLE_MAPS_API_KEY } from "../config";
+import { KEYS, store } from "../storage";
 
 const GPS_TIMEOUT_MS = 10000;
 
@@ -48,24 +50,60 @@ export async function getCurrentFix() {
   }
 }
 
+// A selfie recovered after a restart counts only if the camera was opened this recently.
+const PENDING_SELFIE_MAX_AGE_MS = 10 * 60 * 1000;
+
+function selfieFromResult(result) {
+  if (!result || result.canceled || !result.assets?.[0]?.base64) return null;
+  const asset = result.assets[0];
+  return { base64: String(asset.base64).replace(/^data:[^,]+,/, ""), uri: asset.uri };
+}
+
 /**
  * Step 2. Opens the front camera. Resolves {base64, uri} (base64 = raw JPEG q0.7) or null when the
  * rider cancels. Throws Error("CAMERA_PERMISSION") when the camera is denied.
+ * The system camera is a separate app: on low-RAM phones Android may kill this app while it is
+ * open (bug D3). A marker is saved first so recoverPendingShiftSelfie() can pick the photo up
+ * after the restart.
  */
 export async function captureShiftSelfie() {
   const perm = await ImagePicker.requestCameraPermissionsAsync();
   if (perm.status !== "granted") throw Object.assign(new Error("CAMERA_PERMISSION"), { code: "CAMERA_PERMISSION" });
-  const result = await ImagePicker.launchCameraAsync({
-    cameraType: ImagePicker.CameraType.front,
-    mediaTypes: ["images"],
-    quality: 0.7,
-    base64: true,
-    allowsEditing: false,
-    exif: false,
-  });
-  if (result.canceled || !result.assets?.[0]?.base64) return null;
-  const asset = result.assets[0];
-  return { base64: String(asset.base64).replace(/^data:[^,]+,/, ""), uri: asset.uri };
+  await store.set(KEYS.pendingShiftSelfie, { at: Date.now() });
+  try {
+    const result = await ImagePicker.launchCameraAsync({
+      cameraType: ImagePicker.CameraType.front,
+      mediaTypes: ["images"],
+      quality: 0.7,
+      base64: true,
+      allowsEditing: false,
+      exif: false,
+    });
+    return selfieFromResult(result);
+  } finally {
+    await store.remove(KEYS.pendingShiftSelfie);
+  }
+}
+
+/**
+ * After Android killed the app during the shift selfie (see captureShiftSelfie), returns the photo
+ * the rider took ({base64, uri}), else null. Only reads the picker's pending result when the
+ * shift-selfie marker is set, so a document photo from signup/profile is never taken for a selfie.
+ * Never throws.
+ */
+export async function recoverPendingShiftSelfie() {
+  if (Platform.OS !== "android") return null;
+  try {
+    const marker = await store.get(KEYS.pendingShiftSelfie, null);
+    if (!marker) return null;
+    await store.remove(KEYS.pendingShiftSelfie);
+    if (!marker.at || Date.now() - Number(marker.at) > PENDING_SELFIE_MAX_AGE_MS) return null;
+    const pending = await ImagePicker.getPendingResultAsync();
+    if (!pending || "code" in pending) return null; // nothing pending, or ImagePickerErrorResult
+    return selfieFromResult(pending);
+  } catch {
+    return null;
+  }
 }
 
 /** Step 3. Human-readable address for the shift start (never throws). */

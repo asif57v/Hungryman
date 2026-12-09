@@ -247,6 +247,17 @@ export async function applyAggregateRating(model, entityId, newRating) {
   await doc.save();
 }
 
+// Restaurant -> customer km: the distance riderEarning was priced on, else straight-line (older orders).
+function resolveDropDistanceKm(order, rLat, rLng, cLat, cLng) {
+  if (order?.deliveryDistanceKm != null && Number.isFinite(Number(order.deliveryDistanceKm))) {
+    return Number(order.deliveryDistanceKm);
+  }
+  const nums = [rLat, rLng, cLat, cLng].map((v) => (v == null || v === '' ? NaN : Number(v)));
+  if (!nums.every(Number.isFinite)) return null;
+  const km = haversineKm(nums[0], nums[1], nums[2], nums[3]);
+  return Number.isFinite(km) ? Math.round(km * 100) / 100 : null;
+}
+
 export function buildDeliverySocketPayload(orderDoc, restaurantDoc = null) {
   const order = orderDoc?.toObject ? orderDoc.toObject() : orderDoc || {};
   const restaurant = restaurantDoc || order?.restaurantId || null;
@@ -414,6 +425,8 @@ export function buildDeliverySocketPayload(orderDoc, restaurantDoc = null) {
       '',
     note: order?.note || '',
     riderEarning: order?.riderEarning || 0,
+    deliveryDistanceKm: resolveDropDistanceKm(order, rLat, rLng, cLat, cLng),
+    dropDistanceKm: resolveDropDistanceKm(order, rLat, rLng, cLat, cLng),
     deliveryBonusAmount: order?.deliveryBonusAmount || 0,
     earnings: order?.riderEarning || order?.pricing?.deliveryFee || 0,
     deliveryFee: order?.pricing?.deliveryFee || 0,
@@ -429,6 +442,44 @@ export function canExposeOrderToRestaurant(orderLike) {
   const status = String(orderLike?.payment?.status || "").toLowerCase();
   if (["cash", "wallet"].includes(method)) return true;
   return ["paid", "authorized", "captured", "settled"].includes(status);
+}
+
+// The restaurant app's accept window (mobile-restaurant RestaurantNotificationsContext
+// ACCEPT_WINDOW_SECONDS); the Android new-order card counts down from it.
+export const RESTAURANT_ACCEPT_WINDOW_MS = 180000;
+
+// Real order data for the restaurant's Android new-order card (FCM data values must be strings;
+// the whole data payload must stay under 4 KB, so the item list is capped).
+export function buildRestaurantOrderCardData(orderDoc, offeredAt = Date.now()) {
+  const items = Array.isArray(orderDoc?.items) ? orderDoc.items : [];
+  const itemQty = items.reduce((sum, it) => sum + (Number(it?.quantity) > 0 ? Number(it.quantity) : 1), 0);
+  let itemsSummary = items
+    .map((it) => {
+      const name = [it?.name, it?.variantName].map((v) => String(v || "").trim()).filter(Boolean).join(" ");
+      return name ? `${Number(it?.quantity) > 0 ? Number(it.quantity) : 1} x ${name}` : "";
+    })
+    .filter(Boolean)
+    .join(", ");
+  if (itemsSummary.length > 300) itemsSummary = `${itemsSummary.slice(0, 297)}...`;
+  const total = Number(orderDoc?.pricing?.total ?? orderDoc?.payment?.amountDue ?? 0);
+  const customerName = String(
+    orderDoc?.customerName ||
+      orderDoc?.deliveryAddress?.fullName ||
+      orderDoc?.deliveryAddress?.name ||
+      orderDoc?.userId?.name ||
+      "",
+  ).trim();
+  return {
+    displayOrderId: String(orderDoc?.order_id || orderDoc?._id || ""),
+    orderTotal: String(Number.isFinite(total) ? total : 0),
+    itemCount: String(itemQty),
+    itemsSummary,
+    customerName: customerName.slice(0, 60),
+    paymentMethod: String(orderDoc?.payment?.method || ""),
+    scheduledAt: orderDoc?.scheduledAt ? String(new Date(orderDoc.scheduledAt).getTime()) : "",
+    offeredAt: String(offeredAt),
+    expiresAt: String(offeredAt + RESTAURANT_ACCEPT_WINDOW_MS),
+  };
 }
 
 export async function notifyRestaurantNewOrder(orderDoc) {
@@ -463,11 +514,16 @@ export async function notifyRestaurantNewOrder(orderDoc) {
         title: "New order received",
         body: `Order #${orderDoc.order_id || orderDoc._id} is waiting for review.`,
         sound: "default",
+        // Android: data-only, so the restaurant app's own service shows the new-order card
+        // (modules/order-alert) instead of the system drawing a plain notification. iOS / web unchanged.
+        androidDataOnly: true,
+        androidTtl: `${Math.round(RESTAURANT_ACCEPT_WINDOW_MS / 1000)}s`,
         data: {
           type: "new_order",
           orderId: orderDoc._id.toString(),
           orderMongoId: orderDoc._id?.toString?.() || "",
           link: `/restaurant/orders/${orderDoc._id?.toString?.() || ""}`,
+          ...buildRestaurantOrderCardData(orderDoc),
         },
       },
     );

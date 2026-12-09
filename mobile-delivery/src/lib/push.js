@@ -2,7 +2,9 @@
 // IMPORT THIS MODULE FROM THE ROOT LAYOUT: it defines the background-notification TaskManager task at
 // module top level (data-only milestone pushes must be shown even when no screen is mounted).
 //
-// Pushes the rider receives (audit §3.4): new_order (notification+data, urgent, channel "default"),
+// Pushes the rider receives (audit §3.4): new_order (on Android DATA-ONLY with the card fields: while the
+// app is not on screen the native OfferMessagingService (modules/offer-alert) shows the new-order card and
+// it never reaches this file; while the app is open it arrives here as before -> in-app ring + modal),
 // order_claimed, delivery_accepted, onboarding_approved/rejected, admin broadcasts (notification+data),
 // and DATA-ONLY order_status_update (picked up / reached drop) and order_completed ({amountCollected,
 // paymentMethod}); the backend copies title/body into data for those.

@@ -167,8 +167,12 @@ const buildMessagePayload = (payload = {}, token) => {
     // If payload.dataOnly is true, we omit the 'notification' block.
     // This prevents FCM from auto-displaying while allowing app code to show a 'Local Notification'.
     const message = { token };
+    // payload.androidDataOnly: Android gets a pure data message (no top-level or android notification),
+    // so the app's own messaging service runs even when it is closed and decides what to show
+    // (the rider's new-order card). Web push and APNs still carry their own notification blocks.
+    const androidDataOnly = Boolean(payload.androidDataOnly);
 
-    if (!payload.dataOnly) {
+    if (!payload.dataOnly && !androidDataOnly) {
         message.notification = notification;
         if (image) {
             message.notification.image = image;
@@ -183,17 +187,19 @@ const buildMessagePayload = (payload = {}, token) => {
 
     // android.notification is always sent, so Android always posts a tray notification.
     // Carry the text here too; otherwise dataOnly pushes show up on phones with no title or body.
-    message.android = {
-        priority: 'high',
-        notification: {
-            title: notification.title,
-            body: notification.body,
-            channel_id: 'default',
-            // sound: 'default',
-            default_vibrate_timings: true,
-            default_light_settings: true
-        }
-    };
+    message.android = androidDataOnly
+        ? { priority: 'high', ...(payload.androidTtl ? { ttl: payload.androidTtl } : {}) }
+        : {
+            priority: 'high',
+            notification: {
+                title: notification.title,
+                body: notification.body,
+                channel_id: 'default',
+                // sound: 'default',
+                default_vibrate_timings: true,
+                default_light_settings: true
+            }
+        };
 
     message.webpush = {
         headers: {

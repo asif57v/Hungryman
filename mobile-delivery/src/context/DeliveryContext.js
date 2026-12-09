@@ -28,6 +28,7 @@
 //     without a selfie, F4).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
+import { router } from "expo-router";
 import * as Location from "expo-location";
 import { getMe } from "../api/auth";
 import { updateLocation, updateOnlineStatus } from "../api/duty";
@@ -47,6 +48,7 @@ import {
   requestPickupOtp as apiRequestPickupOtp,
   verifyDropOtp as apiVerifyDropOtp,
 } from "../api/orders";
+import { setModalMinimized } from "../components/shell/shellStore";
 import { toast } from "../components/ui/Toast";
 import { calculateDistance, calculateETA, calculateHeading, getHaversineDistance } from "../lib/delivery/geo";
 import {
@@ -59,6 +61,7 @@ import {
   isSameOrder,
   normalizeDeliveryActiveOrder,
   normalizeIncomingOrder,
+  offerFromPushData,
   removeIncomingOrderFromQueue,
   resolveActiveOrderMeta,
   upsertIncomingOrderInQueue,
@@ -75,6 +78,16 @@ import {
   subscribeLocationFixes,
   subscribeTrackingConfig,
 } from "../lib/locationTask";
+import {
+  addOfferCardActionListener,
+  clearOfferCardSession,
+  consumeOfferCardActions,
+  dismissAllOfferCards,
+  dismissOfferCard,
+  offerRemainingMs,
+  setOfferCardEnabled,
+  showOfferCard,
+} from "../lib/offerCard";
 import { dismissLocalOfferNotification, setForegroundPushHandler, showLocalOfferNotification } from "../lib/push";
 import { OFFER_WINDOW_MS, prepareRing, pulseAlert, startRing, stopRing, subscribeRing } from "../lib/ring";
 import { captureShiftSelfie, getCurrentFix, resolveShiftAddress } from "../lib/shift";
@@ -87,6 +100,7 @@ import {
   subscribeSocketConnection,
 } from "../lib/socket";
 import useLatest from "../hooks/useLatest";
+import { getOrderPaymentInfo } from "../lib/delivery/orderLocation";
 import { KEYS, store } from "../storage";
 import { useAuth } from "./AuthContext";
 
@@ -100,6 +114,7 @@ export const AUTO_ARRIVAL_M = 100; // geofence auto reached-pickup / reached-dro
 export const AUTO_ARRIVAL_REARM_M = 200;
 export const QR_POLL_MS = 4000;
 export const DROP_OTP_RESEND_COOLDOWN_S = 30;
+const CARD_RESOLVED_IGNORE_MS = 90000; // one offer window + slack
 const DEFAULT_RANGE_M = 1500; // useDeliveryStore settings pickup/deliveryRangeLimit
 const RANGE_BYPASS = __DEV__ || process.env.EXPO_PUBLIC_ENABLE_RANGE_BYPASS === "true";
 const AUTO_ARRIVAL_ENABLED = !__DEV__; // web: disabled in DEV builds
@@ -173,6 +188,7 @@ export function DeliveryProvider({ children }) {
   // ---- refs (latest values for listeners) ----
   const listenersRef = useRef(new Set());
   const offerFirstShownRef = useRef(new Map()); // key -> deadline (ms)
+  const cardResolvedRef = useRef(new Map()); // orderMongoId -> when the new-order card resolved it
   const lockedIncomingIdRef = useRef(null); // GhostAssignFix
   const acceptInFlightRef = useRef(false);
   const lastFirebaseOfferAtRef = useRef(new Map());
@@ -293,13 +309,17 @@ export function DeliveryProvider({ children }) {
       const normalized = normalizeIncomingOrder(order);
       const id = keyOf(normalized);
       if (!id) return false;
+      // Already accepted / rejected / expired on the new-order card: don't bring it back in-app.
+      const resolvedAt = cardResolvedRef.current.get(id);
+      if (resolvedAt && Date.now() - resolvedAt < CARD_RESOLVED_IGNORE_MS) return false;
       setIncomingOrders((prev) => upsertIncomingOrderInQueue(prev, normalized));
       setSelectedIncomingId((prev) => {
         if (prev) return prev;
         lockedIncomingIdRef.current = id;
         return id;
       });
-      if (!appActiveRef.current) showLocalOfferNotification(normalized);
+      // In the background: the card over other apps; plain notification only if the card isn't available.
+      if (!appActiveRef.current && !showOfferCard(normalized)) showLocalOfferNotification(normalized);
       emit({ type: "offer_received", order: normalized });
       return true;
     },
@@ -331,6 +351,7 @@ export function DeliveryProvider({ children }) {
         return next;
       });
       dismissLocalOfferNotification(keyOf(target));
+      dismissOfferCard(target.orderMongoId || target._id);
       if (notify && wasVisible) {
         if (claimedRef?.claimedBy === "cancelled") toast.error("Order was cancelled.", { duration: 4000 });
         else toast.info("Order was taken by another delivery partner.", { duration: 4000 });
@@ -721,16 +742,18 @@ export function DeliveryProvider({ children }) {
    * PATCH accept -> active order (locations resolved) -> PICKING_UP -> refresh /orders/active.
    * A 403 / "already accepted" removes the offer ("This order was just taken by another delivery partner.").
    */
+  // options.fromCard: the rider pressed Accept on the new-order card (over other apps / lock screen);
+  // that offer need not be the one the in-app modal has selected, so the ghost-assign checks are skipped.
   const acceptOffer = useCallback(
-    async (orderArg) => {
+    async (orderArg, { fromCard = false } = {}) => {
       const visible = getPrimaryIncomingOrder(incomingRef.current, selectedIdRef.current);
       const target = normalizeIncomingOrder(orderArg || visible);
       const lockedId = lockedIncomingIdRef.current;
-      if (lockedId && target && !isSameOrder({ orderMongoId: lockedId, _id: lockedId }, target)) {
+      if (!fromCard && lockedId && target && !isSameOrder({ orderMongoId: lockedId, _id: lockedId }, target)) {
         toast.error("Order changed while accepting. Please try again.", { duration: 4000 });
         return null;
       }
-      if (visible && target && !isSameOrder(visible, target)) {
+      if (!fromCard && visible && target && !isSameOrder(visible, target)) {
         toast.error("Order mismatch detected. Please try again.", { duration: 4000 });
         return null;
       }
@@ -1144,13 +1167,16 @@ export function DeliveryProvider({ children }) {
     }
     let deadline = offerFirstShownRef.current.get(visibleKey);
     if (!deadline) {
-      deadline = Date.now() + OFFER_WINDOW_MS;
+      // The server's offer window (offeredAt/expiresAt) when known, so the in-app countdown matches the
+      // card's; offers without it (e.g. from /orders/available) get the full OFFER_WINDOW_MS.
+      const offer = incomingRef.current.find((o) => keyOf(o) === visibleKey);
+      deadline = Date.now() + Math.max(1000, offer ? offerRemainingMs(offer) : OFFER_WINDOW_MS);
       offerFirstShownRef.current.set(visibleKey, deadline);
     }
     setOfferDeadline(deadline);
     startRing(visibleKey, { maxMs: deadline - Date.now() });
     return undefined;
-  }, [isOnline, visibleKey]);
+  }, [incomingRef, isOnline, visibleKey]);
 
   // 1 s tick; at 0 the offer is auto-passed (web NewOrderModal onReject).
   const visibleOfferRef = useLatest(visibleOffer);
@@ -1169,6 +1195,37 @@ export function DeliveryProvider({ children }) {
     tick();
     return () => clearInterval(timer);
   }, [offerDeadline, passOffer, visibleOfferRef]);
+
+  // Offers that arrived without payment details (id-only socket/FCM hints): re-read /orders/available,
+  // bypassing its 2.5 s dedupe cache (a cached reply from before the order existed left the D4 offer
+  // empty), a few times until the offer is filled in. The card blocks Accept meanwhile.
+  const detailFetchRef = useRef(new Set());
+  useEffect(() => {
+    const missing = incomingOrders
+      .filter((o) => getOrderPaymentInfo(o).isUnknown)
+      .map(keyOf)
+      .filter((k) => k && !detailFetchRef.current.has(k));
+    if (!missing.length) return;
+    missing.forEach((k) => detailFetchRef.current.add(k));
+    const stillMissing = () =>
+      incomingRef.current.some((o) => missing.includes(keyOf(o)) && getOrderPaymentInfo(o).isUnknown);
+    (async () => {
+      for (const delayMs of [0, 1500, 3000, 5000]) {
+        if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        if (!onlineRef.current || !stillMissing()) break;
+        try {
+          const res = await getOrders({ limit: 20, page: 1 }, { noCache: true });
+          docsOf(res?.data)
+            .map(normalizeIncomingOrder)
+            .filter((o) => isOfferable(o) && missing.includes(keyOf(o)))
+            .forEach((o) => enqueueOffer(o));
+        } catch {
+          // try again on the next round
+        }
+      }
+      missing.forEach((k) => detailFetchRef.current.delete(k));
+    })();
+  }, [enqueueOffer, incomingOrders, incomingRef, onlineRef]);
 
   // Forget deadlines of offers no longer queued.
   useEffect(() => {
@@ -1346,11 +1403,10 @@ export function DeliveryProvider({ children }) {
         const type = String(data?.type || "").toLowerCase();
         if (type === "new_order") {
           if (!onlineRef.current) return;
-          const hinted = normalizeIncomingOrder({
-            orderId: data?.orderId || data?.orderMongoId,
-            orderMongoId: data?.orderMongoId || data?.orderId,
-          });
-          if (hinted && (hinted.orderId || hinted.orderMongoId)) enqueueOffer(hinted);
+          // Keep everything the push carries (payment method, total, addresses), not just the id: an
+          // id-only offer showed a COD order as "PAID, do not collect cash" (bug D4).
+          const hinted = offerFromPushData(data || {});
+          if (hinted) enqueueOffer(hinted);
           recoverDeliveryState();
         } else if (type === "order_claimed") {
           const id = data?.orderMongoId || data?.orderId;
@@ -1433,9 +1489,69 @@ export function DeliveryProvider({ children }) {
     return () => sub.remove();
   }, [ensureTracking, goOffline, onlineRef, recoverDeliveryState, refreshLocationPermission, riderIdRef]);
 
+  // ======================= new-order card (lib/offerCard, over other apps) =======================
+
+  // The card may only appear while the rider is logged in and online.
+  useEffect(() => {
+    setOfferCardEnabled(isAuthenticated && isOnline);
+  }, [isAuthenticated, isOnline]);
+
+  // Card results. Reject / timeout were already passed natively: just drop the offer here.
+  // Accept: accept it now (same API + state as the in-app Accept) and show the trip on the feed.
+  const applyCardActions = useCallback(
+    async (actions) => {
+      for (const action of actions || []) {
+        const offer = action?.offer;
+        const id = offer?.orderMongoId;
+        if (!id) continue;
+        cardResolvedRef.current.set(String(id), Date.now());
+        const ref = { orderMongoId: id, _id: id, orderId: offer.orderId || id };
+        if (action.type !== "accept") {
+          removeOfferFromQueue(ref, { notify: false });
+          emit({ type: "offer_passed", order: ref, auto: action.type === "expired", source: "card" });
+          continue;
+        }
+        try {
+          const accepted = await acceptOffer(ref, { fromCard: true });
+          if (accepted) {
+            setModalMinimized(false);
+            router.navigate("/");
+          }
+        } catch {
+          // acceptOffer already showed why (taken by another rider, limit reached, network)
+        }
+      }
+    },
+    [acceptOffer, emit, removeOfferFromQueue],
+  );
+
+  // App on screen: close any card (the in-app modal takes over) and apply what the card recorded.
+  useEffect(() => {
+    if (!appActive) return;
+    dismissAllOfferCards();
+    if (!isAuthenticated || !onlineHydrated) return;
+    const actions = consumeOfferCardActions();
+    if (actions.length) applyCardActions(actions);
+  }, [appActive, applyCardActions, isAuthenticated, onlineHydrated]);
+
+  // Card rejected / expired while the JS side is alive in the background: drop it from the queue now.
+  useEffect(
+    () =>
+      addOfferCardActionListener((action) => {
+        if (action?.type === "accept") return; // handled when the app comes to the foreground
+        const id = action?.offer?.orderMongoId;
+        if (!id) return;
+        cardResolvedRef.current.set(String(id), Date.now());
+        removeOfferFromQueue({ orderMongoId: id, _id: id, orderId: action.offer.orderId || id }, { notify: false });
+      }),
+    [removeOfferFromQueue],
+  );
+
   useEffect(
     () =>
       onLogout(() => {
+        clearOfferCardSession();
+        cardResolvedRef.current = new Map();
         disconnectDeliverySocket();
         stopQrPolling();
         stopRing();
