@@ -181,11 +181,30 @@ export function isModuleAuthenticated(module) {
   return false;
 }
 
+// Phone numbers the login pages remember while the user is typing (so going back from the OTP
+// screen keeps the number). Once signed in, or after logout, they must be forgotten, otherwise the
+// last account's number shows up pre-filled on the login page.
+const LOGIN_PHONE_DRAFT_KEYS = {
+  user: { session: ["draft_phone_login", "user_draft_phone"], local: [] },
+  restaurant: { session: ["restaurantLoginPhone"], local: [] },
+  delivery: { session: [], local: ["delivery_draft_phone"] },
+};
+
+export function clearLoginPhoneDraft(module) {
+  const keys = LOGIN_PHONE_DRAFT_KEYS[module];
+  if (!keys) return;
+  try {
+    keys.session.forEach((k) => sessionStorage.removeItem(k));
+    keys.local.forEach((k) => localStorage.removeItem(k));
+  } catch {}
+}
+
 /**
  * Clear authentication data for a specific module
  * @param {string} module - Module name (admin, restaurant, delivery, user)
  */
 export function clearModuleAuth(module) {
+  clearLoginPhoneDraft(module);
   removeScopedValue("auth", `${module}:accessToken`);
   removeScopedValue("auth", `${module}:refreshToken`);
   removeScopedValue("auth", `${module}:authenticated`);
@@ -306,6 +325,7 @@ export function setAuthData(module, token, user, refreshToken = null) {
     } else if (module === "restaurant") {
       clearRestaurantSessionCache();
     }
+    clearLoginPhoneDraft(module);
 
     setModuleAccessToken(module, token);
     if (refreshToken && typeof refreshToken === "string") {
