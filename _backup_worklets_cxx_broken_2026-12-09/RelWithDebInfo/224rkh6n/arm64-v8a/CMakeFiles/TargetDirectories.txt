@@ -1,0 +1,3 @@
+C:/Users/ASUS/OneDrive/Desktop/Appzeto1/HungryMan_Food_project_New/CityFood/mobile-user/node_modules/react-native-worklets/android/.cxx/RelWithDebInfo/224rkh6n/arm64-v8a/CMakeFiles/worklets.dir
+C:/Users/ASUS/OneDrive/Desktop/Appzeto1/HungryMan_Food_project_New/CityFood/mobile-user/node_modules/react-native-worklets/android/.cxx/RelWithDebInfo/224rkh6n/arm64-v8a/CMakeFiles/edit_cache.dir
+C:/Users/ASUS/OneDrive/Desktop/Appzeto1/HungryMan_Food_project_New/CityFood/mobile-user/node_modules/react-native-worklets/android/.cxx/RelWithDebInfo/224rkh6n/arm64-v8a/CMakeFiles/rebuild_cache.dir

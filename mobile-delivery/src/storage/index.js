@@ -81,6 +81,8 @@ export const KEYS = {
 // Removed on logout (clearModuleAuth("delivery") + the keys the web leaves behind, audit §6 F4).
 export const DELIVERY_SESSION_CACHE_KEYS = [
   KEYS.authData,
+  KEYS.draftPhone, // the login field must start empty after logout
+
   KEYS.onlinePref,
   "app:isOnline",
   KEYS.locationQueue,

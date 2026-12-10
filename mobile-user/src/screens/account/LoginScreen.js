@@ -42,8 +42,12 @@ const OTP_INDEXES = Array.from({ length: OTP_LENGTH }, (_, i) => i);
 const LOGO = require("../../../assets/images/logo.png");
 const BOTTOM_BANNER = require("../../../assets/images/public-food/login-bottom-banner.png");
 
-// sessionStorage "draft_phone_login": kept for the app session only.
+// sessionStorage "draft_phone_login": kept for the app session only, so a half-typed number survives
+// leaving the screen. Cleared once sign-in succeeds, so after logout the field starts empty.
 let draftPhone = "";
+const clearDraftPhone = () => {
+  draftPhone = "";
+};
 
 function LogoBadge() {
   const [scale] = useState(() => new Animated.Value(0.85));
@@ -175,6 +179,8 @@ function LoginScreenContent() {
       const user = result?.user;
       const nameMissing =
         user && (!user.name || String(user.name).trim().length === 0 || String(user.name).toLowerCase() === "null");
+      // Signed in from here on (the name prompt below is optional).
+      clearDraftPhone();
       if (nameMissing) {
         setTempAuth({ user });
         setShowNameModal(true);
@@ -223,6 +229,7 @@ function LoginScreenContent() {
           fcmToken: pendingVerify.fcmToken,
         });
         setPendingVerify(null);
+        clearDraftPhone();
         toast.success(`Welcome, ${newName.trim()}!`);
         setShowNameModal(false);
         goTo("/");

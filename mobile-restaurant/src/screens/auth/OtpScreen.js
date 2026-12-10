@@ -23,6 +23,7 @@ import { useAuth } from "../../context/AuthContext";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { clearLastLoginPhone } from "./LoginScreen";
 
 // Backend issues 4-digit OTPs (otp.service generateOtpCode: 1000-9999; test OTP 1234).
 const OTP_LENGTH = 4;
@@ -99,6 +100,7 @@ export default function OtpScreen() {
           return;
         }
 
+        clearLastLoginPhone();
         toast.success("Verification successful!");
         const step = result.onboardingStep;
         redirectTimer.current = setTimeout(() => {

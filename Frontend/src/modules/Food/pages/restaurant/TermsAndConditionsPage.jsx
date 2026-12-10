@@ -14,7 +14,9 @@ export default function TermsAndConditionsPage() {
   useEffect(() => {
     const fetchTerms = async () => {
       try {
-        const response = await api.get(API_ENDPOINTS.ADMIN.TERMS_PUBLIC)
+        // Restaurant-specific terms (admin "Restaurant" tab) first, generic terms as fallback.
+        let response = await api.get("/food/pages/terms_restaurant").catch(() => null)
+        if (!response?.data?.data?.content) response = await api.get(API_ENDPOINTS.ADMIN.TERMS_PUBLIC)
         if (response?.data?.success) {
           const payload = response?.data?.data || {}
           setTermsData({

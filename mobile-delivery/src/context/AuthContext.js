@@ -192,6 +192,8 @@ export function AuthProvider({ children }) {
       await setTokens({ accessToken, refreshToken: data.refreshToken || null });
       await store.set(KEYS.user, nextUser);
       await setAuthData(null);
+      // Signed in: forget the typed number so the login field starts empty after logout.
+      await store.remove(KEYS.draftPhone);
       invalidateMe();
       setUser(nextUser);
       setPendingApproval(null);

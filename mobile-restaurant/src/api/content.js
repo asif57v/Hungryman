@@ -19,8 +19,19 @@ export function publicGetOnce(url, config = {}) {
 export function getPage(key) {
   return api.get(`/food/pages/${key}`, { skipAuthRefresh: true });
 }
-export const getPrivacy = () => getPage("privacy");
-export const getTerms = () => getPage("terms");
+// Try the restaurant-specific page ("<kind>_restaurant", set in the admin Restaurant tab) and fall
+// back to the generic "<kind>" page when it has no content.
+export async function getPageWithFallback(kind) {
+  try {
+    const res = await getPage(`${kind}_restaurant`);
+    if (res?.data?.content) return res;
+  } catch {
+    // fall through to the generic page
+  }
+  return getPage(kind);
+}
+export const getPrivacy = () => getPageWithFallback("privacy");
+export const getTerms = () => getPageWithFallback("terms");
 
 // GET /food/admin/business-settings/public -> data {companyName, logo{url}, restaurantLogo{url}, ...}
 // (useCompanyName / useAppLogo('restaurant_app')).

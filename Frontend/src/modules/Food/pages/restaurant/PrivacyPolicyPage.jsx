@@ -14,7 +14,9 @@ export default function PrivacyPolicyPage() {
   useEffect(() => {
     const fetchPrivacy = async () => {
       try {
-        const response = await api.get(API_ENDPOINTS.ADMIN.PRIVACY_PUBLIC)
+        // Restaurant-specific policy (admin "Restaurant" tab) first, generic policy as fallback.
+        let response = await api.get("/food/pages/privacy_restaurant").catch(() => null)
+        if (!response?.data?.data?.content) response = await api.get(API_ENDPOINTS.ADMIN.PRIVACY_PUBLIC)
         if (response?.data?.success) {
           const payload = response?.data?.data || {}
           setPrivacyData({

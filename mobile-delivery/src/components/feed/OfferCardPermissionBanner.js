@@ -1,20 +1,11 @@
-// Online + Android: ask for what the new-order card needs to appear while the app is closed
-// (lib/offerCard). "Display over other apps" = card on top of any app; "Full-screen alerts" (Android 14+)
-// = card over the lock screen; battery "Unrestricted" (+ Auto-launch on Realme/Oppo/Vivo/Xiaomi) keeps
-// the phone from killing the app so the push still arrives. Re-checked every time the app comes back.
+// Online + Android: ask for "Display over other apps" so the new-order card (lib/offerCard) can pop up on
+// top of any app while this app is closed. Re-checked every time the app comes back.
 import { BellRing } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Pressable, StyleSheet, View } from "react-native";
-import {
-  getOfferCardPermissions,
-  openBatterySettings,
-  openFullScreenIntentSettings,
-  openOverlaySettings,
-} from "../../lib/offerCard";
+import { getOfferCardPermissions, openOverlaySettings } from "../../lib/offerCard";
 import { tw } from "../../theme/tokens";
 import Text from "../ui/Text";
-
-const AUTOSTART_OEMS = /realme|oppo|oneplus|vivo|iqoo|xiaomi|redmi|poco|huawei|honor/i;
 
 export default function OfferCardPermissionBanner({ style }) {
   const [perm, setPerm] = useState(() => getOfferCardPermissions());
@@ -30,33 +21,14 @@ export default function OfferCardPermissionBanner({ style }) {
 
   if (!perm || hidden) return null;
 
-  let step = null;
-  if (!perm.overlay) {
-    step = {
-      title: "Show new orders on top of any app",
-      body: 'Allow "Display over other apps" so a new order card with Accept / Reject pops up even when the app is closed.',
-      action: "Allow",
-      onPress: openOverlaySettings,
-    };
-  } else if (!perm.fullScreenIntent) {
-    step = {
-      title: "Show new orders on the lock screen",
-      body: 'Allow "Full-screen notifications" so the order card rings like a call when your phone is locked.',
-      action: "Allow",
-      onPress: openFullScreenIntentSettings,
-    };
-  } else if (!perm.batteryUnrestricted) {
-    const oem = AUTOSTART_OEMS.test(perm.manufacturer || "");
-    step = {
-      title: "Keep order alerts working",
-      body: oem
-        ? 'Set battery to "Unrestricted / No restrictions" for Hungryman Delivery, and turn on "Auto launch" (Settings > Apps > Hungryman Delivery > Battery usage). Otherwise the phone may stop orders from arriving.'
-        : 'Set battery to "Unrestricted" for Hungryman Delivery so new orders still arrive when the app is closed.',
-      action: "Open settings",
-      onPress: openBatterySettings,
-    };
-  }
-  if (!step) return null;
+  // Only "Display over other apps" is asked for here; battery and full-screen prompts were removed.
+  if (perm.overlay) return null;
+  const step = {
+    title: "Show new orders on top of any app",
+    body: 'Allow "Display over other apps" so a new order card with Accept / Reject pops up even when the app is closed.',
+    action: "Allow",
+    onPress: openOverlaySettings,
+  };
 
   return (
     <View style={[styles.card, style]}>

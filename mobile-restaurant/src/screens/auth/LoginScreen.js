@@ -30,7 +30,11 @@ const BANNER = require("../../../assets/images/restaurant-banner.jpg");
 const FALLBACK_LOGO = require("../../../assets/images/logo.png");
 
 // sessionStorage.restaurantLoginPhone: the typed number survives leaving and re-opening Login.
+// Cleared once sign-in succeeds (OtpScreen), so after logout the field starts empty.
 let lastLoginPhone = "";
+export const clearLastLoginPhone = () => {
+  lastLoginPhone = "";
+};
 
 const validatePhone = (num) => {
   const digits = num.replace(/\D/g, "");

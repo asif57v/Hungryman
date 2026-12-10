@@ -4,7 +4,7 @@ import dayjs from "dayjs";
 import { ArrowLeft } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import { getPage } from "../../api/content";
+import { getPageWithFallback } from "../../api/content";
 import HtmlContent from "../../components/content/HtmlContent";
 import { Screen, Text } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
@@ -36,7 +36,7 @@ export default function LegalPageScreen({ pageKey }) {
 
   useEffect(() => {
     let cancelled = false;
-    getPage(pageKey)
+    getPageWithFallback(pageKey)
       .then((res) => {
         if (cancelled || !res?.success) return;
         const payload = res?.data || {};
