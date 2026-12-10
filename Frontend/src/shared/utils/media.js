@@ -99,6 +99,14 @@ export const getMediaUrl = (path) => {
       return trimmed;
     }
   } else {
+    // A path with folders but no uploads/ segment is a site asset (Vite build output such as
+    // /assets/offers-xxxx.png, or /logo.png, /images/...). Leave it alone: rewriting it to
+    // /uploads/<file> points at a file that does not exist ("Image unavailable" in Explore More).
+    // Only bare file names (e.g. "img_123.webp") and real uploads paths go to the uploads folder.
+    const pathOnly = trimmed.split(/[?#]/)[0].replace(/\\/g, '/');
+    if (pathOnly.includes('/') && !UPLOADS_SEGMENT_REGEX.test(pathOnly)) {
+      return trimmed;
+    }
     normalizedUploadsPath = toUploadsPath(trimmed);
     if (!normalizedUploadsPath) {
       return trimmed;
