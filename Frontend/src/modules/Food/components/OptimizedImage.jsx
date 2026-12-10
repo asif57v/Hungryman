@@ -2,6 +2,21 @@ import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { motion } from 'framer-motion'
 import { ConciergeBell } from 'lucide-react'
 import { getMediaUrl } from '@/shared/utils/media.js'
+import { API_BASE_URL } from '@/services/api/config.js'
+
+// Hosts that serve our own images (the site itself, the API/uploads server and the production
+// domain). The wsrv.nl proxy cannot fetch from hungrymen.in (it answers 404 "Invalid or unsupported
+// image format"), so images from these hosts are always loaded directly.
+const OWN_IMAGE_HOSTS = (() => {
+  const hosts = new Set(['hungrymen.in', 'www.hungrymen.in'])
+  try { if (typeof window !== 'undefined') hosts.add(window.location.hostname) } catch {}
+  try { if (API_BASE_URL && /^https?:\/\//i.test(API_BASE_URL)) hosts.add(new URL(API_BASE_URL).hostname) } catch {}
+  return hosts
+})()
+
+const isOwnHost = (url) => {
+  try { return OWN_IMAGE_HOSTS.has(new URL(url).hostname) } catch { return false }
+}
 
 export const ShopPlaceholder = () => (
   <svg viewBox="0 0 100 100" className="w-[40%] h-[40%] max-w-[80px] max-h-[80px] text-[#cfcac2] dark:text-zinc-600" fill="currentColor">
@@ -91,6 +106,8 @@ const OptimizedImage = React.memo(({
 
   const [isLoaded, setIsLoaded] = useState(false)
   const [hasError, setHasError] = useState(false)
+  // Set when the proxied (wsrv.nl) version failed: retry once with the original URL.
+  const [proxyFailed, setProxyFailed] = useState(false)
   const [isInView, setIsInView] = useState(priority) // Start visible if priority
   const imgRef = useRef(null)
   const observerRef = useRef(null)
@@ -101,6 +118,10 @@ const OptimizedImage = React.memo(({
     if (imageSrc.startsWith('data:') || imageSrc.startsWith('/')) return false
     // Don't proxy localhost
     if (/localhost|127\.0\.0\.1/i.test(imageSrc)) return false;
+    // Don't proxy our own images (the proxy cannot reach them)
+    if (isOwnHost(imageSrc)) return false;
+    // The proxied version already failed for this image: load it directly
+    if (proxyFailed) return false;
     // Don't transform disabled Cloudinary accounts
     if (/xv4gkshv/i.test(imageSrc)) return false;
     // Native Cloudinary URLs can be optimized natively instead of via proxy
@@ -145,7 +166,7 @@ const OptimizedImage = React.memo(({
     return sizesArr
       .map(size => `${getOptimizedUrl(processedSrc, { w: size, q: 80 })} ${size}w`)
       .join(', ')
-  }, [processedSrc])
+  }, [processedSrc, proxyFailed])
 
   // Generate WebP srcset
   const webPSrcSet = useMemo(() => {
@@ -159,7 +180,7 @@ const OptimizedImage = React.memo(({
     return sizesArr
       .map(size => `${getOptimizedUrl(processedSrc, { w: size, q: 80, format: 'webp' })} ${size}w`)
       .join(', ')
-  }, [processedSrc])
+  }, [processedSrc, proxyFailed])
 
   // Intersection Observer for lazy loading
   useEffect(() => {
@@ -199,6 +220,11 @@ const OptimizedImage = React.memo(({
   }
 
   const handleError = (e) => {
+    // A proxy failure is not a broken image: try the original URL once before giving up.
+    if (!proxyFailed && supportsOptimization(processedSrc)) {
+      setProxyFailed(true)
+      return
+    }
     setHasError(true)
     if (onError) onError(e)
   }
