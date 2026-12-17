@@ -26,7 +26,7 @@ export default function AddToCartButton({ item, style }) {
       return;
     }
     const result = addToCart(item);
-    if (result && !result.ok && result.error) toast.error(result.error);
+    if (result && !result.ok && result.error && !result.prompted) toast.error(result.error);
   };
 
   if (inCart) {

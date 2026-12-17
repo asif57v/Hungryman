@@ -30,10 +30,20 @@ const syncRestaurantDiscount = async (restaurantId) => {
 export const createPromocode = async (req, res, next) => {
   try {
     const restaurantId = req.user?.userId;
-    const { code, description, discountType, discountValue, minOrderAmount, maxDiscountAmount, expiryDate, usageLimit } = req.body;
+    const { code, description, discountType, discountValue, minOrderAmount, maxDiscountAmount, expiryDate, usageLimit, perUserLimit } = req.body;
 
     if (!code || !description || !discountType || !discountValue || !expiryDate) {
       return res.status(400).json({ success: false, message: 'Please provide all required fields' });
+    }
+
+    // Empty means no per-customer limit; otherwise a whole number of 1 or more.
+    let perUserLimitValue = null;
+    if (perUserLimit !== undefined && perUserLimit !== null && String(perUserLimit).trim() !== '') {
+      const n = Number(perUserLimit);
+      if (!Number.isInteger(n) || n < 1) {
+        return res.status(400).json({ success: false, message: 'Per user limit must be a whole number of 1 or more' });
+      }
+      perUserLimitValue = n;
     }
 
     // Check if code already exists for this restaurant
@@ -52,6 +62,7 @@ export const createPromocode = async (req, res, next) => {
       maxDiscountAmount: maxDiscountAmount || null,
       expiryDate,
       usageLimit: usageLimit || null,
+      perUserLimit: perUserLimitValue,
     });
 
     await syncRestaurantDiscount(restaurantId);

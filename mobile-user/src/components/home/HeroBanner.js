@@ -47,7 +47,8 @@ function Slide({ uri, active }) {
   }, [active, opacity]);
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity, zIndex: active ? 2 : 1 }]} pointerEvents="none">
-      <AppImage src={uri} style={styles.slideImg} contentFit="contain" placeholderType="none" priority={active} />
+      {/* cover: a fixed 180-high slot; contain left grey bars around non-landscape banners (U15). */}
+      <AppImage src={uri} style={styles.slideImg} contentFit="cover" placeholderType="none" priority={active} />
     </Animated.View>
   );
 }

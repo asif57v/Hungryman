@@ -1,10 +1,12 @@
 // Profile, saved addresses, favourites and veg mode, ported from
-// Frontend/src/modules/Food/context/ProfileContext.jsx. Addresses are server-backed;
-// favourites, dish favourites and veg mode are device-local, as on web.
+// Frontend/src/modules/Food/context/ProfileContext.jsx. Addresses and favourites are
+// server-backed (local storage is only a cache); veg mode is device-local, as on web.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import useLatest from "../hooks/useLatest";
 import * as addressesApi from "../api/addresses";
+import * as favoritesApi from "../api/favorites";
 import { getCurrentUser } from "../api/profile";
+import { toast } from "../components/ui/Toast";
 import { KEYS, store } from "../storage";
 import { useAuth } from "./AuthContext";
 import { useAppLocation } from "./LocationContext";
@@ -57,6 +59,8 @@ export function addressToLocation(address, existing = {}) {
   };
 }
 
+const sameDish = (f, dishId, restaurantId) => f.id === dishId && f.restaurantId === restaurantId;
+
 const ProfileContext = createContext(null);
 
 export function ProfileProvider({ children }) {
@@ -72,6 +76,9 @@ export function ProfileProvider({ children }) {
   const [vegModeOption, setVegModeOption] = useState("all");
   const locationRef = useLatest(location);
   const addressesRef = useLatest(addresses);
+  const favoritesRef = useLatest(favorites);
+  const dishFavoritesRef = useLatest(dishFavorites);
+  const isAuthenticatedRef = useLatest(isAuthenticated);
 
   useEffect(() => {
     let active = true;
@@ -132,6 +139,7 @@ export function ProfileProvider({ children }) {
       KEYS.addresses,
       KEYS.favorites,
       KEYS.dishFavorites,
+      KEYS.favoritesSynced,
       KEYS.vegMode,
       KEYS.vegModeOption,
       KEYS.under250Filters,
@@ -179,6 +187,29 @@ export function ProfileProvider({ children }) {
     }
     refreshProfile();
   }, [authReady, hydrated, isAuthenticated, refreshProfile]);
+
+  // Load favourites from the account. The first time on this device after login, upload what
+  // was saved locally (as a guest or by an older app version) so nothing is lost.
+  const syncFavorites = useCallback(async () => {
+    try {
+      const synced = await store.get(KEYS.favoritesSynced, false);
+      const res = synced
+        ? await favoritesApi.getFavorites()
+        : await favoritesApi.mergeFavorites(favoritesRef.current, dishFavoritesRef.current);
+      const data = res?.data;
+      if (!data || !Array.isArray(data.restaurants) || !Array.isArray(data.dishes)) return;
+      setFavorites(data.restaurants);
+      setDishFavorites(data.dishes);
+      if (!synced) store.set(KEYS.favoritesSynced, true);
+    } catch {
+      // Offline or server error: keep the cached lists.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || !hydrated || !isAuthenticated) return;
+    syncFavorites();
+  }, [authReady, hydrated, isAuthenticated, syncFavorites]);
 
   const addAddress = useCallback(async (address) => {
     const res = await addressesApi.addAddress(address);
@@ -244,23 +275,67 @@ export function ProfileProvider({ children }) {
     [addresses],
   );
 
-  const addFavorite = useCallback((restaurant) => {
-    setFavorites((prev) => (prev.find((f) => f.slug === restaurant.slug) ? prev : [...prev, restaurant]));
+  // Favourites update the screen at once; for a logged-in user the change is then saved on the
+  // account, and undone with a message if that fails. Guests keep them on the device until login.
+  const favoriteSaveFailed = useCallback(() => {
+    toast.error("Couldn't update favourites. Please check your internet and try again.");
   }, []);
-  const removeFavorite = useCallback((slug) => {
-    setFavorites((prev) => prev.filter((f) => f.slug !== slug));
-  }, []);
+
+  const addFavorite = useCallback(
+    (restaurant) => {
+      if (!restaurant?.slug) return;
+      if (favoritesRef.current.some((f) => f.slug === restaurant.slug)) return;
+      setFavorites((prev) => (prev.find((f) => f.slug === restaurant.slug) ? prev : [...prev, restaurant]));
+      if (!isAuthenticatedRef.current) return;
+      favoritesApi.addRestaurant(restaurant).catch(() => {
+        setFavorites((prev) => prev.filter((f) => f.slug !== restaurant.slug));
+        favoriteSaveFailed();
+      });
+    },
+    [favoriteSaveFailed],
+  );
+  const removeFavorite = useCallback(
+    (slug) => {
+      const removed = favoritesRef.current.find((f) => f.slug === slug);
+      setFavorites((prev) => prev.filter((f) => f.slug !== slug));
+      if (!isAuthenticatedRef.current || !removed) return;
+      favoritesApi.removeRestaurant(slug).catch(() => {
+        setFavorites((prev) => (prev.some((f) => f.slug === slug) ? prev : [...prev, removed]));
+        favoriteSaveFailed();
+      });
+    },
+    [favoriteSaveFailed],
+  );
   const isFavorite = useCallback((slug) => favorites.some((f) => f.slug === slug), [favorites]);
   const getFavorites = useCallback(() => favorites, [favorites]);
 
-  const addDishFavorite = useCallback((dish) => {
-    setDishFavorites((prev) =>
-      prev.find((f) => f.id === dish.id && f.restaurantId === dish.restaurantId) ? prev : [...prev, dish],
-    );
-  }, []);
-  const removeDishFavorite = useCallback((dishId, restaurantId) => {
-    setDishFavorites((prev) => prev.filter((f) => !(f.id === dishId && f.restaurantId === restaurantId)));
-  }, []);
+  const addDishFavorite = useCallback(
+    (dish) => {
+      if (!dish?.id || !dish?.restaurantId) return;
+      if (dishFavoritesRef.current.some((f) => sameDish(f, dish.id, dish.restaurantId))) return;
+      setDishFavorites((prev) =>
+        prev.find((f) => sameDish(f, dish.id, dish.restaurantId)) ? prev : [...prev, dish],
+      );
+      if (!isAuthenticatedRef.current) return;
+      favoritesApi.addDish(dish).catch(() => {
+        setDishFavorites((prev) => prev.filter((f) => !sameDish(f, dish.id, dish.restaurantId)));
+        favoriteSaveFailed();
+      });
+    },
+    [favoriteSaveFailed],
+  );
+  const removeDishFavorite = useCallback(
+    (dishId, restaurantId) => {
+      const removed = dishFavoritesRef.current.find((f) => sameDish(f, dishId, restaurantId));
+      setDishFavorites((prev) => prev.filter((f) => !sameDish(f, dishId, restaurantId)));
+      if (!isAuthenticatedRef.current || !removed) return;
+      favoritesApi.removeDish(dishId, restaurantId).catch(() => {
+        setDishFavorites((prev) => (prev.some((f) => sameDish(f, dishId, restaurantId)) ? prev : [...prev, removed]));
+        favoriteSaveFailed();
+      });
+    },
+    [favoriteSaveFailed],
+  );
   const isDishFavorite = useCallback(
     (dishId, restaurantId) => dishFavorites.some((f) => f.id === dishId && f.restaurantId === restaurantId),
     [dishFavorites],

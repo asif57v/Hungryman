@@ -364,6 +364,7 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
       priceOnOtherPlatforms: item.priceOnOtherPlatforms,
     });
     if (result?.ok === false) {
+      if (result.prompted) return;
       toast.error(result.error || "Could not add this item.");
       return;
     }

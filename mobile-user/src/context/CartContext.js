@@ -3,6 +3,7 @@
 // restaurant (name), restaurantId, variantId, variantName, variantPrice, image, ...),
 // so the Cart screen's pricing math and /orders/calculate payloads match the web.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Alert } from "react-native";
 import useLatest from "../hooks/useLatest";
 import { KEYS, store } from "../storage";
 import { useAuth } from "./AuthContext";
@@ -213,7 +214,27 @@ export function CartProvider({ children }) {
     (item, sourcePosition = null) => {
       const current = normalizeCartData(cartRef.current);
       const conflict = restaurantConflict(current, item);
-      if (conflict) return conflict;
+      if (conflict) {
+        // Offer to start a new cart instead of only refusing. Callers skip their own toast on `prompted`.
+        Alert.alert(
+          "Replace cart items?",
+          `Your cart has items from "${conflict.cartRestaurant.name || "another restaurant"}". Remove them and add this item from "${item?.restaurant || "this restaurant"}"?`,
+          [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Replace",
+              style: "destructive",
+              onPress: () => {
+                const next = [{ ...item, quantity: 1 }];
+                cartRef.current = next;
+                setCart(next);
+                recordAdd(item, sourcePosition);
+              },
+            },
+          ],
+        );
+        return { ...conflict, prompted: true };
+      }
       if (!item?.restaurantId && !item?.restaurant) {
         return {
           ok: false,

@@ -79,15 +79,17 @@ export default function AppImage({
 }) {
   const { colors } = useTheme();
   const [failed, setFailed] = useState(false);
+  // The resize proxy (wsrv.nl) can fail for an image or be unreachable on a network:
+  // retry the original URL once before giving up, as the web OptimizedImage does.
+  const [proxyFailed, setProxyFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const isLocal = typeof src === "number";
-  const uri = useMemo(() => {
-    if (isLocal) return null;
-    return optimizedUrl(resolveMediaUrl(src), width);
-  }, [src, width, isLocal]);
+  const rawUri = useMemo(() => (isLocal ? null : resolveMediaUrl(src)), [src, isLocal]);
+  const uri = useMemo(() => (rawUri ? optimizedUrl(rawUri, width) : null), [rawUri, width]);
   const fallback = typeof fallbackSrc === "number" ? fallbackSrc : resolveMediaUrl(fallbackSrc);
+  const usingProxy = !!uri && uri !== rawUri;
 
-  const source = isLocal ? src : failed && fallback ? fallback : uri;
+  const source = isLocal ? src : failed && fallback ? fallback : proxyFailed ? rawUri : uri;
   const showPlaceholder = placeholderType !== "none" && (!source || !loaded || (failed && !fallback));
   const phColor = colors.dark ? "#52525c" : "#cfcac2";
 
@@ -104,7 +106,8 @@ export default function AppImage({
           recyclingKey={typeof source === "string" ? source : undefined}
           onLoad={() => setLoaded(true)}
           onError={() => {
-            if (!failed) setFailed(true);
+            if (usingProxy && !proxyFailed) setProxyFailed(true);
+            else if (!failed) setFailed(true);
           }}
           {...props}
         />

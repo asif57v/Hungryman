@@ -573,6 +573,7 @@ export default function Under250Screen() {
       if (newQuantity > existing.quantity && source) {
         const result = addToCart(cartItem, source);
         if (result?.ok === false) {
+          if (result.prompted) return;
           toast.error(result.error || "Cannot add item from different restaurant. Please clear cart first.");
           return;
         }
@@ -585,6 +586,7 @@ export default function Under250Screen() {
     } else {
       const result = addToCart(cartItem, source);
       if (result?.ok === false) {
+        if (result.prompted) return;
         toast.error(result.error || "Cannot add item from different restaurant. Please clear cart first.");
         return;
       }

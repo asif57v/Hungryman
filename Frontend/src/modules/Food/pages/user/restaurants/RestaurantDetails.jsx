@@ -2404,8 +2404,9 @@ function RestaurantDetailsContent() {
   const hasRating = Number.isFinite(ratingValue) && ratingValue > 0
   const ratingLabel = hasRating ? ratingValue.toFixed(1) : "New"
   const reviewsCount = Number(restaurant?.reviews || 0)
-  const reviewsLabel = hasRating && Number.isFinite(reviewsCount) && reviewsCount > 0
-    ? `${reviewsCount.toLocaleString()}+ ratings`
+  // A rated restaurant with no review count shows no caption (was "New" under a 4.6 rating).
+  const reviewsLabel = hasRating
+    ? (Number.isFinite(reviewsCount) && reviewsCount > 0 ? `${reviewsCount.toLocaleString()}+ ratings` : "")
     : "New"
 
   if (loadingRestaurant && !restaurant) {
@@ -2574,9 +2575,11 @@ function RestaurantDetailsContent() {
                     <Star className="h-3 w-3 fill-white" />
                     {ratingLabel}
                   </div>
-                  <span className="mt-1 text-xs text-gray-500">
-                    {reviewsLabel}
-                  </span>
+                  {reviewsLabel && (
+                    <span className="mt-1 text-xs text-gray-500">
+                      {reviewsLabel}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -2671,15 +2674,7 @@ function RestaurantDetailsContent() {
                   </div>
                   <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400 truncate">{offerSubline}</p>
                 </div>
-                <div className="flex flex-col items-end gap-1">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/30 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    <Star className="h-3 w-3 fill-emerald-700 dark:fill-emerald-400 text-emerald-700 dark:text-emerald-400" />
-                    {ratingLabel}
-                  </span>
-                  <span className="text-[10px] text-gray-400 dark:text-gray-500">
-                    {reviewsLabel}
-                  </span>
-                </div>
+                {/* The rating is already in the summary card above; not repeated here. */}
               </div>
               <div className="mt-2.5 flex items-center gap-1.5 pl-[56px]">
                 {Array.from({ length: offerIndicatorCount }).map((_, index) => (

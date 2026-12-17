@@ -98,7 +98,7 @@ import ExploreMoreSection from "@food/components/user/home/ExploreMoreSection";
 import RestaurantImageCarousel from "@food/components/user/home/RestaurantImageCarousel";
 import QuickSection from "@food/components/user/home/QuickSection";
 import PromoRow from "@food/components/user/home/PromoRow";
-import FestBanner from "@food/components/user/home/FestBanner";
+import FestBanner, { readStoredFestBanner, resolveFestBanner, storeFestBanner } from "@food/components/user/home/FestBanner";
 import chefMascot from "@food/assets/chef-mascot.png";
 import AdsBannerCarousel from "@food/components/user/home/AdsBannerCarousel";
 import { getRestaurantDisplayName } from "@food/utils/restaurantDisplayName";
@@ -134,6 +134,7 @@ const homePageCache = {
   mealsUnder: null,
   recommendedRestaurantsFromSettings: null,
   festBannerImages: null,
+  festBanner: null,
   heroBannerImages: null,
   heroBannersData: null,
   heroBannersFetched: false,
@@ -235,6 +236,16 @@ export default function Home() {
   const [mealsUnderConfig, setMealsUnderConfig] = useState(() => homePageCache.mealsUnder || null);
   const [exploreMoreHeading, setExploreMoreHeading] = useState(() => homePageCache.exploreMoreHeading || "Explore More");
   const [festBannerImages, setFestBannerImages] = useState(() => homePageCache.festBannerImages ?? []);
+  // Fest banner config: in-memory cache, else the copy saved on the last visit; until one
+  // of those or the server answers, the card hides its photos/text (no stock-photo flash).
+  const [festBannerInit] = useState(() => {
+    if (homePageCache.landingExploreFetched) return { raw: homePageCache.festBanner ?? null, ready: true };
+    const stored = readStoredFestBanner();
+    return stored === undefined ? { raw: null, ready: false } : { raw: stored, ready: true };
+  });
+  const [festBannerRaw, setFestBannerRaw] = useState(festBannerInit.raw);
+  const [festBannerReady, setFestBannerReady] = useState(festBannerInit.ready);
+  const festBannerConfig = useMemo(() => resolveFestBanner(festBannerRaw), [festBannerRaw]);
   const [bgIndex, setBgIndex] = useState(0);
   const [recommendedRestaurantIds, setRecommendedRestaurantIds] = useState(() => homePageCache.recommendedRestaurantIds || []);
   const [under250PriceLimit, setUnder250PriceLimit] = useState(() => homePageCache.under250PriceLimit || 250);
@@ -842,6 +853,11 @@ export default function Home() {
 
         const images = Array.isArray(settingsData.festBannerImages) ? settingsData.festBannerImages : [];
         setFestBannerImages(images);
+        const festBanner = settingsData.festBanner && typeof settingsData.festBanner === "object" ? settingsData.festBanner : null;
+        setFestBannerRaw(festBanner);
+        setFestBannerReady(true);
+        homePageCache.festBanner = festBanner;
+        storeFestBanner(festBanner);
 
         const gourmetList = Array.isArray(gourmetData) ? gourmetData : [];
         setGourmetRestaurants(gourmetList);
@@ -865,6 +881,7 @@ export default function Home() {
           setExploreMoreHeading("Explore More");
           setRecommendedRestaurantsFromSettings([]);
           setFestBannerImages([]);
+          setFestBannerReady(true);
           setGourmetRestaurants([]);
           setShowGourmetSection(true);
         }
@@ -2191,8 +2208,8 @@ export default function Home() {
           {/* Brand Top Section (Dark) */}
           {/* Decoupled Dark Background - Dynamic height based on actual components to prevent clipping sticky elements while covering properly */}
           <div 
-             className={`absolute top-0 left-0 right-0 overflow-hidden rounded-b-[28px] bg-gradient-to-b from-[#3a142c] to-[#1a0a14] shadow-lg pointer-events-none z-0 transition-all duration-300 [transform:translateZ(0)] [mask-image:-webkit-radial-gradient(white,black)] ${festVideoActive ? "md:relative md:mx-auto md:mt-4 md:w-[calc(100%-2rem)] md:max-w-7xl md:rounded-3xl" : "md:hidden"}`}
-             style={{ height: festVideoActive ? '360px' : (headerBgHeight > 0 ? `${headerBgHeight}px` : (activeTab === 'food' ? '300px' : '140px')) }}
+             className={`absolute top-0 left-0 right-0 overflow-hidden rounded-b-[28px] shadow-lg pointer-events-none z-0 transition-all duration-300 [transform:translateZ(0)] [mask-image:-webkit-radial-gradient(white,black)] ${festVideoActive ? "md:relative md:mx-auto md:mt-4 md:w-[calc(100%-2rem)] md:max-w-7xl md:rounded-3xl" : "md:hidden"}`}
+             style={{ backgroundImage: `linear-gradient(to bottom, ${festBannerConfig.bgColorTop}, ${festBannerConfig.bgColorBottom})`, height: festVideoActive ? '360px' : (headerBgHeight > 0 ? `${headerBgHeight}px` : (activeTab === 'food' ? '300px' : '140px')) }}
           >
             {festVideoActive && (
               <div className="absolute inset-0 z-0 overflow-hidden bg-slate-900 pointer-events-auto">
@@ -2263,6 +2280,8 @@ export default function Home() {
                       isVegMode={vegMode}
                       images={[]}
                       hideFoodImages={false}
+                      config={festBannerRaw}
+                      ready={festBannerReady}
                     />
                   </div>
                 )}
@@ -2459,6 +2478,7 @@ export default function Home() {
                           backendOrigin={BACKEND_ORIGIN}
                           className="h-24 sm:h-28 md:h-32"
                           roundedClass="rounded-t-[20px]"
+                          compact
                         />
                         <div className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-lg ${Number(restaurant.rating) > 0 ? "bg-black/80 backdrop-blur-md text-white font-medium" : "bg-gray-200/90 text-gray-600 font-medium"} text-[10px] shadow-lg border border-white/10`}>
                           {Number(restaurant.rating) > 0 ? Number(restaurant.rating).toFixed(1) : "NEW"}
@@ -2470,7 +2490,16 @@ export default function Home() {
                         </p>
                         <p className="text-[10px] text-primary font-bold mt-1 flex items-center gap-1 uppercase tracking-wider">
                           <Flame className="w-3.5 h-3.5 fill-primary" />
-                          Near & Fast
+                          {(() => {
+                            // "Near & Fast" only within 3 km; farther tiles show their distance.
+                            const text = String(restaurant.distance || "").trim().toLowerCase();
+                            const km = Number.isFinite(restaurant.distanceInKm)
+                              ? restaurant.distanceInKm
+                              : /\d\s*m$/.test(text)
+                                ? parseFloat(text) / 1000
+                                : parseFloat(text);
+                            return !Number.isFinite(km) || km <= 3 ? "Near & Fast" : `${km.toFixed(1)} km away`;
+                          })()}
                         </p>
                       </div>
                     </Link>
@@ -2530,6 +2559,7 @@ export default function Home() {
                                   backendOrigin={BACKEND_ORIGIN}
                                   className="h-32 sm:h-36"
                                   roundedClass="rounded-t-2xl"
+                                  compact
                                 />
                                 <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-md text-white font-bold text-xs shadow-lg border border-white/10 flex items-center gap-1">
                                   <Star className="w-3 h-3 fill-primary text-primary" />

@@ -21,14 +21,72 @@ const defaultImages = {
   ]
 };
 
-export default function FestBanner({ isVegMode, images = [], hideFoodImages = false }) {
+// Admin-editable card content (landing settings `festBanner`). A missing field falls back
+// to the built-in default; an empty string set by the admin hides that text.
+export const FEST_BANNER_DEFAULTS = {
+  missionText: 'Hungryman Missions',
+  title: 'FEAST BONANZA',
+  offerText: 'UPTO 60% OFF NOW',
+  vegTitle: 'VEGGIE DELIGHT',
+  vegOfferText: 'PURE VEG MAGIC',
+  bgColorTop: '#3a142c',
+  bgColorBottom: '#1a0a14',
+};
+const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+export function resolveFestBanner(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = { ...FEST_BANNER_DEFAULTS };
+  for (const key of ['missionText', 'title', 'offerText', 'vegTitle', 'vegOfferText']) {
+    if (typeof src[key] === 'string') out[key] = src[key].trim();
+  }
+  for (const key of ['bgColorTop', 'bgColorBottom']) {
+    if (typeof src[key] === 'string' && HEX_COLOR_RE.test(src[key].trim())) out[key] = src[key].trim();
+  }
+  out.images = Array.isArray(src.images) ? src.images.filter(Boolean).map(getMediaUrl).filter(Boolean) : [];
+  out.vegImages = Array.isArray(src.vegImages) ? src.vegImages.filter(Boolean).map(getMediaUrl).filter(Boolean) : [];
+  return out;
+}
+
+// Last festBanner config from the server, kept so the next visit paints the admin's
+// photos/text at once instead of flashing the built-in defaults while settings load.
+const FEST_BANNER_STORAGE_KEY = 'hm_fest_banner_v1';
+
+export function readStoredFestBanner() {
+  try {
+    const raw = localStorage.getItem(FEST_BANNER_STORAGE_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return undefined;
+  }
+}
+
+export function storeFestBanner(config) {
+  try {
+    localStorage.setItem(FEST_BANNER_STORAGE_KEY, JSON.stringify(config ?? null));
+  } catch {
+    /* storage full or blocked: the next visit just waits for the server */
+  }
+}
+
+export default function FestBanner({ isVegMode, images = [], hideFoodImages = false, config = null, ready = true }) {
   const [imgIndex, setImgIndex] = useState(0);
   const [bgIndex, setBgIndex] = useState(0);
-  const currentPool = isVegMode ? defaultImages.veg : defaultImages.nonVeg;
+  const fb = resolveFestBanner(config);
+  const customPool = isVegMode ? fb.vegImages : fb.images;
+  // Until settings arrive (ready=false) show no photos, so the stock ones never flash first.
+  const currentPool = !ready
+    ? []
+    : customPool.length > 0 ? customPool : (isVegMode ? defaultImages.veg : defaultImages.nonVeg);
+  const titleText = isVegMode ? fb.vegTitle : fb.title;
+  const offerText = isVegMode ? fb.vegOfferText : fb.offerText;
   const hasBgImages = Array.isArray(images) && images.length > 0;
 
   // Dynamic rotation for foreground images
   useEffect(() => {
+    if (currentPool.length === 0) return;
     const timer = setInterval(() => {
       setImgIndex(prev => (prev + 1) % currentPool.length);
     }, 4000);
@@ -50,11 +108,14 @@ export default function FestBanner({ isVegMode, images = [], hideFoodImages = fa
   }, [isVegMode]);
 
   // Get 3 images starting from current index
-  const displayImages = [
-    currentPool[(imgIndex) % currentPool.length],
-    currentPool[(imgIndex + 1) % currentPool.length],
-    currentPool[(imgIndex + 2) % currentPool.length]
-  ];
+  const showFoodImages = currentPool.length > 0;
+  const displayImages = showFoodImages
+    ? [
+      currentPool[(imgIndex) % currentPool.length],
+      currentPool[(imgIndex + 1) % currentPool.length],
+      currentPool[(imgIndex + 2) % currentPool.length]
+    ]
+    : [];
 
   return (
     <motion.div
@@ -101,20 +162,20 @@ export default function FestBanner({ isVegMode, images = [], hideFoodImages = fa
         </div>
       )}
 
-      <div className="relative z-10 flex flex-col items-center text-center space-y-4">
+      <div className={`relative z-10 flex flex-col items-center text-center space-y-4 transition-opacity duration-300 ${ready ? 'opacity-100' : 'opacity-0'}`}>
         {/* Mission Text at Top */}
-        <motion.div
+        {fb.missionText && <motion.div
           initial={{ y: -20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.2 }}
           className="flex items-center gap-2 bg-white/10 backdrop-blur-md px-3 py-1 rounded-full border border-white/10 shadow-sm font-bold"
         >
           <Sparkles className="h-2.5 w-2.5 text-[#fff200] animate-pulse" />
-          <span className="text-[9px] font-black text-white uppercase tracking-[0.2em]">Hungryman Missions</span>
+          <span className="text-[9px] font-black text-white uppercase tracking-[0.2em]">{fb.missionText}</span>
           <Sparkles className="h-2.5 w-2.5 text-[#fff200] animate-pulse" />
-        </motion.div>
+        </motion.div>}
 
-        <motion.div
+        {titleText && <motion.div
           key={isVegMode ? 'veg-title' : 'nonveg-title'}
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
@@ -124,24 +185,27 @@ export default function FestBanner({ isVegMode, images = [], hideFoodImages = fa
             className="text-2xl sm:text-3xl font-black text-[#fff200] italic tracking-tighter drop-shadow-md uppercase leading-none"
             style={{ WebkitTextStroke: '0.5px rgba(255,255,255,0.3)' }}
           >
-            {isVegMode ? 'VEGGIE DELIGHT' : 'FEAST BONANZA'}
+            {titleText}
           </h2>
-        </motion.div>
+        </motion.div>}
 
-        <motion.div
+        {offerText && <motion.div
           animate={{ scale: [1, 1.05, 1] }}
           transition={{ duration: 2, repeat: Infinity }}
           className="flex items-center gap-2 px-4 py-1.5 bg-black/40 backdrop-blur-lg rounded-full border border-white/20 shadow-xl group cursor-pointer active:scale-95 transition-all text-white"
         >
           {isVegMode ? <Leaf className="h-3.5 w-3.5 text-emerald-400 fill-emerald-400" /> : <Flame className="h-3.5 w-3.5 text-[#fff200] fill-[#fff200] animate-bounce" />}
           <span className="text-sm font-black uppercase tracking-[0.1em]">
-            {isVegMode ? 'PURE VEG MAGIC' : 'UPTO 60% OFF NOW'}
+            {offerText}
           </span>
           <ArrowRightCircle className="h-5 w-5 text-[#fff200] shadow-sm" />
-        </motion.div>
+        </motion.div>}
 
         {hideFoodImages ? (
           <div className="h-28 sm:h-36" />
+        ) : !showFoodImages ? (
+          // Same height as the photo row (pt-10 + center photo - its -mb-2 + mb-2) so nothing jumps when photos appear.
+          <div className="h-[136px] sm:h-[168px]" />
         ) : (
           <div className="flex items-end justify-center gap-5 sm:gap-8 pt-10 relative w-full mb-2">
             <div className={`absolute bottom-4 left-1/2 -translate-x-1/2 w-56 h-12 blur-[45px] rounded-full transition-colors duration-700 ${isVegMode ? 'bg-emerald-500/40' : 'bg-yellow-400/40'}`} />

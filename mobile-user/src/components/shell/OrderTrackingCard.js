@@ -10,6 +10,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Path, Rect } from "react-native-svg";
 import { getOrderDetails, getOrders } from "../../api/orders";
 import { useAuth } from "../../context/AuthContext";
+import { useCart } from "../../context/CartContext";
 import { useOrders } from "../../context/OrdersContext";
 import { useNotificationEvent } from "../../context/UserNotificationContext";
 import { useTheme } from "../../theme/ThemeContext";
@@ -172,7 +173,11 @@ function OrderTrackingCard({ hasBottomNav = true }) {
   const { colors } = useTheme();
   const { isAuthenticated } = useAuth();
   const { orders: contextOrders } = useOrders();
-  const bottom = useFloatingBottom(hasBottomNav ? 80 : 24, hasBottomNav);
+  const { itemCount } = useCart();
+  const baseBottom = useFloatingBottom(hasBottomNav ? 80 : 24, hasBottomNav);
+  // The view-cart pill (StickyCartCard, ~66 dp high) takes the same slot; sit above it so its
+  // Checkout button stays reachable (U29).
+  const bottom = baseBottom + (itemCount > 0 ? 76 : 0);
   const [timeRemaining, setTimeRemaining] = useState(null);
   const [apiOrders, setApiOrders] = useState([]);
   const [hasFetchedApi, setHasFetchedApi] = useState(false);
@@ -331,7 +336,15 @@ function OrderTrackingCard({ hasBottomNav = true }) {
 
   if (!visible) return null;
 
-  const restaurantName = activeOrder.restaurant || activeOrder.restaurantName || "Restaurant";
+  // API orders carry the name on the populated restaurantId (as orderUtils reads it); the card
+  // showed the "Restaurant" placeholder for them (U25).
+  const restaurantName =
+    (typeof activeOrder.restaurant === "string" && activeOrder.restaurant) ||
+    activeOrder.restaurantName ||
+    activeOrder.restaurantId?.restaurantName ||
+    activeOrder.restaurantId?.name ||
+    activeOrder.restaurant?.name ||
+    "Restaurant";
   const statusText = (() => {
     const s = String(orderStatus);
     const p = String(orderPhase);

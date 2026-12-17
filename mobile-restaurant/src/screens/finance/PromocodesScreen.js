@@ -27,6 +27,7 @@ const EMPTY_FORM = {
   maxDiscountAmount: "",
   expiryDate: "",
   usageLimit: "",
+  perUserLimit: "",
 };
 
 const DISCOUNT_TYPES = [
@@ -84,6 +85,9 @@ function validate(formData) {
   }
   if (!formData.expiryDate) return "Please select an expiry date.";
   if (formData.usageLimit !== "" && !(Number(formData.usageLimit) >= 1)) return "Usage limit must be at least 1.";
+  if (formData.perUserLimit !== "" && !(Number.isInteger(Number(formData.perUserLimit)) && Number(formData.perUserLimit) >= 1)) {
+    return "Per customer limit must be a whole number of 1 or more.";
+  }
   return "";
 }
 
@@ -160,6 +164,7 @@ function PromocodesScreen() {
         payload.maxDiscountAmount = Number(formData.maxDiscountAmount);
       }
       if (formData.usageLimit) payload.usageLimit = Number(formData.usageLimit);
+      if (formData.perUserLimit) payload.perUserLimit = Number(formData.perUserLimit);
       await createPromocode(payload);
       toast.success("Promo code created successfully!");
       setIsModalOpen(false);
@@ -232,6 +237,12 @@ function PromocodesScreen() {
             <Text style={styles.infoLabel}>Usage</Text>
             <Text style={styles.infoValue}>
               {promo.usageCount} {promo.usageLimit ? `/ ${promo.usageLimit}` : "used"}
+            </Text>
+          </View>
+          <View style={styles.infoCell}>
+            <Text style={styles.infoLabel}>Per Customer</Text>
+            <Text style={styles.infoValue}>
+              {promo.perUserLimit ? `${promo.perUserLimit} time${promo.perUserLimit > 1 ? "s" : ""}` : "No limit"}
             </Text>
           </View>
         </View>
@@ -329,11 +340,15 @@ function PromocodesScreen() {
               <Field label="Total Usage Limit">
                 {input("usageLimit", { placeholder: "Unlimited", keyboardType: "numeric" })}
               </Field>
+              <Field label="Uses Per Customer">
+                {input("perUserLimit", { placeholder: "No limit (e.g. 1)", keyboardType: "number-pad" })}
+              </Field>
               <View style={styles.infoBox}>
                 <Info size={20} color={tw.blue600} />
                 <Text style={styles.infoBoxText}>
                   Once created, the promo code will immediately be visible and usable by your customers until it expires
-                  or reaches its usage limit.
+                  or reaches its usage limit. The discount given with this code is deducted from your earnings for the
+                  order.
                 </Text>
               </View>
             </View>

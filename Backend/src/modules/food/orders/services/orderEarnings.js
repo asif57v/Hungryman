@@ -6,9 +6,10 @@ const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
  *   customerPaid = restaurantShare + riderShare + adminEarning + taxes.total + paymentGatewayFee
  *
  * - restaurantShare: subtotal + packaging - commission - GST on item / commission - gateway fee - TCS
- *   (the ledger value from the order's transaction wins when it is passed in).
+ *   - restaurant-funded discount (the ledger value from the order's transaction wins when passed in).
  * - platformEarning: delivery fee + platform fee + restaurant commission - rider pay.
- * - couponCost: coupon discount funded by the platform.
+ * - couponCost: coupon discount funded by the platform (admin coupons). A restaurant's own
+ *   promo code is paid by the restaurant, so it is in restaurantShare instead.
  * - adminEarning: platformEarning - couponCost.
  * - taxes: GST from the customer, GST on item / commission and TCS - owed to the government.
  */
@@ -16,15 +17,16 @@ export function splitOrderEarnings(order, restaurantShareOverride = null) {
     const p = order?.pricing || {};
     const customerPaid = num(p.total);
     const riderShare = num(order?.riderEarning);
+    const restaurantFundedDiscount = Math.min(Math.max(0, num(p.restaurantFundedDiscount)), Math.max(0, num(p.discount)));
     const restaurantShare = restaurantShareOverride !== null && restaurantShareOverride !== undefined
         ? num(restaurantShareOverride)
         : Math.max(
             0,
             num(p.subtotal) + num(p.packagingFee) - num(p.restaurantCommission) - num(p.gstOnItem)
-                - num(p.gstOnCommission) - num(p.paymentGatewayFee) - num(p.tcs)
+                - num(p.gstOnCommission) - num(p.paymentGatewayFee) - num(p.tcs) - restaurantFundedDiscount
         );
     const platformEarning = num(p.deliveryFee) + num(p.platformFee) + num(p.restaurantCommission) - riderShare;
-    const couponCost = Math.max(0, num(p.discount));
+    const couponCost = Math.max(0, num(p.discount) - restaurantFundedDiscount);
     const taxes = {
         gstFromCustomer: round2(num(p.tax)),
         gstOnItem: round2(num(p.gstOnItem)),

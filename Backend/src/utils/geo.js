@@ -72,3 +72,35 @@ export function shouldBroadcastLocation({ speedMs = 0, distanceM = 0, elapsedMs 
     if (sinceLast >= minInterval * 2) return true;
     return false;
 }
+
+/**
+ * Whether a zone (FoodZone document) serves a point, the same rule as GET /zones/detect:
+ * radius zones use the centre point + service radius, other zones their polygon.
+ * Returns null when the zone has no usable area (no radius and no polygon), so callers can skip the check.
+ */
+export function zoneServesPoint(zone, lat, lng) {
+    const pLat = Number(lat);
+    const pLng = Number(lng);
+    if (!zone || !Number.isFinite(pLat) || !Number.isFinite(pLng)) return null;
+
+    if (zone.isRadiusEnabled) {
+        const cLat = Number(zone.centerPoint?.latitude);
+        const cLng = Number(zone.centerPoint?.longitude);
+        const radius = Number(zone.serviceRadius);
+        if (!Number.isFinite(cLat) || !Number.isFinite(cLng) || !Number.isFinite(radius) || radius < 0) return null;
+        const radiusM = (zone.unit === 'miles' ? radius * 1.60934 : radius) * 1000;
+        return haversineMeters(pLat, pLng, cLat, cLng) <= radiusM;
+    }
+
+    const poly = Array.isArray(zone.coordinates) ? zone.coordinates : [];
+    if (poly.length < 3) return null;
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = Number(poly[i].longitude);
+        const yi = Number(poly[i].latitude);
+        const xj = Number(poly[j].longitude);
+        const yj = Number(poly[j].latitude);
+        if (yi > pLat !== yj > pLat && pLng < ((xj - xi) * (pLat - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+}

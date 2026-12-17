@@ -18,7 +18,7 @@ module.exports = {
     userInterfaceStyle: "automatic",
     android: {
       package: "com.hungryman.delivery",
-      versionCode: 2,
+      versionCode: 3,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -40,7 +40,10 @@ module.exports = {
         "android.permission.USE_FULL_SCREEN_INTENT",
         "android.permission.WAKE_LOCK",
       ],
-      blockedPermissions: ["android.permission.RECORD_AUDIO"],
+      // FOREGROUND_SERVICE_MEDIA_PLAYBACK: the offer ring plays only while the app is open (ring.js,
+      // shouldPlayInBackground: false); in the background the notification sound and the offer-alert
+      // shortService ring instead, so no media-playback service is needed (Play would ask for a declaration).
+      blockedPermissions: ["android.permission.RECORD_AUDIO", "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"],
     },
     plugins: [
       [
@@ -98,7 +101,7 @@ module.exports = {
         },
       ],
       "@react-native-community/datetimepicker",
-      ["expo-audio", { microphonePermission: false }],
+      ["expo-audio", { microphonePermission: false, enableBackgroundPlayback: false }],
       "expo-video",
     ],
     experiments: {

@@ -42,6 +42,7 @@ import { payForOrder } from "../../lib/razorpay";
 import { useAppBack } from "../../navigation/back";
 import { store } from "../../storage";
 import { tw } from "../../theme/tokens";
+import { calculateDistanceKm } from "../restaurant/lib";
 import {
   buildTimeSlots,
   computePlatformSavings,
@@ -216,11 +217,13 @@ export default function CartScreen() {
     };
   }, [currentLocation, storedLocation, userProfile?.phone]);
 
+  // Deliver to the location shown on Home. A saved address is used only when picked here or when
+  // it is where the Home location points; the saved default alone must not win over Home.
   const defaultAddress = useMemo(
     () =>
       deliveryAddressMode === "current"
         ? currentLocationAddress || selectedAddress || savedAddress || null
-        : selectedAddress || savedAddress || currentLocationAddress || null,
+        : selectedAddress || currentLocationAddress || savedAddress || null,
     [deliveryAddressMode, currentLocationAddress, selectedAddress, savedAddress],
   );
 
@@ -275,10 +278,24 @@ export default function CartScreen() {
     if (deliveryAddressMode === "current") setSelectedAddressId(null);
   }, [deliveryAddressMode]);
 
+  // Preselect the saved address the Home location points at (within 300 m); with no Home
+  // location, fall back to the saved default.
   useEffect(() => {
-    const defaultId = getAddressId(savedAddress);
-    if (deliveryAddressMode !== "current" && !selectedAddressId && defaultId) setSelectedAddressId(defaultId);
-  }, [savedAddress, selectedAddressId, deliveryAddressMode]);
+    if (deliveryAddressMode === "current" || selectedAddressId) return;
+    const homeLat = Number(currentLocation?.latitude);
+    const homeLng = Number(currentLocation?.longitude);
+    if (!Number.isFinite(homeLat) || !Number.isFinite(homeLng) || (!homeLat && !homeLng)) {
+      const defaultId = getAddressId(savedAddress);
+      if (defaultId) setSelectedAddressId(defaultId);
+      return;
+    }
+    const match = [savedAddress, ...(addresses || [])].find((addr) => {
+      const [lng, lat] = addr?.location?.coordinates || [];
+      return Number.isFinite(lat) && Number.isFinite(lng) && calculateDistanceKm(homeLat, homeLng, lat, lng) <= 0.3;
+    });
+    const matchId = getAddressId(match);
+    if (matchId) setSelectedAddressId(matchId);
+  }, [savedAddress, addresses, selectedAddressId, deliveryAddressMode, currentLocation?.latitude, currentLocation?.longitude]);
 
   const restaurantId =
     cart.length > 0 ? restaurantData?._id || restaurantData?.restaurantId || cart[0]?.restaurantId || null : null;

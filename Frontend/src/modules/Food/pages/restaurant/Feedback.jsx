@@ -91,6 +91,7 @@ export default function Feedback() {
     reasons: []
   })
   const [complaintsSearchQuery, setComplaintsSearchQuery] = useState("")
+  const [reviewsSearchQuery, setReviewsSearchQuery] = useState("")
   
   const [isDateSelectorOpen, setIsDateSelectorOpen] = useState(false)
   const [selectedDateRange, setSelectedDateRange] = useState("last5days") 
@@ -287,6 +288,12 @@ export default function Feedback() {
 
   useEffect(() => {
     let filtered = [...reviews]
+    const q = reviewsSearchQuery.trim().toLowerCase()
+    if (q) {
+      filtered = filtered.filter((r) =>
+        [r.userName, r.reviewText, r.orderNumber].some((v) => String(v ?? "").toLowerCase().includes(q))
+      )
+    }
     if (filterValues.sortBy) {
       filtered.sort((a, b) => {
         const dateA = new Date(a.date); const dateB = new Date(b.date)
@@ -298,9 +305,9 @@ export default function Feedback() {
       })
     }
     setDisplayedReviews(filtered)
-  }, [reviews, filterValues])
+  }, [reviews, filterValues, reviewsSearchQuery])
 
-  const handleFilterReset = () => { setFilterValues({ duration: null, sortBy: "newest", reviewType: [] }); setIsFilterApply() }
+  const handleFilterReset = () => { setFilterValues({ duration: null, sortBy: "newest", reviewType: [] }); setIsFilterOpen(false) }
   const handleFilterApply = () => { setIsFilterLoading(true); setIsFilterOpen(false); setTimeout(() => setIsFilterLoading(false), 200) }
 
   const formatDate = (date) => {
@@ -437,7 +444,7 @@ export default function Feedback() {
             <div className="flex gap-2">
               <button onClick={() => setIsDateSelectorOpen(true)} className="flex-1 bg-white dark:bg-[#1a1a1a] p-3 rounded-xl border border-gray-200 dark:border-gray-800 flex justify-between items-center">
                 <div className="text-left">
-                  <p className="text-xs font-bold text-gray-900 dark:text-white">{selectedDateRange}</p>
+                  <p className="text-xs font-bold text-gray-900 dark:text-white">{selectedDateRange === "last5days" ? "Last 5 Days" : selectedDateRange.replace(/([A-Z])/g, ' $1').trim().replace(/(^|\s)\S/g, (m) => m.toUpperCase())}</p>
                   <p className="text-[10px] text-gray-500">Select date range</p>
                 </div>
                 <Calendar className="w-4 h-4 text-gray-400" />
@@ -497,7 +504,7 @@ export default function Feedback() {
             <div className="flex gap-2">
               <div className="flex-1 bg-white dark:bg-[#1a1a1a] p-3 rounded-xl border border-gray-200 dark:border-gray-800 flex items-center gap-2">
                 <Search className="w-4 h-4 text-gray-400" />
-                <input type="text" placeholder="Search reviews" className="flex-1 text-sm bg-transparent focus:outline-none dark:text-white" />
+                <input type="text" placeholder="Search reviews" value={reviewsSearchQuery} onChange={(e) => setReviewsSearchQuery(e.target.value)} className="flex-1 text-sm bg-transparent focus:outline-none dark:text-white" />
               </div>
               <button onClick={() => setIsFilterOpen(true)} className="bg-white dark:bg-[#1a1a1a] p-3 rounded-xl border border-gray-200 dark:border-gray-800">
                 <SlidersHorizontal className="w-4 h-4 text-gray-900 dark:text-white" />
@@ -505,7 +512,14 @@ export default function Feedback() {
             </div>
 
             <div className="space-y-4 pb-20">
-              {displayedReviews.map((review) => (
+              {isLoadingReviews ? (
+                <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-gray-400" /></div>
+              ) : displayedReviews.length === 0 ? (
+                <p className="text-center text-sm text-gray-500 py-10">
+                  {reviewsSearchQuery.trim() ? "No reviews match your search" : "No reviews yet"}
+                </p>
+              ) : null}
+              {!isLoadingReviews && displayedReviews.map((review) => (
                 <div key={review.id} className="bg-white dark:bg-[#1a1a1a] rounded-2xl p-4 border border-gray-100 dark:border-gray-800 shadow-sm space-y-3">
                   <div className="flex items-center justify-between text-[10px] text-gray-400 font-bold uppercase">
                     <span>Order #{review.orderNumber}</span>
@@ -673,6 +687,72 @@ export default function Feedback() {
                     className="flex-[2] bg-slate-900 dark:bg-white text-white dark:text-black py-4 rounded-2xl font-bold shadow-xl shadow-slate-200 dark:shadow-none active:scale-[0.98] transition-all"
                   >
                     Apply Filters
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Reviews Sort Popup */}
+      <AnimatePresence>
+        {isFilterOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/40 z-50 backdrop-blur-sm"
+              onClick={() => setIsFilterOpen(false)}
+            />
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              className="restaurant-modal-sheet bg-white dark:bg-[#1a1a1a] rounded-t-[32px] shadow-2xl z-50 overflow-hidden"
+              style={{ maxHeight: "80vh" }}
+            >
+              <div className="p-6 flex flex-col h-full">
+                <div className="flex justify-between items-center mb-6">
+                  <h3 className="text-xl font-bold font-primary text-slate-900 dark:text-white">Sort reviews</h3>
+                  <button onClick={() => setIsFilterOpen(false)} className="p-2 hover:bg-slate-50 dark:hover:bg-gray-800 rounded-full transition-colors">
+                    <X className="w-5 h-5 text-slate-400" />
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2 mb-6">
+                  {[
+                    { value: "newest", label: "Newest" },
+                    { value: "oldest", label: "Oldest" },
+                    { value: "bestRated", label: "Best rated" },
+                    { value: "worstRated", label: "Worst rated" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      onClick={() => setFilterValues({ ...filterValues, sortBy: opt.value })}
+                      className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                        filterValues.sortBy === opt.value
+                          ? "bg-slate-900 dark:bg-white text-white dark:text-black shadow-lg shadow-slate-200 dark:shadow-none"
+                          : "bg-slate-50 dark:bg-gray-800 text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-gray-700"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-3 mt-auto">
+                  <button
+                    onClick={handleFilterReset}
+                    className="flex-1 py-4 rounded-2xl font-bold text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                  >
+                    Reset
+                  </button>
+                  <button
+                    onClick={handleFilterApply}
+                    className="flex-[2] bg-slate-900 dark:bg-white text-white dark:text-black py-4 rounded-2xl font-bold shadow-xl shadow-slate-200 dark:shadow-none active:scale-[0.98] transition-all"
+                  >
+                    Apply
                   </button>
                 </div>
               </div>

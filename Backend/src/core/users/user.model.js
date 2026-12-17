@@ -65,6 +65,42 @@ const userAddressSchema = new mongoose.Schema(
     { _id: true, timestamps: true }
 );
 
+// Favourites keep a small snapshot of what the card showed, so the Favourites screen
+// renders without extra lookups (same shape the apps used to keep in local storage).
+const favoriteRestaurantSchema = new mongoose.Schema(
+    {
+        slug: { type: String, required: true, trim: true },
+        name: { type: String, default: '', trim: true },
+        cuisine: { type: String, default: '', trim: true },
+        rating: { type: Number, default: 0 },
+        deliveryTime: { type: String, default: '', trim: true },
+        distance: { type: String, default: '', trim: true },
+        priceRange: { type: String, default: '', trim: true },
+        image: { type: String, default: '', trim: true },
+        addedAt: { type: Date, default: Date.now }
+    },
+    { _id: false }
+);
+
+const favoriteDishSchema = new mongoose.Schema(
+    {
+        id: { type: String, required: true, trim: true },
+        restaurantId: { type: String, required: true, trim: true },
+        name: { type: String, default: '', trim: true },
+        description: { type: String, default: '', trim: true },
+        price: { type: Number, default: 0 },
+        originalPrice: { type: Number, default: null },
+        image: { type: String, default: '', trim: true },
+        restaurantName: { type: String, default: '', trim: true },
+        restaurantSlug: { type: String, default: '', trim: true },
+        foodType: { type: String, default: '', trim: true },
+        isSpicy: { type: Boolean, default: false },
+        customisable: { type: Boolean, default: false },
+        addedAt: { type: Date, default: Date.now }
+    },
+    { _id: false }
+);
+
 const userSchema = new mongoose.Schema(
     {
         phone: {
@@ -167,6 +203,16 @@ const userSchema = new mongoose.Schema(
         addresses: {
             type: [userAddressSchema],
             default: []
+        },
+        favoriteRestaurants: {
+            type: [favoriteRestaurantSchema],
+            default: [],
+            select: false
+        },
+        favoriteDishes: {
+            type: [favoriteDishSchema],
+            default: [],
+            select: false
         },
         lastKnownLocation: {
             type: {

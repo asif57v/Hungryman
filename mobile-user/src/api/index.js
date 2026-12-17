@@ -27,3 +27,5 @@ export * as supportApi from "./support";
 export * as notificationsApi from "./notifications";
 export * as pushApi from "./push";
 export * as diningApi from "./dining";
+// Namespace only: names like addDish/getFavorites are too generic for the flat list.
+export * as favoritesApi from "./favorites";

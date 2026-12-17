@@ -2534,7 +2534,7 @@ export default function Inventory() {
                         </h3>
                         <div className="flex items-center gap-2">
                           <span className="rounded-full bg-slate-100 dark:bg-gray-800 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                            {category.items?.length || category.itemCount || 0} items
+                            {category.items?.length || category.itemCount || 0} {(category.items?.length || category.itemCount || 0) === 1 ? "item" : "items"}
                           </span>
                           <span className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider ${
                             category.inStock
@@ -2654,8 +2654,8 @@ export default function Inventory() {
                                     </span>
                                   </div>
                                   
-                                  <div className="flex items-center gap-3 sm:gap-4 mt-1">
-                                    <p className={`text-[9px] sm:text-[10px] font-black uppercase tracking-widest ${
+                                  <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-1">
+                                    <p className={`shrink-0 whitespace-nowrap text-[9px] sm:text-[10px] font-black uppercase tracking-widest ${
                                       item.inStock ? "text-green-500" : "text-rose-500"
                                     }`}>
                                       {item.inStock ? "● Live" : `● ${getRuleStatusLabel(item.stockRule)}`}

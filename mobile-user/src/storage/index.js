@@ -72,10 +72,14 @@ export const KEYS = {
   profile: "userProfile",
   favorites: "userFavorites",
   dishFavorites: "userDishFavorites",
+  // true once this device's local favourites were uploaded to the account (cleared on logout).
+  favoritesSynced: "userFavoritesSynced",
   vegMode: "userVegMode",
   vegModeOption: "userVegModeOption",
   under250Filters: "food-under-250-filters",
   orders: "userOrders",
   localNotifications: "food_user_notifications",
   editProfileDraft: "user_edit_profile_draft",
+  // Last landing-settings festBanner ({ v: config }), so Home paints it before the API answers.
+  festBanner: "home:fest-banner",
 };

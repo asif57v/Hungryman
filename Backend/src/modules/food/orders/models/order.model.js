@@ -49,6 +49,12 @@ const pricingSchema = new mongoose.Schema(
         paymentGatewayFee: { type: Number, default: 0, min: 0 },
         tcs: { type: Number, default: 0, min: 0 },
         discount: { type: Number, default: 0, min: 0 },
+        // Coupon applied to this order, as checked by the server when the order was placed.
+        couponCode: { type: String, default: null },
+        // 'platform' = admin coupon (admin pays), 'restaurant' = restaurant's own promo code.
+        couponFundedBy: { type: String, enum: ['platform', 'restaurant', null], default: null },
+        // Part of `discount` taken out of the restaurant's share (restaurant promo codes).
+        restaurantFundedDiscount: { type: Number, default: 0, min: 0 },
         total: { type: Number, required: true, min: 0 },
         currency: { type: String, default: 'INR' }
     },

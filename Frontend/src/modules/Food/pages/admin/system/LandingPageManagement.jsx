@@ -13,6 +13,32 @@ const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
 const debugError = (...args) => { }
 
+// Home "Fest Banner" card defaults (same as the apps' built-in fallbacks).
+const FEST_BANNER_DEFAULTS = {
+  missionText: 'Hungryman Missions',
+  title: 'FEAST BONANZA',
+  offerText: 'UPTO 60% OFF NOW',
+  vegTitle: 'VEGGIE DELIGHT',
+  vegOfferText: 'PURE VEG MAGIC',
+  images: [],
+  vegImages: [],
+  bgColorTop: '#3a142c',
+  bgColorBottom: '#1a0a14',
+}
+const FEST_BANNER_MAX_PHOTOS = 10
+const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
+
+const normalizeFestBanner = (raw) => {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const out = { ...FEST_BANNER_DEFAULTS }
+  for (const key of ['missionText', 'title', 'offerText', 'vegTitle', 'vegOfferText', 'bgColorTop', 'bgColorBottom']) {
+    if (typeof src[key] === 'string') out[key] = src[key]
+  }
+  out.images = Array.isArray(src.images) ? src.images.filter(Boolean) : []
+  out.vegImages = Array.isArray(src.vegImages) ? src.vegImages.filter(Boolean) : []
+  return out
+}
+
 
 export default function LandingPageManagement() {
 
@@ -75,6 +101,7 @@ export default function LandingPageManagement() {
     under250PriceLimit: 250,
     mealsUnder: { enabled: true, title: 'Meals under', priceLimit: 200, maxItems: 20 },
     festBannerImages: [],
+    festBanner: { ...FEST_BANNER_DEFAULTS },
     stats: { restaurants: '3,00,000+', cities: '800+', orders: '3 billion+' },
     appLinks: { playStore: 'https://play.google.com/store/apps/details?id=com.indian.Tuggo.user', appStore: '' },
     socialLinks: { instagram: '', twitter: '', facebook: '', linkedin: '', youtube: '' },
@@ -124,6 +151,9 @@ export default function LandingPageManagement() {
   const [recommendedSearchQuery, setRecommendedSearchQuery] = useState("")
   const [festBannerUploading, setFestBannerUploading] = useState(false)
   const festBannerFileInputRef = useRef(null)
+  const [festCardUploading, setFestCardUploading] = useState(null) // 'images' | 'vegImages' | null
+  const festCardImagesInputRef = useRef(null)
+  const festCardVegImagesInputRef = useRef(null)
 
   const [allRestaurants, setAllRestaurants] = useState([])
   const [restaurantsLoading, setRestaurantsLoading] = useState(false)
@@ -183,7 +213,7 @@ export default function LandingPageManagement() {
     if (!adminToken || adminToken.trim() === '' || adminToken === 'null' || adminToken === 'undefined') {
       // Token not found, return config without auth header (will be handled by error)
       debugWarn('[LandingPageManagement] Admin token not found!')
-      return additionalConfig
+      return { ...additionalConfig, contextModule: 'admin' }
     }
 
     // Merge headers properly - ensure Authorization is always set
@@ -192,8 +222,12 @@ export default function LandingPageManagement() {
       Authorization: `Bearer ${adminToken.trim()}`,
     }
 
+    // contextModule 'admin': these URLs (/food/hero-banners...) don't contain /admin/, so the
+    // axios interceptor would treat them as user calls and attach the X-Zone-Id saved by the
+    // user app in this browser. The backend then filters the admin list to that zone only.
     return {
       ...additionalConfig,
+      contextModule: 'admin',
       headers: mergedHeaders,
     }
   }
@@ -1167,6 +1201,7 @@ export default function LandingPageManagement() {
           under250PriceLimit: Number(nextSettings.under250PriceLimit) || 250,
           mealsUnder: { enabled: true, title: 'Meals under', priceLimit: 200, maxItems: 20, ...(nextSettings.mealsUnder || {}) },
           festBannerImages: Array.isArray(nextSettings.festBannerImages) ? nextSettings.festBannerImages : [],
+          festBanner: normalizeFestBanner(nextSettings.festBanner),
           stats: nextSettings.stats || { restaurants: '3,00,000+', cities: '800+', orders: '3 billion+' },
           appLinks: nextSettings.appLinks || { playStore: 'https://play.google.com/store/apps/details?id=com.indian.Tuggo.user', appStore: '' },
           socialLinks: nextSettings.socialLinks || { instagram: '', twitter: '', facebook: '', linkedin: '', youtube: '' },
@@ -1228,6 +1263,14 @@ export default function LandingPageManagement() {
   }
 
   const handleSaveSettings = async () => {
+    const festBanner = normalizeFestBanner(settings.festBanner)
+    for (const key of ['bgColorTop', 'bgColorBottom']) {
+      if (!HEX_COLOR_RE.test(festBanner[key].trim())) {
+        setErrorSafely('Fest banner background colors must be hex codes like #3a142c')
+        return
+      }
+      festBanner[key] = festBanner[key].trim()
+    }
     try {
       setSettingsSaving(true)
       setError(null)
@@ -1243,6 +1286,7 @@ export default function LandingPageManagement() {
           maxItems: Math.min(100, Math.max(1, Number(settings.mealsUnder?.maxItems) || 20))
         },
         festBannerImages: settings.festBannerImages || [],
+        festBanner,
         stats: settings.stats,
         appLinks: settings.appLinks,
         socialLinks: settings.socialLinks,
@@ -1282,6 +1326,7 @@ export default function LandingPageManagement() {
           festBannerImages: Array.isArray(savedSettings.festBannerImages)
             ? savedSettings.festBannerImages
             : prev.festBannerImages,
+          festBanner: savedSettings.festBanner ? normalizeFestBanner(savedSettings.festBanner) : prev.festBanner,
           stats: savedSettings.stats || prev.stats,
           appLinks: savedSettings.appLinks || prev.appLinks,
           socialLinks: savedSettings.socialLinks || prev.socialLinks,
@@ -1395,6 +1440,68 @@ export default function LandingPageManagement() {
       setTimeout(() => setSuccess(null), 3000)
     } catch (err) {
       setErrorSafely('Failed to remove image')
+    }
+  }
+
+  // ---- Fest Banner card (title / offer / floating photos / background colors) ----
+  const updateFestBanner = (patch) => {
+    setSettings((prev) => ({ ...prev, festBanner: { ...normalizeFestBanner(prev.festBanner), ...patch } }))
+  }
+
+  // Photos are saved straight away (only that list, via a dotted path, so unsaved text edits stay untouched).
+  const saveFestCardPhotos = (key, list) =>
+    api.patch('/food/hero-banners/landing/settings', { [`festBanner.${key}`]: list }, getAuthConfig())
+
+  const handleFestCardPhotoSelect = (key) => async (e) => {
+    const input = e.target
+    const files = Array.from(input?.files || [])
+    if (!files.length) return
+    const current = normalizeFestBanner(settings.festBanner)[key]
+    if (current.length + files.length > FEST_BANNER_MAX_PHOTOS) {
+      setErrorSafely(`You can add a maximum of ${FEST_BANNER_MAX_PHOTOS} photos.`)
+      if (input) input.value = ''
+      return
+    }
+    if (files.some((f) => !f.type.startsWith('image/'))) {
+      setErrorSafely('Please select only image files')
+      if (input) input.value = ''
+      return
+    }
+    try {
+      setFestCardUploading(key)
+      setError(null)
+      setSuccess(null)
+      const newUrls = []
+      for (const file of files) {
+        const formData = new FormData()
+        formData.append('file', file)
+        formData.append('folder', 'food/landing/fest-card')
+        const response = await api.post('/uploads/image', formData, getAuthConfig())
+        const url = response?.data?.data?.url || ''
+        if (url) newUrls.push(url)
+      }
+      const updated = [...current, ...newUrls]
+      await saveFestCardPhotos(key, updated)
+      updateFestBanner({ [key]: updated })
+      setSuccess('Photos uploaded and saved successfully!')
+      setTimeout(() => setSuccess(null), 3000)
+    } catch (err) {
+      setErrorSafely(err.response?.data?.message || 'Failed to upload photos')
+    } finally {
+      setFestCardUploading(null)
+      if (input) input.value = ''
+    }
+  }
+
+  const handleRemoveFestCardPhoto = async (key, indexToRemove) => {
+    try {
+      const updated = normalizeFestBanner(settings.festBanner)[key].filter((_, idx) => idx !== indexToRemove)
+      await saveFestCardPhotos(key, updated)
+      updateFestBanner({ [key]: updated })
+      setSuccess('Photo removed successfully!')
+      setTimeout(() => setSuccess(null), 3000)
+    } catch (err) {
+      setErrorSafely('Failed to remove photo')
     }
   }
 
@@ -2271,6 +2378,151 @@ export default function LandingPageManagement() {
                       )}
                     </div>
                   </div>
+
+                  {(() => {
+                    const fb = normalizeFestBanner(settings.festBanner)
+                    const previewTop = HEX_COLOR_RE.test(fb.bgColorTop.trim()) ? fb.bgColorTop.trim() : FEST_BANNER_DEFAULTS.bgColorTop
+                    const previewBottom = HEX_COLOR_RE.test(fb.bgColorBottom.trim()) ? fb.bgColorBottom.trim() : FEST_BANNER_DEFAULTS.bgColorBottom
+                    const textFields = [
+                      { key: 'missionText', label: 'Top Pill Text', placeholder: FEST_BANNER_DEFAULTS.missionText },
+                      { key: 'title', label: 'Title', placeholder: FEST_BANNER_DEFAULTS.title },
+                      { key: 'offerText', label: 'Offer Text', placeholder: FEST_BANNER_DEFAULTS.offerText },
+                      { key: 'vegTitle', label: 'Title (Veg Mode)', placeholder: FEST_BANNER_DEFAULTS.vegTitle },
+                      { key: 'vegOfferText', label: 'Offer Text (Veg Mode)', placeholder: FEST_BANNER_DEFAULTS.vegOfferText },
+                    ]
+                    const colorFields = [
+                      { key: 'bgColorTop', label: 'Background Color (Top)' },
+                      { key: 'bgColorBottom', label: 'Background Color (Bottom)' },
+                    ]
+                    const photoGroups = [
+                      { key: 'images', label: 'Floating Food Photos', ref: festCardImagesInputRef },
+                      { key: 'vegImages', label: 'Floating Food Photos (Veg Mode)', ref: festCardVegImagesInputRef },
+                    ]
+                    return (
+                      <div className="rounded-lg border border-slate-200 p-4 space-y-4">
+                        <div>
+                          <Label>Fest Banner Card (Home Header)</Label>
+                          <p className="text-xs text-slate-500 mt-1">
+                            The card at the top of the user home page. It shows only when no Fest Banner Media is uploaded above.
+                            Leave a text box empty to hide that text. Text and colors are saved with "Save Settings"; photos save as soon as they are uploaded.
+                          </p>
+                        </div>
+
+                        <div
+                          className="rounded-2xl px-4 py-5 flex flex-col items-center text-center gap-2"
+                          style={{ background: `linear-gradient(to bottom, ${previewTop}, ${previewBottom})` }}
+                        >
+                          {fb.missionText.trim() && (
+                            <span className="text-[9px] font-black text-white uppercase tracking-[0.2em] bg-white/10 px-3 py-1 rounded-full border border-white/10">{fb.missionText}</span>
+                          )}
+                          {fb.title.trim() && (
+                            <span className="text-xl font-black text-[#fff200] italic uppercase tracking-tighter">{fb.title}</span>
+                          )}
+                          {fb.offerText.trim() && (
+                            <span className="text-xs font-black text-white uppercase tracking-[0.1em] bg-black/40 px-3 py-1 rounded-full border border-white/20">{fb.offerText}</span>
+                          )}
+                          <span className="text-[10px] text-white/60 mt-1">Preview</span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {textFields.map((f) => (
+                            <div key={f.key}>
+                              <Label htmlFor={`fest-card-${f.key}`}>{f.label}</Label>
+                              <Input
+                                id={`fest-card-${f.key}`}
+                                value={fb[f.key]}
+                                maxLength={40}
+                                onChange={(e) => updateFestBanner({ [f.key]: e.target.value })}
+                                className="mt-2"
+                                placeholder={f.placeholder}
+                              />
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {colorFields.map((f) => {
+                            const valid = HEX_COLOR_RE.test(fb[f.key].trim())
+                            return (
+                              <div key={f.key}>
+                                <Label htmlFor={`fest-card-${f.key}`}>{f.label}</Label>
+                                <div className="flex items-center gap-2 mt-2">
+                                  <input
+                                    type="color"
+                                    aria-label={f.label}
+                                    value={valid && fb[f.key].trim().length === 7 ? fb[f.key].trim() : FEST_BANNER_DEFAULTS[f.key]}
+                                    onChange={(e) => updateFestBanner({ [f.key]: e.target.value })}
+                                    className="h-10 w-12 rounded border border-slate-300 cursor-pointer bg-white p-1"
+                                  />
+                                  <Input
+                                    id={`fest-card-${f.key}`}
+                                    value={fb[f.key]}
+                                    onChange={(e) => updateFestBanner({ [f.key]: e.target.value })}
+                                    placeholder={FEST_BANNER_DEFAULTS[f.key]}
+                                    className={valid ? '' : 'border-red-400'}
+                                  />
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => updateFestBanner({ bgColorTop: FEST_BANNER_DEFAULTS.bgColorTop, bgColorBottom: FEST_BANNER_DEFAULTS.bgColorBottom })}
+                        >
+                          Reset Colors
+                        </Button>
+
+                        {photoGroups.map((g) => {
+                          const list = fb[g.key]
+                          const uploading = festCardUploading === g.key
+                          return (
+                            <div key={g.key}>
+                              <Label>{g.label} (Max {FEST_BANNER_MAX_PHOTOS})</Label>
+                              <p className="text-xs text-slate-500 mt-1 mb-3">
+                                Three photos float on the card and rotate every 4 seconds. Square photos look best. If none are added, the built-in stock photos are used.
+                              </p>
+                              <input
+                                ref={g.ref}
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                onChange={handleFestCardPhotoSelect(g.key)}
+                                className="hidden"
+                                disabled={!!festCardUploading || list.length >= FEST_BANNER_MAX_PHOTOS}
+                              />
+                              <Button
+                                type="button"
+                                onClick={() => g.ref.current?.click()}
+                                disabled={!!festCardUploading || list.length >= FEST_BANNER_MAX_PHOTOS}
+                                className="bg-slate-900 hover:bg-slate-800 text-white"
+                              >
+                                {uploading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                                {uploading ? 'Uploading...' : `Upload Photos (${list.length}/${FEST_BANNER_MAX_PHOTOS})`}
+                              </Button>
+                              {list.length > 0 && (
+                                <div className="grid grid-cols-3 md:grid-cols-6 gap-3 mt-3">
+                                  {list.map((imgUrl, idx) => (
+                                    <div key={`${g.key}-${idx}-${imgUrl}`} className="relative aspect-square rounded-xl overflow-hidden border border-slate-200">
+                                      <img src={getMediaUrl(imgUrl)} alt={`${g.label} ${idx + 1}`} className="w-full h-full object-cover" />
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRemoveFestCardPhoto(g.key, idx)}
+                                        className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full hover:bg-red-600 shadow-md"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )
+                  })()}
 
                   <div>
                     <Label htmlFor="recommended-search">Recommended For You Restaurants</Label>

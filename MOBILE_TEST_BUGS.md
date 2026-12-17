@@ -13,15 +13,36 @@ Status key: FIXED = changed in code and checked on the phone, OPEN = not fixed y
 |---|---|---|---|
 | U9 | FIXED | Login impossible: the app asked for a 6-digit OTP but the backend sends 4 digits, so Verify never worked. OTP length set to 4 in `LoginScreen.js`. | Login |
 | U10 | FIXED | Category page search box: typed text was cut off at the top (Android TextInput default padding). Fixed in `components/browse/CategoryParts.js`. | Category page |
-| U1 | OPEN | Restaurant menu content goes under the Android navigation bar. The ADD button of the last visible item sits on top of the system Back button, so tapping ADD can press Back. | Restaurant menu page |
+| U1 | FIXED (2026-12-17, checked on phone) | Restaurant menu content goes under the Android navigation bar. The ADD button of the last visible item sits on top of the system Back button, so tapping ADD can press Back. | Restaurant menu page |
 | U7 | OPEN | Orders tab: "Rate restaurant & delivery" link at the bottom of the card is half hidden behind the bottom tab bar (same safe-area/padding issue as U1). | Your Orders |
-| U11 | OPEN | When scrolling, content shows behind the status bar (the clock/battery strip at the top). | Restaurant page |
-| U3 | OPEN | Search screen: search box text clipped at the top (input text not vertically centred). Same cause as U10, but on the main search screen. | Search screen |
+| U11 | FIXED (2026-12-17, checked on phone) | When scrolling, content shows behind the status bar (the clock/battery strip at the top). | Restaurant page |
+| U3 | FIXED (2026-12-17, needs phone check) | Search screen: search box text clipped at the top (input text not vertically centred). Same cause as U10, but on the main search screen. | Search screen |
 | U2 | OPEN | Distance differs between screens for the same restaurant: 0.2 km in search results, 1.4 km on the restaurant page. | Search, then Corporate Kitchen |
-| U12 | OPEN | Rating (4.8) is shown twice on the restaurant page. Might be intentional design; needs a decision. | Restaurant page |
+| U12 | FIXED (2026-12-17, checked on phone) | Rating (4.8) is shown twice on the restaurant page. Might be intentional design; needs a decision. | Restaurant page |
 | U6 | CHECK | After the order was already delivered, opening the app showed an old in-app banner "Delivery partner assigned … FOD-1566343". Old notifications seem to replay on app start. | App start |
 | U4 | CHECK | Cart shows only "Total ₹45" with no bill breakdown (delivery fee / taxes). Probably a result of B1. | Cart |
 | U13 | OPEN | Restaurant page first requests the restaurant by name (`the-royal-maratha`), gets 404, then loads it by ID. Works, but every visit makes one wasted request. | Backend log |
+| U15 | FIXED (2026-12-17, checked on phone) | Home banner carousel: a portrait banner filled only the middle third of the slot, grey bars both sides (`contentFit="contain"` in a fixed 180 dp slot). Now `cover`, `components/home/HeroBanner.js`. Found on the Play Store build vc2. | Home banner |
+| U16 | FIXED (2026-12-17, needs phone check) | "Recommended for you" tiles: a blank white pill next to the rating. It was the carousel's active dot: 32 dp per dot overflowed the narrow tile. Dots now shrink to fit (`RestaurantImageCarousel.js`). | Home, Recommended |
+| U17 | FIXED (2026-12-17, checked on phone) | Gourmet card: the rating badge, the carousel's veg/non-veg mark and the dish tag ("Hyderabadi Chicken D…") all sat top-left on top of each other. New `hideDishTag` prop on the carousel, used by Gourmet and Recommended tiles. | Home, Gourmet |
+| U18 | FIXED (2026-12-17, checked on phone) | Restaurant page showed "New" under a 4.6 rating (rating set, review count 0). Now no caption in that case. | Restaurant page |
+| U19 | FIXED (2026-12-17, checked on phone) | Restaurant page: a large empty gap above the first menu section (an empty 24 dp block rendered even when the menu had dishes). | Restaurant page |
+| U20 | FIXED (2026-12-17, checked on phone) | "NEAR & FAST" shown on 5.6 km and 6.8 km restaurants. Now only up to 3 km; farther tiles show "6.8 KM AWAY". | Home, Recommended |
+| U22 | FIXED (2026-12-17, needs phone check) | Login OTP: after 4 digits nothing happens and "Verify & Login" sits behind the keyboard. Keyboard now closes when the 4th digit is typed; keyboard ✓ also verifies (`LoginScreen.js`). | Login |
+| U24 | FIXED (2026-12-17, needs phone check; web too) | Orders: raw payment code "cod_pending" shown to the user. Now "Pay on delivery" / "Not charged" (cancelled) / "Payment pending" / "Payment failed" / "Refunded". | Your Orders |
+| U25 | FIXED (2026-12-17, needs phone check; web too) | Home active-order card shows "Restaurant" instead of the restaurant name (name was read from the wrong field for API orders). | Home |
+| U26 | FIXED (2026-12-17, needs phone check; web too) | Cancelled order card shows "Restaurant Cancelled" + reason twice. Kept only the footer one. | Order History |
+| U27 | FIXED (2026-12-17, needs phone check; web too) | A cancelled Cash on Delivery order says "Refund will be processed in 24-48 hours". Now only for online payments. | Order History |
+| U28 | OPEN | Home: the last restaurant card's prices are hidden behind the floating active-order / cart card (list has no bottom space for them). | Home |
+| U29 | FIXED (2026-12-17, needs phone check; web too) | With an active order AND items in cart, the order card covered the cart pill, so Checkout could not be tapped. The order card now moves above the cart pill. | Home |
+| U30 | DATA | Test user 6261387233 has order FOD-6462658 (09 Dec) stuck in "Preparing"; it shows in "Today's Orders" and as "Arriving in 1 min" on Home. Close it from admin/restaurant. | Orders, Home |
+| U31 | FIXED in code (2026-12-17, not deployed) | Cart delivers to the saved default address, not the location shown on Home. Home showed "South Tukoganj, Indore" but test order FOD-4326329 went to the saved Jammu address (337/1 Preet Nagar). `CartScreen.js` picks `selectedAddress \|\| savedAddress \|\| currentLocation` in the default mode. Backend accepted an Indore restaurant delivering ~1000 km away (no distance/zone check).  Fix: cart now delivers to the Home location; a saved address is preselected only if it is within 300 m of it (app `CartScreen.js` + web `Cart.jsx`). Backend `createOrder` now rejects an address outside the restaurant zone (`ADDRESS_OUT_OF_ZONE`, helper `zoneServesPoint` in `utils/geo.js`). | Cart, checkout |
+| U32 | CHECK | Corporate Kitchen cart showed Platform fee, Packaging and GST all ₹0 (Sarafa showed ₹5 / ₹10 / GST). Probably because fees follow the Jammu delivery zone (U31); recheck after U31. | Cart bill |
+| U33 | FIXED (app + web) | Distance differs: search card says "0.2 KM", restaurant page says "1.4 km" for Corporate Kitchen.  Restaurant page shows road distance from the API, search showed straight-line distance. Search now shows the API road distance (`distanceText`) first. | Search vs restaurant page |
+| U34 | FIXED (app + web) | Adding an item from another restaurant only shows a red error "Cart already contains items from ..."; no "Replace cart" option.  Now asks "Replace cart items?" and starts a new cart on Replace (app `CartContext.js` Alert, web `window.confirm`). | Restaurant page |
+| U4 | FIXED (checked 2026-12-17) | Cart now shows the full bill: item total, delivery fee (free over ₹90), platform fee ₹5, packaging ₹10, GST. | Cart |
+| U7 | FIXED (checked 2026-12-17, no code change) | "Rate restaurant & delivery" link is fully visible on Play Store build vc2. | Your Orders |
+| U21 | DATA | Veg Burger photo is a screenshot of a web page about enzymes. The Royal Maratha's gourmet image is a photo of a man. | Home |
 | U5 | DATA | Butter Naan uses a samosa photo. | Corporate Kitchen menu |
 | U8 | DATA | Categories "Panner Kolhapuri" and "South Indian" have no image (grey placeholder), and "Panner" is misspelled (should be "Paneer"). Pizza and Paneer Kolhapuri categories have no restaurants, so they show empty. | Home, categories |
 | U14 | DATA | "Under ₹250" page: top banner is an empty pink box because no banner is uploaded for this page in admin. | Under ₹250 |
@@ -32,10 +53,20 @@ Status key: FIXED = changed in code and checked on the phone, OPEN = not fixed y
 |---|---|---|---|
 | R5 | FIXED | Login asked for a 6-digit OTP; backend sends 4 digits. Fixed to 4. | Login |
 | R4 | FIXED | Active order card: the action buttons (NO RIDER / Resend / MARK READY) took all the width and squeezed "ETA 24 mins" and the date into a one-letter-wide column (text broke letter by letter). `OrderCard.js` bottomRow now wraps the buttons to a second line. | Orders list |
-| R1 | OPEN | After sliding to accept, the order card stays "PENDING" although the database has `orderStatus: preparing`. Shows "PREPARING" only after the app reloads. "Mark Ready" updates the card immediately, so only the accept flow fails to refresh the list. | Orders list |
+| R1 | NOT REPRODUCED (2026-12-17) | Retested with new order FOD-4326329: slide-to-accept in the popup, Orders list showed PREPARING at once. Old note: After sliding to accept, the order card stays "PENDING" although the database has `orderStatus: preparing`. Shows "PREPARING" only after the app reloads. "Mark Ready" updates the card immediately, so only the accept flow fails to refresh the list. | Orders list |
 | R2 | OPEN | Floating bottom tab bar leaves a gap above the system navigation bar; list content shows through that gap. Cosmetic. | All tabs |
-| R3 | OPEN | Feedback, Reviews tab: no "No reviews" empty state; search box and filter button do nothing (same as the web version). | Feedback tab |
+| R3 | FIXED (app + web, 2026-12-17, checked on phone) | Feedback, Reviews tab: no "No reviews" empty state; search box and filter button do nothing (same as the web version). Now: search filters by customer, text and order number; filter opens a "Sort reviews" sheet (Newest / Oldest / Best / Worst rated); empty states added. Web: Reset also called an undefined `setIsFilterApply()`, fixed. | Feedback tab |
 | R6 | DATA | Order list shows grey boxes instead of some photos (images missing on server, see B3). "Hot Gulab Jamun" uses a crepe/strawberry photo. | Orders list |
+| R7 | NOT A BUG | Chef-hat icon under the status bar on Login: only happens because the keyboard scrolls the page up. | Login |
+| R8 | FIXED (app + web) | Login button said "Get Start"; now "Get Started". | Login |
+| R9 | FIXED (checked on phone) | Keyboard stayed open on the Orders screen after OTP login. `OtpScreen.js` now calls `Keyboard.dismiss()`. | After login |
+| R10 | FIXED (checked on phone) | Back right after login went to the Login screen. `OtpScreen.js` now clears the auth stack (`dismissAll`) before `replace`. | After login |
+| R11 | FIXED (app + web) | Complaints date chip showed raw "last5days"; now "Last 5 Days". | Feedback, Complaints |
+| R12 | FIXED (app + web) | Inventory category chip said "1 ITEMS"; now "1 ITEM". | Inventory |
+| R13 | CHECK | Once, Android "Display over other apps" settings opened after pressing Back. That screen opens only from the "Allow" banner; not reproduced. | Orders |
+| R15 | FIXED (app; web guard) | Inventory item card: "● Live" was squeezed and broke letter by letter (looked like a green ":"). `InventoryParts.js` itemActions now wraps. Checked on phone. | Inventory |
+| R16 | NOT A BUG | Floating "Menu" button on Inventory covers the item's toggle / thumbs-up while scrolling (like U28).  The list has 128 px extra bottom padding, so every row can be scrolled clear of the button. | Inventory |
+| R14 | DATA | Order FOD-6462658 shows "ETA 0 mins" and is still "Preparing" since Dec 9/10 (same as U30). | Orders list |
 
 ## Delivery app (com.hungryman.delivery)
 

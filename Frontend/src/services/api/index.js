@@ -1882,6 +1882,26 @@ export const userAPI = {
       `/food/user/addresses/${String(id)}/default`,
       {}
     ),
+  /** Favourites / wishlist (Bearer USER). Each call returns data: { restaurants, dishes }. */
+  getFavorites: () => userClient.get("/food/user/favorites"),
+  /** POST /food/user/favorites/merge - one-time upload of locally saved favourites */
+  mergeFavorites: (restaurants, dishes) =>
+    userClient.post("/food/user/favorites/merge", {
+      restaurants: restaurants ?? [],
+      dishes: dishes ?? [],
+    }),
+  addFavoriteRestaurant: (restaurant) =>
+    userClient.post("/food/user/favorites/restaurants", restaurant ?? {}),
+  removeFavoriteRestaurant: (slug) =>
+    userClient.delete(
+      `/food/user/favorites/restaurants/${encodeURIComponent(String(slug))}`
+    ),
+  addFavoriteDish: (dish) =>
+    userClient.post("/food/user/favorites/dishes", dish ?? {}),
+  removeFavoriteDish: (dishId, restaurantId) =>
+    userClient.delete(
+      `/food/user/favorites/dishes/${encodeURIComponent(String(restaurantId))}/${encodeURIComponent(String(dishId))}`
+    ),
   /** POST /food/user/safety-emergency-reports (Bearer USER) */
   createSafetyEmergencyReport: (message) =>
     userClient.post(

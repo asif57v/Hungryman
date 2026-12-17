@@ -27,6 +27,34 @@ const POOLS = {
 
 const YELLOW = "#fff200";
 
+// Admin-editable card content (landing settings `festBanner`). A missing field falls back
+// to the built-in default; an empty string set by the admin hides that text.
+export const FEST_BANNER_DEFAULTS = {
+  missionText: "Hungryman Missions",
+  title: "FEAST BONANZA",
+  offerText: "UPTO 60% OFF NOW",
+  vegTitle: "VEGGIE DELIGHT",
+  vegOfferText: "PURE VEG MAGIC",
+  bgColorTop: "#3a142c",
+  bgColorBottom: "#1a0a14",
+};
+const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+export function resolveFestBanner(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const out = { ...FEST_BANNER_DEFAULTS };
+  for (const key of ["missionText", "title", "offerText", "vegTitle", "vegOfferText"]) {
+    if (typeof src[key] === "string") out[key] = src[key].trim();
+  }
+  for (const key of ["bgColorTop", "bgColorBottom"]) {
+    if (typeof src[key] === "string" && HEX_COLOR_RE.test(src[key].trim())) out[key] = src[key].trim();
+  }
+  // Relative upload paths are fine: AppImage resolves them against the API origin.
+  out.images = Array.isArray(src.images) ? src.images.filter((u) => typeof u === "string" && u) : [];
+  out.vegImages = Array.isArray(src.vegImages) ? src.vegImages.filter((u) => typeof u === "string" && u) : [];
+  return out;
+}
+
 function useEnter(key) {
   const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -98,8 +126,13 @@ function CenterImage({ uri, isVegMode, enterKey }) {
   );
 }
 
-export default function FestBanner({ isVegMode = false }) {
-  const pool = isVegMode ? POOLS.veg : POOLS.nonVeg;
+export default function FestBanner({ isVegMode = false, config = null, ready = true }) {
+  const fb = resolveFestBanner(config);
+  const customPool = isVegMode ? fb.vegImages : fb.images;
+  // Until the config is known (ready=false) show no photos, so the stock ones never flash first.
+  const pool = !ready ? [] : customPool.length > 0 ? customPool : isVegMode ? POOLS.veg : POOLS.nonVeg;
+  const titleText = isVegMode ? fb.vegTitle : fb.title;
+  const offerText = isVegMode ? fb.vegOfferText : fb.offerText;
   const [imgIndex, setImgIndex] = useState(0);
   const [poolKey, setPoolKey] = useState(isVegMode);
   if (poolKey !== isVegMode) {
@@ -108,6 +141,7 @@ export default function FestBanner({ isVegMode = false }) {
   }
 
   useEffect(() => {
+    if (pool.length === 0) return undefined;
     const timer = setInterval(() => setImgIndex((prev) => (prev + 1) % pool.length), 4000);
     return () => clearInterval(timer);
   }, [pool.length]);
@@ -129,34 +163,40 @@ export default function FestBanner({ isVegMode = false }) {
     return () => anim.stop();
   }, [mission]);
 
-  const display = [pool[imgIndex % pool.length], pool[(imgIndex + 1) % pool.length], pool[(imgIndex + 2) % pool.length]];
+  const display =
+    pool.length > 0 ? [pool[imgIndex % pool.length], pool[(imgIndex + 1) % pool.length], pool[(imgIndex + 2) % pool.length]] : [];
   const enterKey = `${isVegMode}-${imgIndex}`;
   const sparkleOpacity = sparkle.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] });
 
   return (
     <View style={styles.root}>
-      <View style={styles.content}>
-        <Animated.View
-          style={[
-            styles.missionPill,
-            { opacity: mission, transform: [{ translateY: mission.interpolate({ inputRange: [0, 1], outputRange: [-20, 0] }) }] },
-          ]}
-        >
-          <Animated.View style={{ opacity: sparkleOpacity }}>
-            <Sparkles size={10} color={YELLOW} />
+      <View style={[styles.content, !ready && styles.hiddenContent]}>
+        {fb.missionText ? (
+          <Animated.View
+            style={[
+              styles.missionPill,
+              { opacity: mission, transform: [{ translateY: mission.interpolate({ inputRange: [0, 1], outputRange: [-20, 0] }) }] },
+            ]}
+          >
+            <Animated.View style={{ opacity: sparkleOpacity }}>
+              <Sparkles size={10} color={YELLOW} />
+            </Animated.View>
+            <Text style={styles.missionText}>{fb.missionText}</Text>
+            <Animated.View style={{ opacity: sparkleOpacity }}>
+              <Sparkles size={10} color={YELLOW} />
+            </Animated.View>
           </Animated.View>
-          <Text style={styles.missionText}>HUNGRYMAN MISSIONS</Text>
-          <Animated.View style={{ opacity: sparkleOpacity }}>
-            <Sparkles size={10} color={YELLOW} />
+        ) : null}
+
+        {titleText ? (
+          <Animated.View
+            style={{ opacity: title, transform: [{ scale: title.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}
+          >
+            <Text style={styles.title}>{titleText}</Text>
           </Animated.View>
-        </Animated.View>
+        ) : null}
 
-        <Animated.View
-          style={{ opacity: title, transform: [{ scale: title.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}
-        >
-          <Text style={styles.title}>{isVegMode ? "VEGGIE DELIGHT" : "FEAST BONANZA"}</Text>
-        </Animated.View>
-
+        {offerText ? (
         <Animated.View
           style={[styles.offerPill, { transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] }]}
         >
@@ -167,17 +207,22 @@ export default function FestBanner({ isVegMode = false }) {
               <Flame size={14} color={YELLOW} fill={YELLOW} />
             </Animated.View>
           )}
-          <Text style={styles.offerText}>{isVegMode ? "PURE VEG MAGIC" : "UPTO 60% OFF NOW"}</Text>
+          <Text style={styles.offerText}>{offerText}</Text>
           <ArrowRightCircle size={20} color={YELLOW} />
         </Animated.View>
+        ) : null}
 
         <View style={styles.images}>
           <View
             style={[styles.groundGlow, { backgroundColor: isVegMode ? "rgba(16,185,129,0.4)" : "rgba(250,204,21,0.4)" }]}
           />
-          <SideImage key={`l-${enterKey}`} uri={display[0]} side="left" enterKey={enterKey} />
-          <CenterImage key={`c-${enterKey}`} uri={display[1]} isVegMode={isVegMode} enterKey={enterKey} />
-          <SideImage key={`r-${enterKey}`} uri={display[2]} side="right" enterKey={enterKey} />
+          {display.length > 0 ? (
+            <>
+              <SideImage key={`l-${enterKey}`} uri={display[0]} side="left" enterKey={enterKey} />
+              <CenterImage key={`c-${enterKey}`} uri={display[1]} isVegMode={isVegMode} enterKey={enterKey} />
+              <SideImage key={`r-${enterKey}`} uri={display[2]} side="right" enterKey={enterKey} />
+            </>
+          ) : null}
         </View>
       </View>
     </View>
@@ -195,6 +240,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 32,
   },
   content: { alignItems: "center", gap: 16 },
+  hiddenContent: { opacity: 0 },
   missionPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -206,7 +252,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.1)",
   },
-  missionText: { fontSize: 9, fontWeight: "900", color: "#ffffff", letterSpacing: 1.8 },
+  missionText: { fontSize: 9, fontWeight: "900", color: "#ffffff", letterSpacing: 1.8, textTransform: "uppercase" },
   title: {
     fontSize: 24,
     lineHeight: 28,
@@ -214,6 +260,8 @@ const styles = StyleSheet.create({
     fontStyle: "italic",
     color: YELLOW,
     letterSpacing: -1.2,
+    textTransform: "uppercase",
+    textAlign: "center",
     textShadowColor: "rgba(0,0,0,0.25)",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 3,
@@ -229,13 +277,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
   },
-  offerText: { fontSize: 14, fontWeight: "900", color: "#ffffff", letterSpacing: 1.4 },
+  offerText: { fontSize: 14, fontWeight: "900", color: "#ffffff", letterSpacing: 1.4, textTransform: "uppercase" },
   images: {
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "center",
     gap: 20,
     paddingTop: 40,
+    // paddingTop + center photo (96) + its -8 margin: keeps the height while photos are hidden.
+    minHeight: 128,
     width: "100%",
     marginBottom: 8,
   },

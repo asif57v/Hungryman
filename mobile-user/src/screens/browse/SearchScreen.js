@@ -209,10 +209,12 @@ export default function SearchScreen() {
     router.push({ pathname: "/restaurants/[slug]", params: dishId ? { slug, dish: String(dishId) } : { slug } });
   };
 
+  // Road distance from the search API first (same as the restaurant page), else straight line.
   const distanceLabel = (r) =>
-    userCoords?.latitude && r.location?.coordinates
+    r.distanceText ||
+    (userCoords?.latitude && r.location?.coordinates
       ? `${calculateDistanceKm(userCoords.latitude, userCoords.longitude, r.location.coordinates[1], r.location.coordinates[0]).toFixed(1)} km`
-      : r.location?.area || "Nearby";
+      : r.location?.area || "Nearby");
 
   const showResults = !loading && (query || selectedCategoryId);
   const rows = [];
@@ -434,7 +436,8 @@ export default function SearchScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, zIndex: 50 },
   backBtn: { padding: 6, borderRadius: 999 },
-  input: { height: 40, borderRadius: 16, borderWidth: 1, paddingLeft: 40, paddingRight: 80, fontSize: 14 },
+  // paddingVertical 0 + no font padding: Android clipped the typed text at the top (U3, as U10).
+  input: { height: 40, borderRadius: 16, borderWidth: 1, paddingLeft: 40, paddingRight: 80, fontSize: 14, paddingVertical: 0, textAlignVertical: "center", includeFontPadding: false },
   inputRight: { position: "absolute", right: 6, flexDirection: "row", alignItems: "center", gap: 4 },
   micBtn: { padding: 6, borderRadius: 12 },
   blockTitle: { fontSize: 11, fontWeight: "900", letterSpacing: 1.6, color: tw.gray400 },

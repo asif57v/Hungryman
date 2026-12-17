@@ -132,6 +132,7 @@ function MealsUnderSection({ config, zoneId }) {
         isVeg: food.foodType === "Veg" || food.isVeg,
       });
       if (res?.ok === false) {
+        if (res.prompted) return;
         toast.error(res.error || "Cannot add item from different restaurant. Please clear cart first.");
         return;
       }

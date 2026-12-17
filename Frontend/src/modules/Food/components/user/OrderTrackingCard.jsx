@@ -33,6 +33,7 @@ const CookingAnimation = memo(() => (
 ));
 
 import { useOrders } from "@food/context/OrdersContext";
+import { useCart } from "@food/context/CartContext";
 import { orderAPI } from "@food/api";
 import {
   patchOrderFromSocketPayload,
@@ -136,6 +137,9 @@ function ordersFingerprint(orders) {
 function OrderTrackingCardInner({ hasBottomNav = true }) {
   const navigate = useNavigate();
   const { orders: contextOrders } = useOrders();
+  // The view-cart pill takes the same slot on phones; the card sits above it so Checkout stays reachable.
+  const { getCartCount } = useCart();
+  const hasCartPill = (getCartCount?.() || 0) > 0;
   const [timeRemaining, setTimeRemaining] = useState(null);
   const [apiOrders, setApiOrders] = useState([]);
   const [hasFetchedApi, setHasFetchedApi] = useState(false);
@@ -345,7 +349,12 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
   }
 
   const restaurantName =
-    activeOrder.restaurant || activeOrder.restaurantName || "Restaurant";
+    (typeof activeOrder.restaurant === "string" && activeOrder.restaurant) ||
+    activeOrder.restaurantName ||
+    activeOrder.restaurantId?.restaurantName ||
+    activeOrder.restaurantId?.name ||
+    activeOrder.restaurant?.name ||
+    "Restaurant";
   const statusText = (() => {
     const s = String(orderStatus);
     const p = String(orderPhase);
@@ -369,7 +378,7 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 100, opacity: 0 }}
         transition={{ type: "spring", damping: 25, stiffness: 200 }}
-        className={`fixed ${hasBottomNav ? "bottom-20" : "bottom-6"} md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:w-[400px] z-[9999]`}
+        className={`fixed ${hasCartPill ? (hasBottomNav ? "bottom-40" : "bottom-24") : hasBottomNav ? "bottom-20" : "bottom-6"} md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:w-[400px] z-[9999]`}
       >
         <div 
           onClick={() =>

@@ -456,7 +456,8 @@ function RestaurantDetailsContent() {
   const hasRating = Number.isFinite(ratingValue) && ratingValue > 0;
   const ratingLabel = hasRating ? ratingValue.toFixed(1) : "New";
   const reviewsCount = Number(restaurant?.reviews || 0);
-  const reviewsLabel = hasRating && reviewsCount > 0 ? `${reviewsCount.toLocaleString()}+ ratings` : "New";
+  // A rated restaurant with no review count shows no caption (was "New" under a 4.6 rating: U18).
+  const reviewsLabel = hasRating ? (reviewsCount > 0 ? `${reviewsCount.toLocaleString()}+ ratings` : "") : "New";
 
   // ---- cart ----
   const updateItemQuantity = (item, newQuantity, event = null, preferredVariant = null) => {
@@ -522,6 +523,7 @@ function RestaurantDetailsContent() {
       if (newQuantity > existing.quantity && sourcePosition) {
         const result = addToCart(cartItem, sourcePosition);
         if (result?.ok === false) {
+          if (result.prompted) return;
           toast.error(result.error || "Cannot add item from different restaurant. Please clear cart first.");
           return;
         }
@@ -535,6 +537,7 @@ function RestaurantDetailsContent() {
     }
     const result = addToCart(cartItem, sourcePosition);
     if (result?.ok === false) {
+      if (result.prompted) return;
       toast.error(result.error || "Cannot add item from different restaurant. Please clear cart first.");
       return;
     }
@@ -818,7 +821,7 @@ function RestaurantDetailsContent() {
                 <Star size={12} color="#ffffff" fill="#ffffff" />
                 <Text style={{ fontSize: 12, fontWeight: "600", color: "#ffffff" }}>{ratingLabel}</Text>
               </View>
-              <Text style={{ fontSize: 12, color: tw.gray500, marginTop: 4 }}>{reviewsLabel}</Text>
+              {reviewsLabel ? <Text style={{ fontSize: 12, color: tw.gray500, marginTop: 4 }}>{reviewsLabel}</Text> : null}
             </View>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
@@ -900,13 +903,7 @@ function RestaurantDetailsContent() {
                 {offerSubline}
               </Text>
             </View>
-            <View style={{ alignItems: "flex-end", gap: 4 }}>
-              <View style={[styles.ratingPill, { backgroundColor: isDark ? "rgba(2,44,34,0.3)" : "#ecfdf5" }]}>
-                <Star size={12} color={isDark ? "#00d492" : "#007a55"} fill={isDark ? "#00d492" : "#007a55"} />
-                <Text style={{ fontSize: 12, fontWeight: "600", color: isDark ? "#00d492" : "#007a55" }}>{ratingLabel}</Text>
-              </View>
-              <Text style={{ fontSize: 10, color: isDark ? tw.gray500 : tw.gray400 }}>{reviewsLabel}</Text>
-            </View>
+            {/* The rating is already in the summary card above; not repeated here (U12). */}
           </View>
           <View style={{ marginTop: 10, flexDirection: "row", gap: 6, paddingLeft: 56 }}>
             {Array.from({ length: offerIndicatorCount }).map((_, i) => (
@@ -1014,7 +1011,7 @@ function RestaurantDetailsContent() {
         </View>
       ) : null}
 
-      {hasMenu ? (
+      {hasMenu && filteredSections.length === 0 ? (
         <View style={{ paddingHorizontal: 16, paddingTop: 24, gap: 24 }}>
           {filteredSections.length === 0 && hasActiveMenuFilters ? (
             <View style={[styles.emptyBox, { borderColor: isDark ? tw.gray700 : tw.gray300, backgroundColor: cardBg, paddingVertical: 32 }]}>
@@ -1035,7 +1032,7 @@ function RestaurantDetailsContent() {
   );
 
   const footer = (
-    <View style={{ paddingBottom: insets.bottom + 16 }}>
+    <View style={{ paddingBottom: 16 }}>
       {!loadingMenuItems && menuUnavailable ? (
         <View style={{ paddingHorizontal: 16, paddingVertical: 24 }}>
           <View style={[styles.emptyBox, { borderColor: isDark ? tw.gray700 : tw.gray300, backgroundColor: cardBg, paddingVertical: 40 }]}>
@@ -1144,7 +1141,9 @@ function RestaurantDetailsContent() {
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
-        style={[{ flex: 1 }, shouldShowGrayscale && { filter: [{ grayscale: 1 }], opacity: 0.75 }]}
+        // The list stops above the Android navigation bar so a dish's ADD button never sits on
+        // the system Back button (U1).
+        style={[{ flex: 1, marginBottom: insets.bottom }, shouldShowGrayscale && { filter: [{ grayscale: 1 }], opacity: 0.75 }]}
         keyboardShouldPersistTaps="handled"
         onEndReachedThreshold={1.5}
         onEndReached={() => setVisibleItemCount((c) => (c >= totalFilteredItems ? c : c + PAGE_SIZE))}

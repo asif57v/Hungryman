@@ -23,6 +23,7 @@ import {
   sortRestaurantsForDisplay,
   transformRestaurant,
 } from "./homeUtils";
+import { KEYS, store } from "../../storage";
 
 const homePageCache = {
   effectiveZoneId: null,
@@ -36,6 +37,7 @@ const homePageCache = {
   mealsUnder: null,
   recommendedRestaurantsFromSettings: null,
   festBannerImages: null,
+  festBanner: null,
   heroBannerImages: null,
   heroBannersData: null,
   heroBannersFetched: false,
@@ -98,10 +100,28 @@ export function useLandingConfig({ zoneId, zoneLoading }) {
     mealsUnderConfig: homePageCache.mealsUnder || null,
     recommendedRestaurantsFromSettings: homePageCache.recommendedRestaurantsFromSettings || [],
     festBannerImages: homePageCache.festBannerImages ?? [],
+    festBanner: homePageCache.festBanner ?? null,
+    // false until the server or the saved copy gives the fest banner config; FestBanner
+    // hides its photos/text meanwhile, so the built-in stock photos never flash first.
+    festBannerReady: !!homePageCache.landingExploreFetched,
     gourmetRestaurants: homePageCache.gourmetRestaurants || [],
     showGourmetSection: homePageCache.showGourmet ?? true,
   }));
   const [loadingLandingConfig, setLoadingLandingConfig] = useState(() => !homePageCache.landingExploreFetched);
+
+  // First Home of this app start: paint the fest banner from the copy saved last time
+  // (AsyncStorage answers in milliseconds), unless the server has already answered.
+  useEffect(() => {
+    if (homePageCache.landingExploreFetched) return undefined;
+    let cancelled = false;
+    store.get(KEYS.festBanner).then((saved) => {
+      if (cancelled || !saved || typeof saved !== "object" || !("v" in saved)) return;
+      setState((prev) => (prev.festBannerReady ? prev : { ...prev, festBanner: saved.v ?? null, festBannerReady: true }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (zoneLoading) return undefined;
@@ -129,10 +149,14 @@ export function useLandingConfig({ zoneId, zoneLoading }) {
           mealsUnderConfig: settingsData.mealsUnder || null,
           recommendedRestaurantsFromSettings: settingsData.recommendedRestaurants || [],
           festBannerImages: Array.isArray(settingsData.festBannerImages) ? settingsData.festBannerImages : [],
+          festBanner: settingsData.festBanner && typeof settingsData.festBanner === "object" ? settingsData.festBanner : null,
+          festBannerReady: true,
           gourmetRestaurants: Array.isArray(gourmetData) ? gourmetData : [],
           showGourmetSection: settingsData.showGourmet ?? true,
         };
         setState(next);
+        // Save only a real answer (a failed settings call resolves to {}), for the next app start.
+        if (Object.keys(settingsData).length > 0) store.set(KEYS.festBanner, { v: next.festBanner });
         Object.assign(homePageCache, {
           landingExploreMore: next.landingExploreMore,
           exploreMoreHeading: next.exploreMoreHeading,
@@ -141,6 +165,7 @@ export function useLandingConfig({ zoneId, zoneLoading }) {
           mealsUnder: next.mealsUnderConfig,
           recommendedRestaurantsFromSettings: next.recommendedRestaurantsFromSettings,
           festBannerImages: next.festBannerImages,
+          festBanner: next.festBanner,
           gourmetRestaurants: next.gourmetRestaurants,
           showGourmet: next.showGourmetSection,
           landingExploreFetched: true,
@@ -155,6 +180,7 @@ export function useLandingConfig({ zoneId, zoneLoading }) {
             exploreMoreHeading: "Explore More",
             recommendedRestaurantsFromSettings: [],
             festBannerImages: [],
+            festBannerReady: true,
             gourmetRestaurants: [],
             showGourmetSection: true,
           }));

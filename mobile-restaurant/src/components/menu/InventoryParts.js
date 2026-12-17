@@ -256,7 +256,7 @@ export function CategoryCard({ category, expanded, onToggleExpand, onToggle, bus
             <View style={styles.catChips}>
               <View style={[styles.catChip, { backgroundColor: pal.slate100 }]}>
                 <Text style={[styles.catChipText, { color: pal.slate500 }]}>
-                  {category.items?.length || category.itemCount || 0} items
+                  {category.items?.length || category.itemCount || 0} {(category.items?.length || category.itemCount || 0) === 1 ? "item" : "items"}
                 </Text>
               </View>
               <View
@@ -688,8 +688,8 @@ const styles = StyleSheet.create({
   itemChipText: { fontSize: 9, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.45 },
   vegBox: { width: 10, height: 10, borderRadius: 2, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   vegDot: { width: 4, height: 4, borderRadius: 2 },
-  itemActions: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
-  itemStatus: { flexShrink: 1, fontSize: 9, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.9 },
+  itemActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 6, marginTop: 4 },
+  itemStatus: { flexShrink: 0, fontSize: 9, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.9 },
   smallBtn: {
     flexDirection: "row",
     alignItems: "center",

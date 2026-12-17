@@ -52,6 +52,12 @@ const promocodeSchema = new mongoose.Schema({
   usageCount: {
     type: Number,
     default: 0,
+  },
+  // How many times one customer may use this code; null or 0 = no per-customer limit.
+  perUserLimit: {
+    type: Number,
+    default: null,
+    min: 0,
   }
 }, { timestamps: true });
 

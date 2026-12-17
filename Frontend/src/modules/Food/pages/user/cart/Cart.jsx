@@ -405,7 +405,7 @@ export default function Cart() {
   const defaultAddress = useMemo(() => {
     return deliveryAddressMode === "current"
       ? currentLocationAddress || selectedAddress || savedAddress || null
-      : selectedAddress || savedAddress || currentLocationAddress || null
+      : selectedAddress || currentLocationAddress || savedAddress || null
   }, [deliveryAddressMode, currentLocationAddress, selectedAddress, savedAddress])
 
   const hasSavedAddress = Boolean(defaultAddress && formatFullAddress(defaultAddress))
@@ -503,12 +503,25 @@ export default function Cart() {
     }
   }, [deliveryAddressMode])
 
+  // Deliver to the location shown on Home: preselect the saved address that location points at
+  // (within 300 m); with no Home location, fall back to the saved default.
   useEffect(() => {
-    const defaultId = getAddressId(savedAddress)
-    if (deliveryAddressMode !== "current" && !selectedAddressId && defaultId) {
-      setSelectedAddressId(defaultId)
+    if (deliveryAddressMode === "current" || selectedAddressId) return
+    const homeLat = Number(currentLocationAddress?.location?.coordinates?.[1])
+    const homeLng = Number(currentLocationAddress?.location?.coordinates?.[0])
+    if (!Number.isFinite(homeLat) || !Number.isFinite(homeLng) || (!homeLat && !homeLng)) {
+      const defaultId = getAddressId(savedAddress)
+      if (defaultId) setSelectedAddressId(defaultId)
+      return
     }
-  }, [savedAddress, selectedAddressId, deliveryAddressMode])
+    const match = [savedAddress, ...(addresses || [])].find((addr) => {
+      const [lng, lat] = addr?.location?.coordinates || []
+      const d = calculateDistance(homeLat, homeLng, lat, lng)
+      return d !== null && d <= 0.3
+    })
+    const matchId = getAddressId(match)
+    if (matchId) setSelectedAddressId(matchId)
+  }, [savedAddress, addresses, selectedAddressId, deliveryAddressMode, currentLocationAddress])
 
   // Get restaurant ID from cart or restaurant data
   // Priority: restaurantData > cart[0].restaurantId

@@ -1,0 +1,72 @@
+[
+  {
+    "_id": "6b1a64dd2ba17c1fa1230a89",
+    "label": "Offers",
+    "iconUrl": "https://hungrymen.in/assets/offers-CkPy4_Gh.png",
+    "publicId": null,
+    "linkType": "offers",
+    "targetPath": "/food/user/offers",
+    "zoneId": null,
+    "sortOrder": 0,
+    "isActive": true,
+    "createdAt": "2026-12-10T08:37:49.067Z",
+    "updatedAt": "2026-12-10T08:37:49.067Z",
+    "__v": 0
+  },
+  {
+    "_id": "6b1a64dd2ba17c1fa1230a8c",
+    "label": "Gourmet",
+    "iconUrl": "https://hungrymen.in/assets/gourmet-DJp3B6uk.png",
+    "publicId": null,
+    "linkType": "gourmet",
+    "targetPath": "/food/user/gourmet",
+    "zoneId": null,
+    "sortOrder": 1,
+    "isActive": true,
+    "createdAt": "2026-12-10T08:37:49.130Z",
+    "updatedAt": "2026-12-10T08:37:49.130Z",
+    "__v": 0
+  },
+  {
+    "_id": "6b1a64dd2ba17c1fa1230a8f",
+    "label": "Collections",
+    "iconUrl": "https://hungrymen.in/assets/collection-BCCwsi5j.png",
+    "publicId": null,
+    "linkType": "collections",
+    "targetPath": "/food/user/profile/favorites",
+    "zoneId": null,
+    "sortOrder": 2,
+    "isActive": true,
+    "createdAt": "2026-12-10T08:37:49.194Z",
+    "updatedAt": "2026-12-10T08:37:49.194Z",
+    "__v": 0
+  },
+  {
+    "_id": "6b1a65682f00abeff275520d",
+    "label": "Offers",
+    "iconUrl": "/uploads/img_4b358503b3.webp",
+    "publicId": null,
+    "linkType": "custom",
+    "targetPath": "/user/offers",
+    "zoneId": null,
+    "sortOrder": 3,
+    "isActive": true,
+    "createdAt": "2026-12-10T08:40:08.714Z",
+    "updatedAt": "2026-12-10T08:40:08.714Z",
+    "__v": 0
+  },
+  {
+    "_id": "6b1a65722f00abeff2755217",
+    "label": "Offers",
+    "iconUrl": "/uploads/img_d68f3b79ff.webp",
+    "publicId": null,
+    "linkType": "custom",
+    "targetPath": "/user/offers",
+    "zoneId": null,
+    "sortOrder": 4,
+    "isActive": true,
+    "createdAt": "2026-12-10T08:40:18.176Z",
+    "updatedAt": "2026-12-10T08:40:18.176Z",
+    "__v": 0
+  }
+]

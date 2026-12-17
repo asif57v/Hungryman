@@ -46,9 +46,12 @@ export default function DiningManagement() {
 
     const getAuthConfig = (additionalConfig = {}) => {
         const adminToken = getModuleToken('admin')
-        if (!adminToken) return additionalConfig
+        // contextModule 'admin' stops the axios interceptor from adding the user app's saved
+        // X-Zone-Id (these URLs don't contain /admin/), which would filter admin lists to one zone.
+        if (!adminToken) return { ...additionalConfig, contextModule: 'admin' }
         return {
             ...additionalConfig,
+            contextModule: 'admin',
             headers: {
                 ...additionalConfig.headers,
                 Authorization: `Bearer ${adminToken.trim()}`,

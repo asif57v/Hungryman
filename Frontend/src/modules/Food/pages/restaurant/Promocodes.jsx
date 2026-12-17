@@ -21,6 +21,7 @@ export default function Promocodes() {
     maxDiscountAmount: "",
     expiryDate: "",
     usageLimit: "",
+    perUserLimit: "",
   });
 
   useEffect(() => {
@@ -89,6 +90,10 @@ export default function Promocodes() {
         payload.usageLimit = Number(formData.usageLimit);
       }
 
+      if (formData.perUserLimit) {
+        payload.perUserLimit = Number(formData.perUserLimit);
+      }
+
       await restaurantAPI.createPromocode(payload);
       toast.success("Promo code created successfully!");
       setIsModalOpen(false);
@@ -101,6 +106,7 @@ export default function Promocodes() {
         maxDiscountAmount: "",
         expiryDate: "",
         usageLimit: "",
+        perUserLimit: "",
       });
       fetchPromocodes();
     } catch (err) {
@@ -189,6 +195,10 @@ export default function Promocodes() {
                     <div className="bg-gray-50 p-2 rounded-lg">
                       <p className="text-gray-500 mb-0.5">Usage</p>
                       <p className="font-medium">{promo.usageCount} {promo.usageLimit ? `/ ${promo.usageLimit}` : 'used'}</p>
+                    </div>
+                    <div className="bg-gray-50 p-2 rounded-lg">
+                      <p className="text-gray-500 mb-0.5">Per Customer</p>
+                      <p className="font-medium">{promo.perUserLimit ? `${promo.perUserLimit} time${promo.perUserLimit > 1 ? 's' : ''}` : 'No limit'}</p>
                     </div>
                   </div>
 
@@ -357,11 +367,24 @@ export default function Promocodes() {
                         className="w-full px-4 py-3 text-base bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                       />
                     </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">Uses Per Customer</label>
+                      <input
+                        type="number"
+                        name="perUserLimit"
+                        min="1"
+                        step="1"
+                        value={formData.perUserLimit}
+                        onChange={handleChange}
+                        placeholder="No limit (e.g. 1)"
+                        className="w-full px-4 py-3 text-base bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                      />
+                    </div>
                   </div>
                   
                   <div className="bg-blue-50 text-blue-800 p-3 rounded-lg flex gap-3 text-sm mt-2">
                     <Info className="w-5 h-5 shrink-0 text-blue-600" />
-                    <p>Once created, the promo code will immediately be visible and usable by your customers until it expires or reaches its usage limit.</p>
+                    <p>Once created, the promo code will immediately be visible and usable by your customers until it expires or reaches its usage limit. The discount given with this code is deducted from your earnings for the order.</p>
                   </div>
                 </form>
               </div>

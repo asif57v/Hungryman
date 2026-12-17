@@ -1010,7 +1010,13 @@ Order again from this restaurant in the ${companyName} app.`
                                 (order.payment.status === 'pending' || order.payment.status === 'cod_pending') ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400' :
                                   'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
                             }`}>
-                            {(isDelivered && isCodOrWallet) ? 'Paid' : order.payment.status}
+                            {/* Readable label instead of raw codes such as "cod_pending". */}
+                            {(order.payment.status === 'completed' || (isDelivered && isCodOrWallet)) ? 'Paid' :
+                              (order.payment.status === 'cod_pending' || order.payment.status === 'pending')
+                                ? (isCancelled ? 'Not charged' : order.payment.status === 'cod_pending' ? 'Pay on delivery' : 'Payment pending')
+                                : order.payment.status === 'failed' ? 'Payment failed'
+                                  : order.payment.status === 'refunded' ? 'Refunded'
+                                    : String(order.payment.status).replace(/_/g, ' ')}
                           </span>
                         )}
                       </p>
@@ -1018,14 +1024,7 @@ Order again from this restaurant in the ${companyName} app.`
                     {isDelivered && !paymentFailed && (
                       <p className="text-xs font-medium text-green-600 mt-1">Delivered</p>
                     )}
-                    {isRestaurantCancelled && (
-                      <div className="flex flex-col gap-0.5">
-                        <p className="text-xs font-medium text-red-500 mt-1">Restaurant Cancelled</p>
-                        {order.cancellationReason && (
-                          <p className="text-[10px] text-red-400 italic">Reason: {order.cancellationReason}</p>
-                        )}
-                      </div>
-                    )}
+                    {/* "Restaurant Cancelled" + reason are shown once, in the card footer below. */}
                     {isUserCancelled && (
                       <p className="text-xs font-medium text-gray-500 mt-1">Cancelled by you</p>
                     )}
@@ -1063,7 +1062,10 @@ Order again from this restaurant in the ${companyName} app.`
                       {order.cancellationReason && (
                         <p className="text-xs text-red-600 dark:text-red-400 font-medium ml-7 mb-1">Reason: {order.cancellationReason}</p>
                       )}
-                      <p className="text-xs text-gray-600 dark:text-gray-400 ml-7">Refund will be processed in 24-48 hours</p>
+                      {/* Only an online payment is refunded; a cancelled COD order was never charged. */}
+                      {!(order.payment?.method === 'cash' || order.payment?.method === 'cod') && (
+                        <p className="text-xs text-gray-600 dark:text-gray-400 ml-7">Refund will be processed in 24-48 hours</p>
+                      )}
                     </div>
                   ) : isDead ? (
                     <div className="flex flex-col gap-2 w-full pr-4">

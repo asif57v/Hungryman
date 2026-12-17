@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
+  Keyboard,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -406,7 +407,14 @@ function LoginScreenContent() {
                       <TextInput
                         ref={otpInputRef}
                         value={otp}
-                        onChangeText={(text) => setOtp(text.replace(/\D/g, "").slice(0, OTP_LENGTH))}
+                        onChangeText={(text) => {
+                          const digits = text.replace(/\D/g, "").slice(0, OTP_LENGTH);
+                          setOtp(digits);
+                          // All digits in: close the keyboard so "Verify & Login" is visible (U22).
+                          if (digits.length === OTP_LENGTH) Keyboard.dismiss();
+                        }}
+                        returnKeyType="done"
+                        onSubmitEditing={handleVerifyOTP}
                         onFocus={() => setFocusedOtp(0)}
                         onBlur={() => setFocusedOtp(-1)}
                         keyboardType="number-pad"

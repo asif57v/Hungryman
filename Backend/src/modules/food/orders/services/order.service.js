@@ -6,6 +6,7 @@ import { FoodUser } from '../../../../core/users/user.model.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
+import { zoneServesPoint } from '../../../../utils/geo.js';
 import { FoodFeeSettings } from '../../admin/models/feeSettings.model.js';
 import { FoodBusinessSettings } from '../../admin/models/businessSettings.model.js';
 import { ValidationError, ForbiddenError, NotFoundError } from '../../../../core/auth/errors.js';
@@ -33,7 +34,7 @@ import * as foodTransactionService from './foodTransaction.service.js';
 import * as userWalletService from '../../user/services/userWallet.service.js';
 import * as financeService from './finance.service.js';
 import { withTransaction, sessionOpts } from '../../../../utils/dbTransaction.js';
-import { calculateOrderPricing } from './order-pricing.service.js';
+import { calculateOrderPricing, resolveCoupon } from './order-pricing.service.js';
 import * as dispatchService from './order-dispatch.service.js';
 import { clearDeliveryOffersForOrder } from './order-dispatch.firebase.js';
 import * as deliveryService from './order-delivery.service.js';
@@ -157,6 +158,23 @@ export async function createOrder(userId, dto) {
   if (restaurant.isAcceptingOrders === false)
     throw new ValidationError("Restaurant not accepting orders");
 
+  // The delivery address must lie in the restaurant's zone (same rule as GET /zones/detect).
+  // Skipped when the zone has no usable area or the address has no coordinates.
+  const dropCoords = dto.address?.location?.coordinates;
+  if (restaurant.zoneId && Array.isArray(dropCoords) && dropCoords.length === 2) {
+    const restaurantZone = await FoodZone.findById(restaurant.zoneId)
+      .select('isRadiusEnabled serviceRadius unit centerPoint coordinates')
+      .lean();
+    const served = zoneServesPoint(restaurantZone, dropCoords[1], dropCoords[0]);
+    if (served === false) {
+      const err = new ValidationError(
+        `${restaurant.restaurantName || 'This restaurant'} does not deliver to the selected address. Please choose another address.`,
+      );
+      err.code = 'ADDRESS_OUT_OF_ZONE';
+      throw err;
+    }
+  }
+
   // Check if delivery partners are available online in the zone (for immediate orders)
   if (!dto.scheduledAt) {
     const riderAvailability = await dispatchService.checkRidersAvailabilityInZone({
@@ -217,6 +235,42 @@ export async function createOrder(userId, dto) {
     total: Number(dto.pricing?.total ?? 0),
     currency: String(dto.pricing?.currency || "INR"),
   };
+
+  // The coupon discount is decided here, not taken from the app: the code is checked again
+  // (dates, limits, per-customer limit) and the discount recomputed. No code means no discount.
+  const couponCodeInput = dto.pricing?.couponCode
+    ? String(dto.pricing.couponCode).trim().toUpperCase()
+    : "";
+  let couponResult = null;
+  if (couponCodeInput) {
+    couponResult = await resolveCoupon({
+      userId,
+      restaurantId: dto.restaurantId,
+      code: couponCodeInput,
+      subtotal: computedSubtotal,
+      eligibleSubtotalForCoupon: computedSubtotal,
+    });
+    if (!couponResult.appliedCoupon) {
+      throw new ValidationError(couponResult.couponError || "Coupon not applicable.");
+    }
+  }
+  const clientDiscount = Number.isFinite(normalizedPricing.discount)
+    ? Math.max(0, normalizedPricing.discount)
+    : 0;
+  const serverDiscount = couponResult?.discount || 0;
+  if (
+    clientDiscount !== serverDiscount &&
+    Number.isFinite(normalizedPricing.total) &&
+    normalizedPricing.total > 0
+  ) {
+    normalizedPricing.total = Math.max(0, normalizedPricing.total + clientDiscount - serverDiscount);
+  }
+  normalizedPricing.discount = serverDiscount;
+  normalizedPricing.couponCode = couponResult?.appliedCoupon?.code || null;
+  normalizedPricing.couponFundedBy = couponResult?.fundedBy || null;
+  normalizedPricing.restaurantFundedDiscount =
+    couponResult?.fundedBy === "restaurant" ? serverDiscount : 0;
+
   const computedTotal = Math.max(
     0,
     (Number.isFinite(normalizedPricing.subtotal)
@@ -438,25 +492,20 @@ export async function createOrder(userId, dto) {
   } catch {
     // Don't block order placement on socket failures.
   }
-  const couponCode = dto.pricing?.couponCode
-    ? String(dto.pricing.couponCode).trim().toUpperCase()
-    : "";
-  if (couponCode) {
-    const offer = await FoodOffer.findOne({ couponCode }).lean();
-    if (offer) {
-      await FoodOffer.updateOne({ _id: offer._id }, { $inc: { usedCount: 1 } });
-      if (userId) {
-        await FoodOfferUsage.updateOne(
-          { offerId: offer._id, userId: new mongoose.Types.ObjectId(userId) },
-          { $inc: { count: 1 }, $set: { lastUsedAt: new Date() } },
-          { upsert: true },
-        );
-      }
-    } else {
+  // Count the coupon use: total uses on the coupon, and per customer (FoodOfferUsage is keyed
+  // by the coupon's id, for admin coupons and restaurant promo codes alike).
+  if (couponResult?.appliedCoupon && couponResult.offerId) {
+    if (couponResult.source === "offer") {
+      await FoodOffer.updateOne({ _id: couponResult.offerId }, { $inc: { usedCount: 1 } });
+    } else if (couponResult.source === "promocode") {
       const { default: Promocode } = await import('../../../../models/Promocode.js');
-      await Promocode.updateOne(
-        { code: couponCode, restaurantId: dto.restaurantId },
-        { $inc: { usageCount: 1 } }
+      await Promocode.updateOne({ _id: couponResult.offerId }, { $inc: { usageCount: 1 } });
+    }
+    if (userId) {
+      await FoodOfferUsage.updateOne(
+        { offerId: couponResult.offerId, userId: new mongoose.Types.ObjectId(userId) },
+        { $inc: { count: 1 }, $set: { lastUsedAt: new Date() } },
+        { upsert: true },
       );
     }
   }

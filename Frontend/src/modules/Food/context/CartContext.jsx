@@ -196,8 +196,18 @@ export function CartProvider({ children }) {
         String(firstItemRestaurantId) !== String(newItemRestaurantId)
 
       if (hasNameMismatch || hasIdMismatch) {
-        const message = `Cart already contains items from "${firstItemRestaurantName || 'another restaurant'}". Please clear cart or complete order first.`
-        return { ok: false, error: message, code: 'RESTAURANT_MISMATCH' }
+        // Offer to start a new cart instead of only refusing.
+        const replace =
+          typeof window !== 'undefined' &&
+          window.confirm(
+            `Your cart has items from "${firstItemRestaurantName || 'another restaurant'}". Remove them and add this item from "${newItemRestaurantName || 'this restaurant'}"?`
+          )
+        if (!replace) {
+          const message = `Cart already contains items from "${firstItemRestaurantName || 'another restaurant'}". Please clear cart or complete order first.`
+          return { ok: false, error: message, code: 'RESTAURANT_MISMATCH' }
+        }
+        // Empty first; the add below then sees an empty cart (state updates are applied in order).
+        setCart([])
       }
     }
 

@@ -365,7 +365,7 @@ export default function RestaurantLogin() {
                   </div>
                 ) : (
                   <>
-                    <span>Get Start</span>
+                    <span>Get Started</span>
                     <ArrowRight className="w-5 h-5 stroke-[2.8]" />
                   </>
                 )}

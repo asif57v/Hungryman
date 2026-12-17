@@ -40,6 +40,7 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
   };
 
   const isCodOrWallet = ["cash", "cod", "wallet"].includes(order.payment?.method) || ["cash", "cod", "wallet"].includes(order.paymentMethod);
+  const isCod = ["cash", "cod"].includes(order.payment?.method) || ["cash", "cod"].includes(order.paymentMethod);
   const isCancelled = order.status === "cancelled" || order.status === "restaurant_cancelled" || order.status === "dead" || order.isDead;
   const paymentFailed = !isCodOrWallet && !isCancelled && order.payment?.status === "failed";
   const isDelivered = order.status === "delivered";
@@ -59,6 +60,23 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
       : payStatus === "pending" || payStatus === "cod_pending"
         ? { bg: isDark ? "rgba(113,63,18,0.3)" : "#fef9c2", fg: isDark ? "#fdc700" : "#a65f00" }
         : { bg: isDark ? "#1e2939" : "#f3f4f6", fg: isDark ? "#d1d5dc" : "#364153" };
+
+  // Readable payment badge instead of raw backend codes such as "cod_pending" (U24).
+  const payBadgeLabel = paidLike
+    ? "Paid"
+    : payStatus === "cod_pending"
+      ? isCancelled
+        ? "Not charged"
+        : "Pay on delivery"
+      : payStatus === "pending"
+        ? isCancelled
+          ? "Not charged"
+          : "Payment pending"
+        : payStatus === "failed"
+          ? "Payment failed"
+          : payStatus === "refunded"
+            ? "Refunded"
+            : String(payStatus || "").replace(/_/g, " ");
 
   const redIcon = (
     <View style={[styles.alertCircle, { backgroundColor: isDark ? "rgba(127,29,29,0.3)" : "#ffe2e2" }]}>
@@ -80,7 +98,10 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
             Reason: {order.cancellationReason}
           </Text>
         ) : null}
-        <Text style={[styles.xs, { color: isDark ? "#99a1af" : "#4a5565", marginLeft: 28 }]}>Refund will be processed in 24-48 hours</Text>
+        {/* Only an online payment is refunded; a cancelled COD order was never charged (U27). */}
+        {!isCod ? (
+          <Text style={[styles.xs, { color: isDark ? "#99a1af" : "#4a5565", marginLeft: 28 }]}>Refund will be processed in 24-48 hours</Text>
+        ) : null}
       </View>
     );
   } else if (isDead) {
@@ -278,7 +299,7 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
               </Text>
               {payStatus ? (
                 <View style={[styles.payBadge, { backgroundColor: badge.bg }]}>
-                  <Text style={{ fontSize: 10, fontWeight: "500", color: badge.fg }}>{isDelivered && isCodOrWallet ? "Paid" : payStatus}</Text>
+                  <Text style={{ fontSize: 10, fontWeight: "500", color: badge.fg }}>{payBadgeLabel}</Text>
                 </View>
               ) : null}
             </View>
@@ -286,14 +307,7 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
           {isDelivered && !paymentFailed ? (
             <Text style={[styles.xs, { fontWeight: "500", color: "#00a63e", marginTop: 4 }]}>Delivered</Text>
           ) : null}
-          {isRestaurantCancelled ? (
-            <View style={{ gap: 2 }}>
-              <Text style={[styles.xs, { fontWeight: "500", color: "#fb2c36", marginTop: 4 }]}>Restaurant Cancelled</Text>
-              {order.cancellationReason ? (
-                <Text style={{ fontSize: 10, color: "#ff6467", fontStyle: "italic" }}>Reason: {order.cancellationReason}</Text>
-              ) : null}
-            </View>
-          ) : null}
+          {/* "Restaurant Cancelled" + reason are shown once, in the footer below (U26). */}
           {isUserCancelled ? <Text style={[styles.xs, { fontWeight: "500", color: "#6a7282", marginTop: 4 }]}>Cancelled by you</Text> : null}
           {isDead ? <Text style={[styles.xs, { fontWeight: "500", color: "#fb2c36", marginTop: 4 }]}>Delivery Failed</Text> : null}
           {isCancelled && !isRestaurantCancelled && !isUserCancelled && !isDead ? (

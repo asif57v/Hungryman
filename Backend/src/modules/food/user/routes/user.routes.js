@@ -35,6 +35,14 @@ import {
     getUserLocationController,
     updateUserLocationController
 } from '../controllers/userLocation.controller.js';
+import {
+    listFavoritesController,
+    addFavoriteRestaurantController,
+    removeFavoriteRestaurantController,
+    addFavoriteDishController,
+    removeFavoriteDishController,
+    mergeFavoritesController
+} from '../controllers/userFavorites.controller.js';
 
 const router = express.Router();
 
@@ -64,6 +72,14 @@ router.post('/addresses', addAddressController);
 router.patch('/addresses/:addressId', updateAddressController);
 router.delete('/addresses/:addressId', deleteAddressController);
 router.patch('/addresses/:addressId/default', setDefaultAddressController);
+
+// Favourites / wishlist (Bearer USER)
+router.get('/favorites', listFavoritesController);
+router.post('/favorites/merge', mergeFavoritesController);
+router.post('/favorites/restaurants', addFavoriteRestaurantController);
+router.delete('/favorites/restaurants/:slug', removeFavoriteRestaurantController);
+router.post('/favorites/dishes', addFavoriteDishController);
+router.delete('/favorites/dishes/:restaurantId/:dishId', removeFavoriteDishController);
 
 // Delete account (Bearer USER)
 router.get('/location', getUserLocationController);

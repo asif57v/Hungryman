@@ -51,6 +51,19 @@ const foodLandingSettingsSchema = new mongoose.Schema(
             type: [String],
             default: []
         },
+        // Home "Fest Banner" card (shown when festBannerImages is empty). Empty strings /
+        // empty arrays mean "use the built-in default" on the apps.
+        festBanner: {
+            missionText: { type: String, default: 'Hungryman Missions' },
+            title: { type: String, default: 'FEAST BONANZA' },
+            offerText: { type: String, default: 'UPTO 60% OFF NOW' },
+            vegTitle: { type: String, default: 'VEGGIE DELIGHT' },
+            vegOfferText: { type: String, default: 'PURE VEG MAGIC' },
+            images: { type: [String], default: [] },
+            vegImages: { type: [String], default: [] },
+            bgColorTop: { type: String, default: '#3a142c' },
+            bgColorBottom: { type: String, default: '#1a0a14' }
+        },
         stats: {
             restaurants: { type: String, default: '3,00,000+' },
             cities: { type: String, default: '800+' },

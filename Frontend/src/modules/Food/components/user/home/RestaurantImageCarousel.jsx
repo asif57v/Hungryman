@@ -242,6 +242,9 @@ const RestaurantImageCarousel = React.memo(
     className = "h-52 sm:h-60 md:h-64 lg:h-72 xl:h-80",
     roundedClass = "rounded-t-md",
     onSlideClick = null,
+    // compact: small home tiles (Gourmet, Recommended) that put their own rating badge top-left,
+    // where the veg mark and dish tag sit; dots also shrink so they fit a narrow tile.
+    compact = false,
   }) => {
     const webviewSessionKeyRef = useRef(WEBVIEW_SESSION_CACHE_BUSTER);
     const imageElementRef = useRef(null);
@@ -673,7 +676,7 @@ const RestaurantImageCarousel = React.memo(
         </div>
 
         {/* Veg / non-veg marker for the currently visible dish */}
-        {currentSlide?.isRecommended && currentSlide?.foodType && (
+        {!compact && currentSlide?.isRecommended && currentSlide?.foodType && (
           <div
             className={`absolute left-3 top-3 z-20 flex h-7 w-7 items-center justify-center rounded-md border-2 bg-white/95 shadow-lg pointer-events-none ${
               currentSlide.foodType === "Veg" ? "border-green-600" : "border-red-600"
@@ -685,7 +688,7 @@ const RestaurantImageCarousel = React.memo(
         )}
 
         {/* Recommended Dish Floating Tag */}
-        {currentSlide?.isRecommended && currentSlide?.name && (
+        {!compact && currentSlide?.isRecommended && currentSlide?.name && (
           <div className={`absolute top-3 z-10 flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md text-white text-[11px] font-bold shadow-lg border border-amber-400/40 pointer-events-none ${currentSlide.foodType ? "left-12" : "left-3"}`}>
             <Sparkles className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />
             <span className="truncate max-w-[140px] sm:max-w-[190px]">{currentSlide.name}</span>
@@ -703,7 +706,7 @@ const RestaurantImageCarousel = React.memo(
 
         {/* Image Indicators - only show if more than 1 image */}
         {showMultipleImages && (
-          <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 flex items-center z-10 -space-x-2">
+          <div className={`absolute bottom-2 flex items-center z-10 ${compact ? "right-2" : "left-1/2 transform -translate-x-1/2 -space-x-2"}`}>
             {images.map((_, index) => (
               <button
                 key={index}
@@ -713,13 +716,13 @@ const RestaurantImageCarousel = React.memo(
                   setSlideDirection(index > safeIndex ? 1 : -1);
                   setCurrentIndex(index);
                 }}
-                className="w-10 h-10 flex items-center justify-center focus:outline-none group/btn rounded-full"
+                className={`${compact ? "w-3 h-6" : "w-10 h-10"} flex items-center justify-center focus:outline-none group/btn rounded-full`}
                 aria-label={`Go to image ${index + 1}`}
               >
                 <div
                   className={`h-1.5 rounded-full transition-all duration-300 ${
                     index === currentIndex
-                      ? "w-6 bg-white"
+                      ? (compact ? "w-2.5 bg-white" : "w-6 bg-white")
                       : "w-1.5 bg-white/50 group-hover/btn:bg-white/75"
                   }`}
                 />

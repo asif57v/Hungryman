@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CategoriesSection from "../../components/home/CategoriesSection";
 import { BookmarkToast, ManageCollectionsSheet } from "../../components/home/CollectionsSheet";
 import ExploreMoreSection from "../../components/home/ExploreMoreSection";
-import FestBanner from "../../components/home/FestBanner";
+import FestBanner, { resolveFestBanner } from "../../components/home/FestBanner";
 import FilterChipsBar from "../../components/home/FilterChipsBar";
 import FilterSheet from "../../components/home/FilterSheet";
 import GourmetSection from "../../components/home/GourmetSection";
@@ -290,6 +290,11 @@ export default function HomeScreen() {
 
   // ---- Sticky search row / category bar ----
   const festVideoActive = Array.isArray(landing.festBannerImages) && landing.festBannerImages.length > 0;
+  const festBannerConfig = useMemo(() => resolveFestBanner(landing.festBanner), [landing.festBanner]);
+  const heroColors = useMemo(
+    () => [festBannerConfig.bgColorTop, festBannerConfig.bgColorBottom],
+    [festBannerConfig.bgColorTop, festBannerConfig.bgColorBottom],
+  );
   const [headerBgHeight, setHeaderBgHeight] = useState(0);
   const layoutRef = useRef({ searchRowY: null, anchorY: null });
   const [phase, setPhase] = useState(0);
@@ -353,7 +358,8 @@ export default function HomeScreen() {
     );
   }
 
-  const stuckBg = isDark ? "rgba(10,10,10,0.95)" : "rgba(255,255,255,0.95)";
+  // Opaque: with 0.95 alpha the scrolled content showed through behind the status bar (U11).
+  const stuckBg = isDark ? "#0a0a0a" : "#ffffff";
   const pageBg = isDark ? "#0a0a0a" : "#ffffff";
   const hasItems = !shouldShowOutOfRadiusHome && filteredRestaurants.length > 0;
 
@@ -369,6 +375,7 @@ export default function HomeScreen() {
     <View style={styles.header}>
       <HomeHeroBackground
         images={landing.festBannerImages}
+        colors={heroColors}
         style={{ height: festVideoActive ? 360 + insets.top : headerBgHeight || 300 + insets.top }}
       />
       <View
@@ -383,7 +390,7 @@ export default function HomeScreen() {
           <View style={styles.festSpacer} />
         ) : (
           <View style={styles.festWrap}>
-            <FestBanner isVegMode={vegMode} />
+            <FestBanner isVegMode={vegMode} config={landing.festBanner} ready={landing.festBannerReady} />
           </View>
         )}
       </View>

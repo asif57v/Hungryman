@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
+  Keyboard,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -103,7 +104,11 @@ export default function OtpScreen() {
         clearLastLoginPhone();
         toast.success("Verification successful!");
         const step = result.onboardingStep;
+        // Close the keyboard (it stayed open over the Orders screen, R9) and drop Login from the
+        // stack, so Back on Orders leaves the app instead of reopening Login (R10).
+        Keyboard.dismiss();
         redirectTimer.current = setTimeout(() => {
+          if (router.canDismiss()) router.dismissAll();
           if (isSignUp) router.replace("/onboarding");
           else if (step) router.replace({ pathname: "/onboarding", params: { step: String(step) } });
           else router.replace("/");

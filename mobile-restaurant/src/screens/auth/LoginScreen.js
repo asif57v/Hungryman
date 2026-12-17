@@ -256,7 +256,7 @@ export default function LoginScreen() {
                     </>
                   ) : (
                     <>
-                      <Text style={styles.ctaText}>Get Start</Text>
+                      <Text style={styles.ctaText}>Get Started</Text>
                       <ArrowRight size={20} color="#ffffff" strokeWidth={2.8} />
                     </>
                   )}

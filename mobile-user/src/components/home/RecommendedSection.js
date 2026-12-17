@@ -16,6 +16,15 @@ function Tile({ restaurant, width }) {
   const { colors, isDark } = useTheme();
   const slug = restaurant.slug || restaurant.name.toLowerCase().replace(/\s+/g, "-");
   const rating = Number(restaurant.rating);
+  // "NEAR & FAST" only within 3 km; farther tiles show their distance instead (U20: a 6.8 km
+  // restaurant was labelled near). Unknown distance keeps the old label.
+  const distText = String(restaurant.distance || "").trim().toLowerCase();
+  const km = Number.isFinite(restaurant.distanceInKm)
+    ? restaurant.distanceInKm
+    : /\d\s*m$/.test(distText)
+      ? parseFloat(distText) / 1000
+      : parseFloat(distText);
+  const tagLabel = !Number.isFinite(km) || km <= 3 ? "NEAR & FAST" : `${km.toFixed(1)} KM AWAY`;
   return (
     <Pressable
       onPress={() => router.push(`/restaurants/${slug}`)}
@@ -25,7 +34,7 @@ function Tile({ restaurant, width }) {
       ]}
     >
       <View style={[styles.media, { backgroundColor: tw.gray50 }]}>
-        <RestaurantImageCarousel restaurant={restaurant} height={96} radiusStyle={styles.topRadius} />
+        <RestaurantImageCarousel restaurant={restaurant} height={96} radiusStyle={styles.topRadius} hideDishTag />
         <View
           style={[styles.rating, rating > 0 ? styles.ratingOn : styles.ratingNew]}
           pointerEvents="none"
@@ -41,7 +50,7 @@ function Tile({ restaurant, width }) {
         </Text>
         <View style={styles.tagRow}>
           <Flame size={14} color={colors.primary} fill={colors.primary} />
-          <Text style={[styles.tag, { color: colors.primary }]}>NEAR &amp; FAST</Text>
+          <Text style={[styles.tag, { color: colors.primary }]}>{tagLabel}</Text>
         </View>
       </View>
     </Pressable>

@@ -194,7 +194,7 @@ function Shimmer() {
  * autoPlay: advance every 7 s. priority: load the first image at high priority.
  * onSlideClick(slide): tap on the strip; slide = {url, id?, name?, price?, foodType?, isRecommended}.
  */
-function RestaurantImageCarousel({ restaurant, priority = false, autoPlay = false, height = 208, radiusStyle, onSlideClick, style }) {
+function RestaurantImageCarousel({ restaurant, priority = false, autoPlay = false, height = 208, radiusStyle, onSlideClick, style, hideDishTag = false }) {
   const carouselState = useContext(RestaurantCarouselStateContext);
   const setSyncedActiveSlide = carouselState?.setActiveSlide;
   const slides = useMemo(
@@ -262,6 +262,11 @@ function RestaurantImageCarousel({ restaurant, priority = false, autoPlay = fals
 
   const showShimmer = !loaded[safeIndex] && !shimmerTimedOut && !isImageUnavailable;
 
+  // Dots shrink to fit a narrow card: 32dp each overflowed small tiles, and the white active dot
+  // then showed up as a blank pill next to the rating (U16).
+  const dotHit = width > 0 && count > 0 ? Math.max(10, Math.min(32, Math.floor((width - 16) / count))) : 32;
+  const activeDot = Math.max(6, Math.min(24, dotHit - 4));
+
   return (
     <View
       style={[styles.root, { height }, radiusStyle, style]}
@@ -301,7 +306,8 @@ function RestaurantImageCarousel({ restaurant, priority = false, autoPlay = fals
 
       {showShimmer ? <Shimmer /> : null}
 
-      {currentSlide?.isRecommended && currentSlide?.foodType ? (
+      {/* hideDishTag: small home tiles put their own rating badge top-left, where these sit (U17). */}
+      {!hideDishTag && currentSlide?.isRecommended && currentSlide?.foodType ? (
         <View
           pointerEvents="none"
           style={[styles.vegMark, { borderColor: currentSlide.foodType === "Veg" ? "#00a63e" : "#dc2626" }]}
@@ -310,7 +316,7 @@ function RestaurantImageCarousel({ restaurant, priority = false, autoPlay = fals
         </View>
       ) : null}
 
-      {currentSlide?.isRecommended && currentSlide?.name ? (
+      {!hideDishTag && currentSlide?.isRecommended && currentSlide?.name ? (
         <View pointerEvents="none" style={[styles.tag, { left: currentSlide.foodType ? 48 : 12 }]}>
           <Sparkles size={12} color="#ffb900" fill="#ffb900" />
           <Text numberOfLines={1} style={styles.tagName}>
@@ -327,18 +333,19 @@ function RestaurantImageCarousel({ restaurant, priority = false, autoPlay = fals
       ) : null}
 
       {count > 1 ? (
-        <View style={styles.dots}>
+        // Small tiles: dots sit bottom-right, clear of the tile's own rating badge (U16).
+        <View style={[styles.dots, hideDishTag && styles.dotsRight]}>
           {slides.map((slide, index) => (
             <Pressable
               key={`dot-${index}`}
               onPress={() => goTo(index)}
-              style={styles.dotHit}
+              style={[styles.dotHit, { width: dotHit }]}
               accessibilityLabel={`Go to image ${index + 1}`}
             >
               <View
                 style={[
                   styles.dot,
-                  index === safeIndex ? { width: 24, backgroundColor: "#ffffff" } : { width: 6, backgroundColor: "rgba(255,255,255,0.5)" },
+                  index === safeIndex ? { width: activeDot, backgroundColor: "#ffffff" } : { width: 6, backgroundColor: "rgba(255,255,255,0.5)" },
                 ]}
               />
             </Pressable>
@@ -388,7 +395,8 @@ const styles = StyleSheet.create({
   unavailable: { zIndex: 2, alignItems: "center", justifyContent: "center", backgroundColor: "#f3f4f6" },
   unavailableText: { fontSize: 12, color: "#6a7282" },
   dots: { position: "absolute", bottom: 0, alignSelf: "center", flexDirection: "row", alignItems: "center", zIndex: 10 },
-  dotHit: { width: 40, height: 40, marginHorizontal: -4, alignItems: "center", justifyContent: "center" },
+  dotsRight: { alignSelf: "auto", right: 6 },
+  dotHit: { height: 40, alignItems: "center", justifyContent: "center" },
   dot: { height: 6, borderRadius: 3 },
   offerWrap: { marginBottom: 8, width: "100%", height: 30, overflow: "hidden" },
   offerRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, height: 30 },

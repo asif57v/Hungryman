@@ -469,7 +469,7 @@ export default function ProfessionalSearch() {
                             <span className="text-gray-200">•</span>
                             <div className="flex items-center gap-1.5">
                                <MapPin className="w-3.5 h-3.5 text-primary" />
-                               {userCoords?.latitude && r.location?.coordinates ? 
+                               {r.distanceText ? r.distanceText : userCoords?.latitude && r.location?.coordinates ? 
                                  `${calculateDistance(userCoords.latitude, userCoords.longitude, r.location.coordinates[1], r.location.coordinates[0]).toFixed(1)} km` 
                                  : (r.location?.area || "Nearby")
                                }

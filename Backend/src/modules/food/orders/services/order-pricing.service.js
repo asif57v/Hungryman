@@ -197,21 +197,83 @@ export async function calculateOrderPricing(userId, dto) {
 
   const tax = Math.round(itemTax + deliveryTax + platformTax + packagingTax);
 
-  let discount = 0;
-  let appliedCoupon = null;
-  let couponError = null;
   const codeRaw = dto.couponCode
     ? String(dto.couponCode).trim().toUpperCase()
     : "";
+  const { discount, appliedCoupon, couponError, fundedBy } = await resolveCoupon({
+    userId,
+    restaurantId: dto.restaurantId,
+    code: codeRaw,
+    subtotal,
+    eligibleSubtotalForCoupon,
+  });
+
+  const couponDiscount = discount;
+  const totalDiscount = couponDiscount;
+  const totalBeforeDiscount = subtotal + deliveryFee + tax + platformFee + packagingFee;
+  const total = Math.max(0, totalBeforeDiscount - totalDiscount);
+
+  return {
+    pricing: {
+      subtotal,
+      tax,
+      taxBreakdown: {
+        itemTax,
+        deliveryTax,
+        platformTax,
+        packagingTax
+      },
+      packagingFee,
+      deliveryFee,
+      deliveryFeeBreakdown: deliveryFeeBreakdown || undefined,
+      freeDeliveryUpTo: Number.isFinite(freeUpTo) ? freeUpTo : undefined,
+      platformFee,
+      discount: totalDiscount,
+      itemDiscount: itemDiscountTotal > 0 ? itemDiscountTotal : undefined,
+      couponDiscount: couponDiscount > 0 ? couponDiscount : undefined,
+      couponFundedBy: appliedCoupon ? fundedBy : undefined,
+      total,
+      currency: "INR",
+      couponCode: appliedCoupon?.code || codeRaw || null,
+      appliedCoupon,
+      couponError,
+    },
+  };
+}
+
+/**
+ * Finds and checks a coupon code for one order. Admin coupons (FoodOffer) are tried first, then
+ * the restaurant's own promo codes (Promocode).
+ *
+ * Returns { discount, appliedCoupon, couponError, fundedBy, offerId, source }:
+ * - fundedBy: 'platform' for admin coupons, 'restaurant' for the restaurant's own promo codes
+ *   (that discount is taken out of the restaurant's share of the order).
+ * - source: 'offer' | 'promocode' | null, offerId: the matched document id (also the key of
+ *   the per-user usage counter in FoodOfferUsage).
+ */
+export async function resolveCoupon({ userId, restaurantId, code, subtotal, eligibleSubtotalForCoupon }) {
+  let discount = 0;
+  let appliedCoupon = null;
+  let couponError = null;
+  let fundedBy = null;
+  let source = null;
+  let offerId = null;
+  const codeRaw = code ? String(code).trim().toUpperCase() : "";
 
   if (codeRaw) {
     const now = new Date();
     let offer = await FoodOffer.findOne({ couponCode: codeRaw }).lean();
+    if (offer) {
+      source = "offer";
+      fundedBy = "platform";
+    }
 
     if (!offer) {
       const { default: Promocode } = await import('../../../../models/Promocode.js');
-      const promo = await Promocode.findOne({ code: codeRaw, restaurantId: dto.restaurantId }).lean();
+      const promo = await Promocode.findOne({ code: codeRaw, restaurantId }).lean();
       if (promo) {
+        source = "promocode";
+        fundedBy = "restaurant";
         offer = {
           _id: promo._id,
           status: promo.isActive ? "active" : "inactive",
@@ -225,7 +287,7 @@ export async function calculateOrderPricing(userId, dto) {
           discountType: promo.discountType === 'PERCENTAGE' ? 'percentage' : 'flat',
           discountValue: promo.discountValue,
           maxDiscount: promo.maxDiscountAmount || 0,
-          perUserLimit: 0,
+          perUserLimit: promo.perUserLimit || 0,
           customerScope: "all"
         };
       }
@@ -237,7 +299,7 @@ export async function calculateOrderPricing(userId, dto) {
       const endOk = isOfferEndDateValid(offer.endDate, now);
       const scopeOk =
         offer.restaurantScope !== "selected" ||
-        String(offer.restaurantId || "") === String(dto.restaurantId || "");
+        String(offer.restaurantId || "") === String(restaurantId || "");
       const minOk = subtotal >= (Number(offer.minOrderValue) || 0);
       let usageOk = true;
       if (
@@ -327,36 +389,15 @@ export async function calculateOrderPricing(userId, dto) {
     } else {
       couponError = "Invalid or expired coupon code.";
     }
+    offerId = offer?._id || null;
   }
 
-  const couponDiscount = discount;
-  const totalDiscount = couponDiscount;
-  const totalBeforeDiscount = subtotal + deliveryFee + tax + platformFee + packagingFee;
-  const total = Math.max(0, totalBeforeDiscount - totalDiscount);
-
   return {
-    pricing: {
-      subtotal,
-      tax,
-      taxBreakdown: {
-        itemTax,
-        deliveryTax,
-        platformTax,
-        packagingTax
-      },
-      packagingFee,
-      deliveryFee,
-      deliveryFeeBreakdown: deliveryFeeBreakdown || undefined,
-      freeDeliveryUpTo: Number.isFinite(freeUpTo) ? freeUpTo : undefined,
-      platformFee,
-      discount: totalDiscount,
-      itemDiscount: itemDiscountTotal > 0 ? itemDiscountTotal : undefined,
-      couponDiscount: couponDiscount > 0 ? couponDiscount : undefined,
-      total,
-      currency: "INR",
-      couponCode: appliedCoupon?.code || codeRaw || null,
-      appliedCoupon,
-      couponError,
-    },
+    discount,
+    appliedCoupon,
+    couponError,
+    fundedBy: appliedCoupon ? fundedBy : null,
+    source: appliedCoupon ? source : null,
+    offerId: appliedCoupon ? offerId : null,
   };
 }

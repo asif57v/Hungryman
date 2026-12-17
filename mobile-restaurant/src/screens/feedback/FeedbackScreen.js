@@ -1,8 +1,8 @@
 // Port of pages/restaurant/Feedback.jsx (Feedback tab, ?tab=reviews|complaints).
 // Reviews are built on the client from delivered orders (getOrders limit 1000, up to 50 pages);
 // complaints come from getComplaints with a date preset / custom range and an issue-type filter.
-// The refresh button (window.location.reload on web) refetches everything. As on web, the
-// reviews search box and filter button have no effect (the reviews filter sheet is never rendered).
+// The refresh button (window.location.reload on web) refetches everything.
+// Reviews: search (name / text / order id), a sort sheet and an empty state (fixed 2026-12-17, R3).
 import dayjs from "dayjs";
 import { router, useLocalSearchParams } from "expo-router";
 import { Calendar, HelpCircle, RotateCcw, Search, SlidersHorizontal, Star, X } from "lucide-react-native";
@@ -167,7 +167,11 @@ function FeedbackScreen() {
   }, [tabFromUrl]);
 
   const [reviews, setReviews] = useState([]);
-  const [filterValues] = useState({ duration: null, sortBy: "newest", reviewType: [] });
+  const [reviewsLoaded, setReviewsLoaded] = useState(false);
+  const [filterValues, setFilterValues] = useState({ duration: null, sortBy: "newest", reviewType: [] });
+  // Reviews search + sort sheet (R3: the box and the filter button did nothing).
+  const [reviewsSearchQuery, setReviewsSearchQuery] = useState("");
+  const [isReviewsFilterOpen, setIsReviewsFilterOpen] = useState(false);
   const [complaintsFilterValues, setComplaintsFilterValues] = useState({ issueType: [], reasons: [] });
   const [isComplaintsFilterOpen, setIsComplaintsFilterOpen] = useState(false);
   const [complaintsSearchQuery, setComplaintsSearchQuery] = useState("");
@@ -324,6 +328,7 @@ function FeedbackScreen() {
         })
         .filter((review) => review.rating !== null || (review.reviewText && review.reviewText !== "No review text"));
       setReviews(transformed);
+      setReviewsLoaded(true);
     })();
     return () => {
       alive = false;
@@ -331,7 +336,12 @@ function FeedbackScreen() {
   }, [isLoadingRestaurant, restaurantData]);
 
   const displayedReviews = useMemo(() => {
-    const filtered = [...reviews];
+    const q = reviewsSearchQuery.trim().toLowerCase();
+    const filtered = q
+      ? reviews.filter((r) =>
+          [r.userName, r.reviewText, r.orderNumber].some((v) => String(v || "").toLowerCase().includes(q)),
+        )
+      : [...reviews];
     if (filterValues.sortBy) {
       // The web sorts by new Date(review.date) ("19 Oct, 2026"), i.e. by calendar day.
       filtered.sort((a, b) => {
@@ -343,7 +353,7 @@ function FeedbackScreen() {
       });
     }
     return filtered;
-  }, [reviews, filterValues]);
+  }, [reviews, filterValues, reviewsSearchQuery]);
 
   const handleDateRangeSelect = (range) => {
     setSelectedDateRange(range);
@@ -394,7 +404,7 @@ function FeedbackScreen() {
     <View style={styles.controlsRow}>
       <Pressable onPress={() => setIsDateSelectorOpen(true)} style={[styles.controlBox, styles.dateBtn]}>
         <View>
-          <Text style={styles.dateValue}>{selectedDateRange}</Text>
+          <Text style={styles.dateValue}>{rangeLabel(selectedDateRange)}</Text>
           <Text style={styles.dateHint}>Select date range</Text>
         </View>
         <Calendar size={16} color={pal.gray400} />
@@ -410,10 +420,13 @@ function FeedbackScreen() {
         <TextInput
           placeholder="Search reviews"
           placeholderTextColor={pal.gray400}
+          value={reviewsSearchQuery}
+          onChangeText={setReviewsSearchQuery}
+          returnKeyType="search"
           style={[styles.searchInput, inputFont]}
         />
       </View>
-      <Pressable style={styles.controlBox}>
+      <Pressable onPress={() => setIsReviewsFilterOpen(true)} style={styles.controlBox}>
         <SlidersHorizontal size={16} color={pal.gray900} />
       </Pressable>
     </View>
@@ -437,6 +450,18 @@ function FeedbackScreen() {
     } else {
       data = complaints;
     }
+  } else if (!reviewsLoaded) {
+    empty = (
+      <View style={styles.loader}>
+        <ActivityIndicator color={pal.gray400} />
+      </View>
+    );
+  } else if (displayedReviews.length === 0) {
+    empty = (
+      <View style={styles.emptyBox}>
+        <Text style={styles.emptyText}>{reviews.length === 0 ? "No reviews yet" : "No reviews match your search"}</Text>
+      </View>
+    );
   } else {
     data = displayedReviews;
   }
@@ -600,9 +625,68 @@ function FeedbackScreen() {
           })}
         </View>
       </CenterSheet>
+
+      <CenterSheet
+        open={isReviewsFilterOpen}
+        onClose={() => setIsReviewsFilterOpen(false)}
+        maxHeight="80%"
+        backdrop="rgba(0,0,0,0.4)"
+        panelStyle={{ borderRadius: 32 }}
+        contentStyle={styles.filterBody}
+        footer={
+          <View style={styles.filterFooter}>
+            <Pressable
+              onPress={() => {
+                setFilterValues((v) => ({ ...v, sortBy: "newest" }));
+                setReviewsSearchQuery("");
+              }}
+              style={styles.resetBtn}
+            >
+              {({ pressed }) => <Text style={[styles.resetText, pressed && { color: pal.slate900 }]}>Reset</Text>}
+            </Pressable>
+            <ScalePressable scaleTo={0.98} onPress={() => setIsReviewsFilterOpen(false)} style={styles.applyFiltersBtn}>
+              <Text style={styles.applyFiltersText}>Apply Filters</Text>
+            </ScalePressable>
+          </View>
+        }
+        header={
+          <View style={styles.filterHeader}>
+            <Text style={styles.filterTitle}>Sort reviews</Text>
+            <Pressable
+              onPress={() => setIsReviewsFilterOpen(false)}
+              style={({ pressed }) => [styles.filterClose, pressed && { backgroundColor: pal.slate50 }]}
+            >
+              <X size={20} color={pal.slate400} />
+            </Pressable>
+          </View>
+        }
+      >
+        <Text style={styles.filterSection}>SORT BY</Text>
+        <View style={styles.chips}>
+          {REVIEW_SORTS.map((opt) => {
+            const active = filterValues.sortBy === opt.id;
+            return (
+              <Pressable
+                key={opt.id}
+                onPress={() => setFilterValues((v) => ({ ...v, sortBy: opt.id }))}
+                style={[styles.chip, active ? styles.chipActive : styles.chipInactive]}
+              >
+                <Text style={[styles.chipText, { color: active ? "#ffffff" : pal.slate600 }]}>{opt.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </CenterSheet>
     </View>
   );
 }
+
+const REVIEW_SORTS = [
+  { id: "newest", label: "Newest" },
+  { id: "oldest", label: "Oldest" },
+  { id: "bestRated", label: "Best rated" },
+  { id: "worstRated", label: "Worst rated" },
+];
 
 function Gap() {
   return <View style={{ height: 16 }} />;

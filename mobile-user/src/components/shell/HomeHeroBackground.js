@@ -50,7 +50,9 @@ function Slide({ uri, active, index }) {
  * rule is 360 when images exist, otherwise the measured height of HomeHeader + FestBanner
  * (300 before measuring). Render it absolutely at the top of Home, behind the header.
  */
-export default function HomeHeroBackground({ images = [], height = 300, style }) {
+const DEFAULT_COLORS = ["#3a142c", "#1a0a14"];
+
+export default function HomeHeroBackground({ images = [], height = 300, style, colors = DEFAULT_COLORS }) {
   const list = Array.isArray(images) ? images.map(resolveMediaUrl).filter(Boolean) : [];
   const active = list.length > 0;
   const [bgIndex, setBgIndex] = useState(0);
@@ -63,7 +65,7 @@ export default function HomeHeroBackground({ images = [], height = 300, style })
 
   return (
     <View style={[styles.root, { height: active ? 360 : height }, style]} pointerEvents="none">
-      <LinearGradient colors={["#3a142c", "#1a0a14"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={colors} style={StyleSheet.absoluteFill} />
       {active ? (
         <View style={[StyleSheet.absoluteFill, styles.media]}>
           {list.map((uri, index) => (
