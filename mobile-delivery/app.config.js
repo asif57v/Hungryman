@@ -18,7 +18,7 @@ module.exports = {
     userInterfaceStyle: "automatic",
     android: {
       package: "com.hungryman.delivery",
-      versionCode: 3,
+      versionCode: 5,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -43,7 +43,7 @@ module.exports = {
       // FOREGROUND_SERVICE_MEDIA_PLAYBACK: the offer ring plays only while the app is open (ring.js,
       // shouldPlayInBackground: false); in the background the notification sound and the offer-alert
       // shortService ring instead, so no media-playback service is needed (Play would ask for a declaration).
-      blockedPermissions: ["android.permission.RECORD_AUDIO", "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"],
+      blockedPermissions: ["android.permission.RECORD_AUDIO", "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO"],
     },
     plugins: [
       [
@@ -67,10 +67,10 @@ module.exports = {
       [
         "expo-splash-screen",
         {
-          image: "./assets/splash-native.png",
+          image: "./assets/splash-logo.png",
           imageWidth: 288,
           resizeMode: "contain",
-          backgroundColor: "#ffffff",
+          backgroundColor: "#15498B",
         },
       ],
       [

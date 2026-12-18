@@ -1,7 +1,7 @@
 // Port of Frontend/src/modules/Food/pages/user/Under250.jsx (bottom-nav tab).
 // The web imports PageNavbar but does not render it ("Header removed"), so neither does this screen.
 import * as Clipboard from "expo-clipboard";
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Linking, Share, View } from "react-native";
 import {
@@ -68,7 +68,9 @@ const parseDistance = (distance) => {
   return 999;
 };
 
-// Survives tab switches and remounts like the web's module-level pageCache.
+// Survives tab switches and remounts like the web's module-level pageCache. Lives for one app
+// session: filled once (by prefetchUnder250 at app open, or by the first visit) and reused, so
+// opening the tab again shows the page instantly instead of reloading (user request 2026-12-17).
 const pageCache = {
   zoneId: null,
   categories: null,
@@ -78,7 +80,167 @@ const pageCache = {
   visibleRestaurantCount: 0,
   hasMore: true,
   fetchedIds: null,
+  priceLimit: null,
+  rawZoneId: undefined, // zone the restaurant list belongs to (zoneId is also set by banners/categories)
+  pending: null, // { zoneId, promise } while prefetchUnder250 runs
 };
+// The scan intro plays once per app session, and never when the data is already cached.
+const session = { scanShown: false };
+
+const FIRST_CHUNK = 5;
+
+// One restaurant + its menu response -> the card model (dishes at or under the price limit), or null.
+function buildUnder250Restaurant(restaurant, menuResponse, { uLat, uLng, priceLimit, allRaw }) {
+  const restaurantId = restaurant?.restaurantId || restaurant?._id;
+  const menu = getMenuFromResponse(menuResponse);
+  const menuItems = flattenMenuItems(menu)
+    .filter((item) => Number(item?.price || 0) <= priceLimit && item?.isAvailable !== false)
+    .map((item) => {
+      const foodType = String(item?.foodType || "").toLowerCase();
+      return {
+        ...item,
+        id: String(item?.id || item?._id || `${restaurantId}-${item?.name || "dish"}`),
+        price: Number(item?.price || 0),
+        isVeg: foodType.includes("veg") && !foodType.includes("non"),
+        image:
+          item?.image ||
+          restaurant?.coverImages?.[0]?.url ||
+          restaurant?.coverImages?.[0] ||
+          restaurant?.menuImages?.[0]?.url ||
+          restaurant?.menuImages?.[0] ||
+          restaurant?.profileImage?.url ||
+          "",
+      };
+    });
+  if (menuItems.length === 0) return null;
+
+  const deliveryMinutes =
+    Number(restaurant?.estimatedDeliveryTimeMinutes) || Number(restaurant?.estimatedDeliveryTime) || null;
+  const rl = restaurant?.location;
+  const rLat = Number(rl?.latitude ?? (Array.isArray(rl?.coordinates) ? rl.coordinates[1] : null));
+  const rLng = Number(rl?.longitude ?? (Array.isArray(rl?.coordinates) ? rl.coordinates[0] : null));
+  const canCompute = [uLat, uLng, rLat, rLng].every(Number.isFinite) && uLat && uLng && rLat && rLng;
+  const distanceInKm =
+    restaurant?.distanceInKm !== undefined ? restaurant.distanceInKm : canCompute ? calculateDistanceKm(uLat, uLng, rLat, rLng) : null;
+  const fallbackDistance =
+    typeof restaurant?.distance === "number"
+      ? formatDistanceKm(restaurant.distance)
+      : restaurant?.distanceText || restaurant?.distance || "";
+
+  return {
+    id: String(restaurantId),
+    restaurantId: String(restaurantId),
+    slug:
+      restaurant?.slug ||
+      String(restaurant?.restaurantName || restaurant?.name || "")
+        .toLowerCase()
+        .replace(/\s+/g, "-"),
+    name: restaurant?.restaurantName || restaurant?.name || "Restaurant",
+    rating: Number(restaurant?.rating || 0),
+    totalRatings: Number(restaurant?.totalRatings || restaurant?.ratingCount || 0),
+    deliveryTime: restaurant?.estimatedDeliveryTime || (deliveryMinutes ? `${deliveryMinutes} mins` : "30 mins"),
+    distance:
+      restaurant?.distanceText ||
+      (distanceInKm !== null && distanceInKm !== undefined ? formatDistanceKm(distanceInKm) : fallbackDistance),
+    distanceInKm,
+    distanceText: restaurant?.distanceText || null,
+    distanceInfo: restaurant?.distanceInfo || null,
+    discount: restaurant?.discount || 0,
+    itemDiscounts: Array.isArray(restaurant?.itemDiscounts) ? restaurant.itemDiscounts : [],
+    discountRules: Array.isArray(restaurant?.discountRules) ? restaurant.discountRules : [],
+    isActive: restaurant?.isActive !== false,
+    isAcceptingOrders: restaurant?.isAcceptingOrders !== false,
+    openDays: Array.isArray(restaurant?.openDays) ? restaurant.openDays : [],
+    outletTimings: restaurant?.outletTimings || null,
+    deliveryTimings: restaurant?.deliveryTimings || null,
+    openingTime: restaurant?.openingTime || restaurant?.deliveryTimings?.openingTime || null,
+    closingTime: restaurant?.closingTime || restaurant?.deliveryTimings?.closingTime || null,
+    originalIndex: allRaw.findIndex((r) => String(r?.restaurantId || r?._id) === String(restaurantId)),
+    menuItems,
+  };
+}
+
+const mapCategories = (payload) => {
+  const raw = Array.isArray(payload?.categories) ? payload.categories : Array.isArray(payload) ? payload : [];
+  return raw
+    .map((cat, index) => {
+      const name = String(cat?.name || "").trim();
+      if (!name) return null;
+      return {
+        id: String(cat?.id || cat?._id || cat?.slug || `cat-${index}`),
+        name,
+        slug: String(cat?.slug || name.toLowerCase().replace(/\s+/g, "-")),
+        image: cat?.imageUrl || cat?.image || cat?.icon || "",
+      };
+    })
+    .filter(Boolean);
+};
+
+const mapBanners = (res) => {
+  const data = res?.data;
+  const list = Array.isArray(data?.banners) ? data.banners : Array.isArray(data) ? data : [];
+  return list.map((b) => (typeof b?.imageUrl === "string" ? b.imageUrl.trim() : "")).filter(Boolean);
+};
+
+const isCacheReady = (zoneId) => pageCache.rawZoneId === zoneId && Array.isArray(pageCache.allRawRestaurants);
+const isPrefetching = (zoneId) => Boolean(pageCache.pending && pageCache.pending.zoneId === zoneId);
+
+/**
+ * Loads everything the Under ₹250 tab needs for the first screen (categories, banners, price
+ * limit, restaurant list and the first chunk of menus) into pageCache. Called once at app open
+ * from the tabs layout; repeated calls for the same zone reuse the cache or the running request.
+ */
+export function prefetchUnder250(zoneId, location) {
+  if (isCacheReady(zoneId)) return Promise.resolve();
+  if (pageCache.pending && pageCache.pending.zoneId === zoneId) return pageCache.pending.promise;
+
+  const promise = (async () => {
+    const params = zoneId ? { zoneId } : {};
+    if (location?.latitude && location?.longitude) {
+      params.lat = location.latitude;
+      params.lng = location.longitude;
+    }
+    const [cats, banners, settings, restaurantsRes] = await Promise.all([
+      getPublicCategories(zoneId || null).catch(() => null),
+      getUnder250Banners(zoneId).catch(() => null),
+      getPublicLandingSettings(zoneId).catch(() => null),
+      getRestaurants(params).catch(() => null),
+    ]);
+    const priceLimit = typeof settings?.under250PriceLimit === "number" ? settings.under250PriceLimit : 250;
+    const allRaw = Array.isArray(restaurantsRes?.data?.restaurants) ? restaurantsRes.data.restaurants : [];
+    const firstSlice = allRaw.slice(0, FIRST_CHUNK);
+    const uLat = Number(location?.latitude);
+    const uLng = Number(location?.longitude);
+    const built = await Promise.all(
+      firstSlice.map(async (restaurant) => {
+        const restaurantId = restaurant?.restaurantId || restaurant?._id;
+        if (!restaurantId) return null;
+        try {
+          const menuResponse = await getMenuByRestaurantId(restaurantId);
+          return buildUnder250Restaurant(restaurant, menuResponse, { uLat, uLng, priceLimit, allRaw });
+        } catch {
+          return null;
+        }
+      }),
+    );
+    // A newer zone may have started meanwhile; only the matching run writes the cache.
+    if (pageCache.pending?.promise !== promise) return;
+    pageCache.zoneId = zoneId;
+    pageCache.categories = cats ? mapCategories(cats) : [];
+    pageCache.bannerImages = banners ? mapBanners(banners) : [];
+    pageCache.priceLimit = priceLimit;
+    pageCache.allRawRestaurants = allRaw;
+    pageCache.rawZoneId = zoneId;
+    pageCache.under250Restaurants = built.filter(Boolean);
+    pageCache.visibleRestaurantCount = firstSlice.length ? FIRST_CHUNK : 0;
+    pageCache.fetchedIds = new Set(firstSlice.map((r) => String(r?.restaurantId || r?._id)));
+    pageCache.hasMore = FIRST_CHUNK < allRaw.length;
+  })().finally(() => {
+    if (pageCache.pending?.promise === promise) pageCache.pending = null;
+  });
+  pageCache.pending = { zoneId, promise };
+  return promise;
+}
 
 const HEADER_ROWS = 3; // banner, sticky chips, filters
 
@@ -88,8 +250,8 @@ export default function Under250Screen() {
   const { isAuthenticated } = useAuth();
   const { addToCart, updateQuantity, removeFromCart, getCartItem, cart } = useCart();
 
-  const [initialCacheValid] = useState(() => pageCache.zoneId === zoneId);
-  const [showScanAnimation, setShowScanAnimation] = useState(true);
+  const [initialCacheValid] = useState(() => isCacheReady(zoneId));
+  const [showScanAnimation, setShowScanAnimation] = useState(() => !session.scanShown && !isCacheReady(zoneId));
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState(null);
@@ -109,7 +271,9 @@ export default function Under250Screen() {
   const [loadingBanner, setLoadingBanner] = useState(() => !(initialCacheValid && pageCache.bannerImages));
   const [under250Restaurants, setUnder250Restaurants] = useState(() => (initialCacheValid ? pageCache.under250Restaurants || [] : []));
   const [loadingRestaurants, setLoadingRestaurants] = useState(() => !(initialCacheValid && pageCache.allRawRestaurants));
-  const [under250PriceLimit, setUnder250PriceLimit] = useState(250);
+  const [under250PriceLimit, setUnder250PriceLimit] = useState(() =>
+    initialCacheValid && typeof pageCache.priceLimit === "number" ? pageCache.priceLimit : 250,
+  );
   const [allRawRestaurants, setAllRawRestaurants] = useState(() => (initialCacheValid ? pageCache.allRawRestaurants || [] : []));
   const [visibleRestaurantCount, setVisibleRestaurantCount] = useState(() =>
     initialCacheValid ? pageCache.visibleRestaurantCount || 0 : 0,
@@ -129,13 +293,39 @@ export default function Under250Screen() {
     locationRef.current = location;
   }, [location]);
 
-  // The web page remounts (and replays the scan intro) on every visit; tabs stay mounted.
-  useFocusEffect(
-    useCallback(() => {
-      setShowScanAnimation(true);
-    }, []),
-  );
-  const onScanComplete = useCallback(() => setShowScanAnimation(false), []);
+  // The web replays the scan intro on every visit; here it plays once per app session and only
+  // while there is nothing cached to show, so later visits open instantly.
+  const onScanComplete = useCallback(() => {
+    session.scanShown = true;
+    setShowScanAnimation(false);
+  }, []);
+
+  // The app-open prefetch may still be running: wait for it instead of fetching everything twice.
+  // (The fetch effects below skip while it runs; see isPrefetching.)
+  useEffect(() => {
+    if (!pageCache.pending || pageCache.pending.zoneId !== zoneId) return undefined;
+    let cancelled = false;
+    setLoadingRestaurants(true);
+    setLoadingCategories(true);
+    setLoadingBanner(true);
+    pageCache.pending.promise.then(() => {
+      if (cancelled || !isCacheReady(zoneId)) return;
+      fetchedIdsRef.current = new Set(pageCache.fetchedIds || []);
+      setCategories(pageCache.categories || []);
+      setBannerImages(pageCache.bannerImages || []);
+      if (typeof pageCache.priceLimit === "number") setUnder250PriceLimit(pageCache.priceLimit);
+      setUnder250Restaurants(pageCache.under250Restaurants || []);
+      setHasMore(pageCache.hasMore);
+      setAllRawRestaurants(pageCache.allRawRestaurants);
+      setVisibleRestaurantCount(pageCache.visibleRestaurantCount);
+      setLoadingRestaurants(false);
+      setLoadingCategories(false);
+      setLoadingBanner(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [zoneId]);
 
   // Restore persisted filters (web: scoped storage key food-under-250-filters).
   useEffect(() => {
@@ -259,7 +449,8 @@ export default function Under250Screen() {
 
   // Banners.
   useEffect(() => {
-    if (pageCache.zoneId === zoneId && pageCache.bannerImages?.length > 0) {
+    if (isPrefetching(zoneId)) return undefined;
+    if (pageCache.zoneId === zoneId && Array.isArray(pageCache.bannerImages)) {
       setBannerImages(pageCache.bannerImages);
       setLoadingBanner(false);
       return undefined;
@@ -269,9 +460,7 @@ export default function Under250Screen() {
     getUnder250Banners(zoneId)
       .then((res) => {
         if (cancelled) return;
-        const data = res?.data;
-        const list = Array.isArray(data?.banners) ? data.banners : Array.isArray(data) ? data : [];
-        const images = list.map((b) => (typeof b?.imageUrl === "string" ? b.imageUrl.trim() : "")).filter(Boolean);
+        const images = mapBanners(res);
         setBannerImages(images);
         pageCache.bannerImages = images;
         pageCache.zoneId = zoneId;
@@ -289,11 +478,19 @@ export default function Under250Screen() {
 
   // Dynamic price limit from landing settings.
   useEffect(() => {
+    if (isPrefetching(zoneId)) return undefined;
+    if (pageCache.zoneId === zoneId && typeof pageCache.priceLimit === "number") {
+      setUnder250PriceLimit(pageCache.priceLimit);
+      return undefined;
+    }
     let cancelled = false;
     getPublicLandingSettings(zoneId)
       .then((settings) => {
         if (cancelled || !settings) return;
-        if (typeof settings.under250PriceLimit === "number") setUnder250PriceLimit(settings.under250PriceLimit);
+        if (typeof settings.under250PriceLimit === "number") {
+          setUnder250PriceLimit(settings.under250PriceLimit);
+          pageCache.priceLimit = settings.under250PriceLimit;
+        }
       })
       .catch(() => setUnder250PriceLimit(250));
     return () => {
@@ -303,6 +500,8 @@ export default function Under250Screen() {
 
   // 1. Raw restaurant list.
   useEffect(() => {
+    // Cached for this zone (prefetch or an earlier visit): keep it, no reload.
+    if (isPrefetching(zoneId) || isCacheReady(zoneId)) return undefined;
     let cancelled = false;
     (async () => {
       try {
@@ -322,6 +521,7 @@ export default function Under250Screen() {
           fetchedIdsRef.current.clear();
           setHasMore(restaurantsRaw.length > 0);
           pageCache.allRawRestaurants = restaurantsRaw;
+          pageCache.rawZoneId = zoneId;
           pageCache.visibleRestaurantCount = 5;
           pageCache.under250Restaurants = [];
           pageCache.fetchedIds = new Set();
@@ -369,72 +569,12 @@ export default function Under250Screen() {
             if (!restaurantId) return null;
             try {
               const menuResponse = await getMenuByRestaurantId(restaurantId);
-              const menu = getMenuFromResponse(menuResponse);
-              const menuItems = flattenMenuItems(menu)
-                .filter((item) => Number(item?.price || 0) <= under250PriceLimit && item?.isAvailable !== false)
-                .map((item) => {
-                  const foodType = String(item?.foodType || "").toLowerCase();
-                  return {
-                    ...item,
-                    id: String(item?.id || item?._id || `${restaurantId}-${item?.name || "dish"}`),
-                    price: Number(item?.price || 0),
-                    isVeg: foodType.includes("veg") && !foodType.includes("non"),
-                    image:
-                      item?.image ||
-                      restaurant?.coverImages?.[0]?.url ||
-                      restaurant?.coverImages?.[0] ||
-                      restaurant?.menuImages?.[0]?.url ||
-                      restaurant?.menuImages?.[0] ||
-                      restaurant?.profileImage?.url ||
-                      "",
-                  };
-                });
-              if (menuItems.length === 0) return null;
-
-              const deliveryMinutes =
-                Number(restaurant?.estimatedDeliveryTimeMinutes) || Number(restaurant?.estimatedDeliveryTime) || null;
-              const rl = restaurant?.location;
-              const rLat = Number(rl?.latitude ?? (Array.isArray(rl?.coordinates) ? rl.coordinates[1] : null));
-              const rLng = Number(rl?.longitude ?? (Array.isArray(rl?.coordinates) ? rl.coordinates[0] : null));
-              const canCompute = [uLat, uLng, rLat, rLng].every(Number.isFinite) && uLat && uLng && rLat && rLng;
-              const distanceInKm =
-                restaurant?.distanceInKm !== undefined ? restaurant.distanceInKm : canCompute ? calculateDistanceKm(uLat, uLng, rLat, rLng) : null;
-              const fallbackDistance =
-                typeof restaurant?.distance === "number"
-                  ? formatDistanceKm(restaurant.distance)
-                  : restaurant?.distanceText || restaurant?.distance || "";
-
-              return {
-                id: String(restaurantId),
-                restaurantId: String(restaurantId),
-                slug:
-                  restaurant?.slug ||
-                  String(restaurant?.restaurantName || restaurant?.name || "")
-                    .toLowerCase()
-                    .replace(/\s+/g, "-"),
-                name: restaurant?.restaurantName || restaurant?.name || "Restaurant",
-                rating: Number(restaurant?.rating || 0),
-                totalRatings: Number(restaurant?.totalRatings || restaurant?.ratingCount || 0),
-                deliveryTime: restaurant?.estimatedDeliveryTime || (deliveryMinutes ? `${deliveryMinutes} mins` : "30 mins"),
-                distance:
-                  restaurant?.distanceText ||
-                  (distanceInKm !== null && distanceInKm !== undefined ? formatDistanceKm(distanceInKm) : fallbackDistance),
-                distanceInKm,
-                distanceText: restaurant?.distanceText || null,
-                distanceInfo: restaurant?.distanceInfo || null,
-                discount: restaurant?.discount || 0,
-                itemDiscounts: Array.isArray(restaurant?.itemDiscounts) ? restaurant.itemDiscounts : [],
-                discountRules: Array.isArray(restaurant?.discountRules) ? restaurant.discountRules : [],
-                isActive: restaurant?.isActive !== false,
-                isAcceptingOrders: restaurant?.isAcceptingOrders !== false,
-                openDays: Array.isArray(restaurant?.openDays) ? restaurant.openDays : [],
-                outletTimings: restaurant?.outletTimings || null,
-                deliveryTimings: restaurant?.deliveryTimings || null,
-                openingTime: restaurant?.openingTime || restaurant?.deliveryTimings?.openingTime || null,
-                closingTime: restaurant?.closingTime || restaurant?.deliveryTimings?.closingTime || null,
-                originalIndex: allRawRestaurants.findIndex((r) => String(r?.restaurantId || r?._id) === String(restaurantId)),
-                menuItems,
-              };
+              return buildUnder250Restaurant(restaurant, menuResponse, {
+                uLat,
+                uLng,
+                priceLimit: under250PriceLimit,
+                allRaw: allRawRestaurants,
+              });
             } catch {
               return null;
             }
@@ -481,7 +621,8 @@ export default function Under250Screen() {
 
   // Categories.
   useEffect(() => {
-    if (pageCache.zoneId === zoneId && pageCache.categories?.length > 0) {
+    if (isPrefetching(zoneId)) return undefined;
+    if (pageCache.zoneId === zoneId && Array.isArray(pageCache.categories)) {
       setCategories(pageCache.categories);
       setLoadingCategories(false);
       return undefined;
@@ -491,19 +632,7 @@ export default function Under250Screen() {
       try {
         setLoadingCategories(true);
         const payload = (await getPublicCategories(zoneId || null)) || {};
-        const raw = Array.isArray(payload?.categories) ? payload.categories : Array.isArray(payload) ? payload : [];
-        const mapped = raw
-          .map((cat, index) => {
-            const name = String(cat?.name || "").trim();
-            if (!name) return null;
-            return {
-              id: String(cat?.id || cat?._id || cat?.slug || `cat-${index}`),
-              name,
-              slug: String(cat?.slug || name.toLowerCase().replace(/\s+/g, "-")),
-              image: cat?.imageUrl || cat?.image || cat?.icon || "",
-            };
-          })
-          .filter(Boolean);
+        const mapped = mapCategories(payload);
         if (!cancelled) {
           setCategories(mapped);
           pageCache.categories = mapped;

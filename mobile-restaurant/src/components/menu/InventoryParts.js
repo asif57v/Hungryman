@@ -87,51 +87,41 @@ export function SearchToolsCard({
   const clearColor = mixHex(colors.primaryStrong, brand.muted, 0.4);
   return (
     <View style={styles.toolsWrap}>
+      {/* Compact on purpose (phone feedback 2026-12-17): the old title + summary + separate
+          button row took ~40% of the screen. Search, Filters and Add now share one row. */}
       <View style={styles.toolsCard}>
-        <View style={styles.toolsHead}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.toolsTitle}>
-              {activeTab === "add-ons" ? "Search and review add-ons" : "Search and manage menu inventory"}
-            </Text>
-            <Text style={styles.toolsSub}>{summary}</Text>
+        <View style={styles.toolsRow}>
+          <View style={styles.searchBox}>
+            <Search size={16} color={pal.slate400} style={styles.searchIcon} />
+            <TextInput
+              value={searchQuery}
+              onChangeText={onSearchChange}
+              placeholder={activeTab === "add-ons" ? "Search add-ons" : "Search menu items"}
+              placeholderTextColor={pal.slate400}
+              selectionColor={colors.primary}
+              style={[styles.searchInput, inputFont, { borderColor: colors.primaryTint15, backgroundColor: colors.primaryTint3 }]}
+            />
+            {searchQuery ? (
+              <Pressable onPress={() => onSearchChange("")} style={styles.searchClear} hitSlop={6} accessibilityLabel="Clear search">
+                <X size={16} color={pal.slate400} />
+              </Pressable>
+            ) : null}
           </View>
-          {hasActiveTools ? (
-            <Pressable onPress={onClearAll} style={[styles.clearAll, { borderColor: colors.primaryTint15 }]}>
-              <Text style={[styles.clearAllText, { color: clearColor }]}>Clear all</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View style={styles.searchBox}>
-          <Search size={16} color={pal.slate400} style={styles.searchIcon} />
-          <TextInput
-            value={searchQuery}
-            onChangeText={onSearchChange}
-            placeholder={activeTab === "add-ons" ? "Search add-ons by name or status" : "Search categories or menu items"}
-            placeholderTextColor={pal.slate400}
-            selectionColor={colors.primary}
-            style={[styles.searchInput, inputFont, { borderColor: colors.primaryTint15, backgroundColor: colors.primaryTint3 }]}
-          />
-          {searchQuery ? (
-            <Pressable onPress={() => onSearchChange("")} style={styles.searchClear} hitSlop={6} accessibilityLabel="Clear search">
-              <X size={16} color={pal.slate400} />
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View style={styles.toolsButtons}>
-          <Pressable onPress={onOpenFilter} style={[styles.filterBtn, { borderColor: colors.primaryTint15 }]}>
-            <SlidersHorizontal size={16} color={colors.primary} />
-            <Text style={[styles.filterBtnText, { color: colors.primaryStrong }]}>Filters</Text>
+          <Pressable
+            onPress={onOpenFilter}
+            style={[styles.filterBtn, { borderColor: colors.primaryTint15 }]}
+            accessibilityLabel="Filters"
+          >
+            <SlidersHorizontal size={18} color={colors.primary} />
             {selectedFilter !== "all" ? <View style={[styles.filterDot, { backgroundColor: colors.primary }]} /> : null}
           </Pressable>
           {activeTab !== "add-ons" ? (
             <Pressable onPress={onAddItem} style={[styles.primaryBtn, { backgroundColor: colors.primary }]}>
-              <Text style={styles.primaryBtnText}>+ Add item</Text>
+              <Text style={styles.primaryBtnText}>+ Add</Text>
             </Pressable>
           ) : (
-            <Pressable onPress={onToggleAddon} style={[styles.primaryBtn, { backgroundColor: colors.primary, minWidth: 128 }]}>
-              <Text style={styles.primaryBtnText}>{isAddAddonOpen ? "Close" : "Add Add-on"}</Text>
+            <Pressable onPress={onToggleAddon} style={[styles.primaryBtn, { backgroundColor: colors.primary }]}>
+              <Text style={styles.primaryBtnText}>{isAddAddonOpen ? "Close" : "+ Add"}</Text>
             </Pressable>
           )}
         </View>
@@ -144,6 +134,12 @@ export function SearchToolsCard({
           contentContainerStyle={styles.chipsRow}
           keyboardShouldPersistTaps="handled"
         >
+          {hasActiveTools ? (
+            <Pressable onPress={onClearAll} style={[styles.chip, styles.clearAll, { borderColor: colors.primaryTint15 }]}>
+              <X size={12} color={clearColor} />
+              <Text style={[styles.chipText, { color: clearColor }]}>Clear</Text>
+            </Pressable>
+          ) : null}
           {filterOptions.map((option) => {
             const isActive = selectedFilter === option.value;
             return (
@@ -562,58 +558,52 @@ const styles = StyleSheet.create({
   tabLabel: { fontSize: 14, fontWeight: "600" },
   tabCount: { minWidth: 24, minHeight: 20, borderRadius: 9999, paddingHorizontal: 8, paddingVertical: 2, alignItems: "center", justifyContent: "center" },
   tabCountText: { fontSize: 12, fontWeight: "600" },
-  toolsWrap: { paddingHorizontal: 16, paddingBottom: 16, backgroundColor: "rgba(243,245,248,0.95)" },
+  toolsWrap: { paddingHorizontal: 16, paddingBottom: 8, backgroundColor: "rgba(243,245,248,0.95)" },
   toolsCard: {
-    borderRadius: 28,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.8)",
     backgroundColor: "rgba(255,255,255,0.9)",
-    padding: 16,
-    boxShadow: "0px 20px 48px -34px rgba(15,23,42,0.45)",
+    padding: 10,
+    boxShadow: "0px 12px 32px -28px rgba(15,23,42,0.45)",
   },
-  toolsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  toolsTitle: { fontSize: 14, fontWeight: "600", color: pal.slate950 },
-  toolsSub: { marginTop: 4, fontSize: 12, color: pal.slate500 },
-  clearAll: { borderRadius: 9999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
-  clearAllText: { fontSize: 12, fontWeight: "600" },
-  searchBox: { marginTop: 16, justifyContent: "center" },
-  searchIcon: { position: "absolute", left: 16, zIndex: 1 },
+  toolsRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  clearAll: { gap: 4 },
+  searchBox: { flex: 1, minWidth: 0, justifyContent: "center" },
+  searchIcon: { position: "absolute", left: 12, zIndex: 1 },
   searchInput: {
-    height: 48,
-    borderRadius: 20,
+    height: 40,
+    borderRadius: 14,
     borderWidth: 1,
-    paddingLeft: 44,
-    paddingRight: 40,
+    paddingLeft: 36,
+    paddingRight: 32,
+    paddingVertical: 0,
     fontSize: 14,
     color: pal.slate900,
   },
-  searchClear: { position: "absolute", right: 12, padding: 4, borderRadius: 9999 },
-  toolsButtons: { marginTop: 12, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  searchClear: { position: "absolute", right: 8, padding: 4, borderRadius: 9999 },
   filterBtn: {
-    height: 48,
-    borderRadius: 20,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     borderWidth: 1,
     backgroundColor: "#ffffff",
-    paddingHorizontal: 16,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
   },
-  filterBtnText: { fontSize: 14, fontWeight: "600" },
-  filterDot: { position: "absolute", right: 6, top: 6, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: "#ffffff" },
+  filterDot: { position: "absolute", right: 4, top: 4, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: "#ffffff" },
   primaryBtn: {
-    height: 48,
-    borderRadius: 20,
-    paddingHorizontal: 16,
+    height: 40,
+    borderRadius: 14,
+    paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
-    boxShadow: "0px 18px 32px -24px rgba(126,56,102,0.7)",
+    boxShadow: "0px 12px 24px -20px rgba(126,56,102,0.7)",
   },
   primaryBtnText: { fontSize: 14, fontWeight: "600", color: "#ffffff" },
-  chipsScroll: { marginTop: 12, marginHorizontal: -4 },
-  chipsRow: { gap: 8, paddingHorizontal: 4, paddingBottom: 4 },
-  chip: { flexDirection: "row", alignItems: "center", borderRadius: 9999, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
+  chipsScroll: { marginTop: 8, marginHorizontal: -4 },
+  chipsRow: { gap: 6, paddingHorizontal: 4 },
+  chip: { flexDirection: "row", alignItems: "center", borderRadius: 9999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 5 },
   chipText: { fontSize: 12, fontWeight: "600" },
   chipCount: { marginLeft: 8, minWidth: 20, borderRadius: 9999, paddingHorizontal: 6, paddingVertical: 2, alignItems: "center" },
   chipCountText: { fontSize: 11, fontWeight: "600" },

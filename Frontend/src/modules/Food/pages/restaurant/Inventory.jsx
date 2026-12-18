@@ -2174,48 +2174,25 @@ export default function Inventory() {
         }}
       >
         {/* Search and Filter */}
-        <div className="sticky top-0 z-30 -mx-4 px-4 pb-4 bg-[#f3f5f8]/95 backdrop-blur supports-[backdrop-filter]:bg-[#f3f5f8]/80">
-          <div className="overflow-hidden rounded-[28px] border border-white/80 bg-white/90 p-4 shadow-[0_20px_48px_-34px_rgba(15,23,42,0.45)] backdrop-blur">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-semibold text-slate-950">
-                  {activeTab === "add-ons" ? "Search and review add-ons" : "Search and manage menu inventory"}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {activeTab === "add-ons"
-                    ? `${filteredAddons.length} add-on${filteredAddons.length !== 1 ? "s" : ""} in this view`
-                    : `${listToRender.length} categor${listToRender.length !== 1 ? "ies" : "y"} and ${activeFilterCount} item${activeFilterCount !== 1 ? "s" : ""} in focus`}
-                </p>
-              </div>
-              {hasActiveTools ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery("")
-                    setSelectedFilter("all")
-                  }}
-                  className="rounded-full border border-[#e7d5e0] px-3 py-1.5 text-xs font-semibold text-[#6b4d62] transition-colors hover:border-[#d5bdd0] hover:bg-[#f9f0f7]"
-                >
-                  Clear all
-                </button>
-              ) : null}
-            </div>
-
-            <div className="mt-4 flex flex-col gap-3">
-              <div className="w-full relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+        <div className="sticky top-0 z-30 -mx-4 px-4 pb-2 bg-[#f3f5f8]/95 backdrop-blur supports-[backdrop-filter]:bg-[#f3f5f8]/80">
+          {/* Compact on purpose (phone feedback 2026-12-17, same as restaurant app R17): the old
+              title + summary + separate button row took ~40% of a phone screen. */}
+          <div className="overflow-hidden rounded-[20px] border border-white/80 bg-white/90 p-2.5 shadow-[0_12px_32px_-28px_rgba(15,23,42,0.45)] backdrop-blur">
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={activeTab === "add-ons" ? "Search add-ons by name or status" : "Search categories or menu items"}
-                  className="h-12 w-full rounded-[20px] border border-[#e7d5e0] bg-[#fcf7fb] pl-11 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#c796b8] focus:bg-white focus:outline-none"
+                  placeholder={activeTab === "add-ons" ? "Search add-ons" : "Search menu items"}
+                  className="h-10 w-full rounded-[14px] border border-[#e7d5e0] bg-[#fcf7fb] pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#c796b8] focus:bg-white focus:outline-none"
                 />
                 {searchQuery ? (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                     aria-label="Clear search"
                   >
                     <X className="w-4 h-4" />
@@ -2223,40 +2200,49 @@ export default function Inventory() {
                 ) : null}
               </div>
 
-              <div className="flex gap-2 flex-wrap items-center">
-                <button
-                  onClick={() => setFilterOpen(true)}
-                  className="relative flex h-12 items-center justify-center gap-2 rounded-[20px] border border-[#e7d5e0] bg-white px-4 text-sm font-semibold text-secondary transition-colors hover:border-[#d5bdd0] hover:bg-[#f9f0f7]"
-                >
-                <SlidersHorizontal className="w-4 h-4 text-primary" />
-                <span>Filters</span>
+              <button
+                onClick={() => setFilterOpen(true)}
+                aria-label="Filters"
+                title="Filters"
+                className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-[#e7d5e0] bg-white transition-colors hover:border-[#d5bdd0] hover:bg-[#f9f0f7]"
+              >
+                <SlidersHorizontal className="w-[18px] h-[18px] text-primary" />
                 {selectedFilter !== "all" && (
-                  <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-white" />
+                  <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-white" />
                 )}
               </button>
 
-              {activeTab !== "add-ons" && (
+              {activeTab !== "add-ons" ? (
                 <button
                   onClick={() => setIsAddPopupOpen(true)}
-                  className="h-12 rounded-[20px] bg-primary px-4 text-sm font-semibold text-white shadow-[0_18px_32px_-24px_rgba(126,56,102,0.7)] transition-colors hover:bg-secondary"
+                  className="h-10 shrink-0 rounded-[14px] bg-primary px-3.5 text-sm font-semibold text-white shadow-[0_12px_24px_-20px_rgba(126,56,102,0.7)] transition-colors hover:bg-secondary"
                 >
-                  + Add item
+                  + Add
                 </button>
-              )}
-
-              {activeTab === "add-ons" && (
+              ) : (
                 <button
                   onClick={() => setIsAddAddonOpen((v) => !v)}
-                  className="h-12 rounded-[20px] bg-primary px-4 text-sm font-semibold text-white shadow-[0_18px_32px_-24px_rgba(126,56,102,0.7)] transition-colors hover:bg-secondary"
-                  style={{ minWidth: "128px" }}
+                  className="h-10 shrink-0 rounded-[14px] bg-primary px-3.5 text-sm font-semibold text-white shadow-[0_12px_24px_-20px_rgba(126,56,102,0.7)] transition-colors hover:bg-secondary"
                 >
-                  {isAddAddonOpen ? "Close" : "Add Add-on"}
+                  {isAddAddonOpen ? "Close" : "+ Add"}
                 </button>
-                )}
-              </div>
+              )}
             </div>
 
-            <div className="mt-3 flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+            <div className="mt-2 flex gap-1.5 overflow-x-auto scrollbar-hide">
+              {hasActiveTools ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("")
+                    setSelectedFilter("all")
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#e7d5e0] px-3 py-1 text-xs font-semibold text-[#6b4d62] transition-colors hover:border-[#d5bdd0] hover:bg-[#f9f0f7]"
+                >
+                  <X className="w-3 h-3" />
+                  Clear
+                </button>
+              ) : null}
               {activeFilterOptions.map((option) => {
                 const count = activeTab === "add-ons"
                   ? (addonFilterCounts[option.value] || 0)
@@ -2268,7 +2254,7 @@ export default function Inventory() {
                     key={option.value}
                     type="button"
                     onClick={() => setSelectedFilter(option.value)}
-                    className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                       isActive
                         ? "border-primary bg-primary text-white shadow-[0_14px_28px_-24px_rgba(126,56,102,0.8)]"
                         : "border-[#e7d5e0] bg-[#fcf7fb] text-[#6d6470] hover:border-[#d5bdd0] hover:bg-white"

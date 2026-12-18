@@ -64,6 +64,26 @@ const foodLandingSettingsSchema = new mongoose.Schema(
             bgColorTop: { type: String, default: '#3a142c' },
             bgColorBottom: { type: String, default: '#1a0a14' }
         },
+        // Launch splash gradient of each mobile app (top -> middle -> bottom). The apps save the
+        // last answer and use it on the NEXT launch; the native Android splash stays the colour
+        // built into the APK. Defaults = the colours built into the apps.
+        appSplash: {
+            user: {
+                top: { type: String, default: '#4B1A41' },
+                middle: { type: String, default: '#3A1133' },
+                bottom: { type: String, default: '#22081C' }
+            },
+            restaurant: {
+                top: { type: String, default: '#C8104A' },
+                middle: { type: String, default: '#A00B37' },
+                bottom: { type: String, default: '#5E001B' }
+            },
+            delivery: {
+                top: { type: String, default: '#1F5DAA' },
+                middle: { type: String, default: '#15498B' },
+                bottom: { type: String, default: '#081E3B' }
+            }
+        },
         stats: {
             restaurants: { type: String, default: '3,00,000+' },
             cities: { type: String, default: '800+' },

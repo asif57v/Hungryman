@@ -414,7 +414,9 @@ export default memo(OrderTrackingCard);
 const styles = StyleSheet.create({
   wrap: { position: "absolute", left: 16, right: 16, zIndex: 9999 },
   card: {
-    backgroundColor: "rgba(255,255,255,0.95)",
+    // Solid, not the web's bg-white/95: RN has no backdrop-blur, so a translucent card let the
+    // Home "What's on your mind" heading show through it on the phone.
+    backgroundColor: "#ffffff",
     borderRadius: 20,
     padding: 16,
     borderWidth: 1,

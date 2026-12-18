@@ -18,7 +18,7 @@ module.exports = {
     userInterfaceStyle: "automatic",
     android: {
       package: "com.hungryman.restaurant",
-      versionCode: 2,
+      versionCode: 4,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -37,7 +37,7 @@ module.exports = {
         "android.permission.USE_FULL_SCREEN_INTENT",
         "android.permission.WAKE_LOCK",
       ],
-      blockedPermissions: ["android.permission.RECORD_AUDIO"],
+      blockedPermissions: ["android.permission.RECORD_AUDIO", "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO"],
     },
     plugins: [
       [
@@ -61,10 +61,10 @@ module.exports = {
       [
         "expo-splash-screen",
         {
-          image: "./assets/splash-native.png",
+          image: "./assets/splash-logo.png",
           imageWidth: 288,
           resizeMode: "contain",
-          backgroundColor: "#ffffff",
+          backgroundColor: "#A00B37",
         },
       ],
       [
@@ -92,7 +92,7 @@ module.exports = {
         },
       ],
       "@react-native-community/datetimepicker",
-      ["expo-audio", { microphonePermission: false }],
+      ["expo-audio", { microphonePermission: false, enableBackgroundPlayback: false }],
       "expo-video",
     ],
     experiments: {

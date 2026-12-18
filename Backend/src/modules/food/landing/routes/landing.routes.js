@@ -25,7 +25,8 @@ import {
 } from '../controllers/diningBanner.controller.js';
 import {
     getAdminLandingSettingsController,
-    updateAdminLandingSettingsController
+    updateAdminLandingSettingsController,
+    getPublicAppSplashController
 } from '../controllers/landingSettings.controller.js';
 import {
     listExploreMoreController,
@@ -143,6 +144,8 @@ router.get('/hero-banners/ads/public', getPublicDiningBannersController);
 router.get('/explore-icons/public', getPublicExploreIconsController);
 router.get('/hero-banners/gourmet/public', getPublicGourmetController);
 router.get('/landing/settings/public', getPublicLandingSettingsController);
+// Launch-splash colours for the mobile apps (no auth: read before login).
+router.get('/app-splash/public', getPublicAppSplashController);
 router.get('/location/reverse-geocode', reverseGeocodePublicController);
 router.post('/location/distance', computeDistancePublicController);
 router.get('/zones/detect', detectZonePublicController);

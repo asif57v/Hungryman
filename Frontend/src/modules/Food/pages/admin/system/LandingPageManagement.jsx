@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react"
-import { Upload, Trash2, Image as ImageIcon, Loader2, AlertCircle, CheckCircle2, ArrowUp, ArrowDown, Layout, Tag, UtensilsCrossed, ChefHat, Megaphone, Search, MapPin } from "lucide-react"
+import { Upload, Trash2, Image as ImageIcon, Loader2, AlertCircle, CheckCircle2, ArrowUp, ArrowDown, Layout, Tag, UtensilsCrossed, ChefHat, Megaphone, Search, MapPin, Smartphone } from "lucide-react"
+import AppSplashSettings from "./AppSplashSettings"
 import api from "@food/api"
 import { adminAPI } from "@food/api"
 import { getMediaUrl, getPlaceholderImage } from "@/shared/utils/media"
@@ -1640,6 +1641,7 @@ export default function LandingPageManagement() {
     { id: 'explore-more', label: 'Explore More', icon: Layout },
     { id: 'recommended', label: 'Recommended Section', icon: Tag },
     { id: 'brand-landing', label: 'Brand Landing Page', icon: Layout },
+    { id: 'app-splash', label: 'App Splash Screen', icon: Smartphone },
   ]
 
   const exploreMoreTabs = [
@@ -2901,6 +2903,22 @@ export default function LandingPageManagement() {
               </>
             )}
           </>
+        )}
+
+        {/* App Splash Screen Tab (mobile apps' launch colours) */}
+        {activeTab === 'app-splash' && (
+          <AppSplashSettings
+            getAuthConfig={getAuthConfig}
+            onSuccess={(msg) => {
+              setError(null)
+              setSuccess(msg)
+              setTimeout(() => setSuccess(null), 5000)
+            }}
+            onError={(msg) => {
+              setSuccess(null)
+              setErrorSafely(msg)
+            }}
+          />
         )}
 
         {/* Brand Landing Page Tab */}
