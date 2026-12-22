@@ -10,20 +10,25 @@ try {
 
 import { config } from '../../../../config/env.js';
 
-const KEY_ID = config.razorpayKeyId || process.env.RAZORPAY_KEY_ID || '';
-const KEY_SECRET = config.razorpayKeySecret || process.env.RAZORPAY_KEY_SECRET || '';
-
-export function isRazorpayConfigured() {
-    return Boolean(KEY_ID && KEY_SECRET && Razorpay);
+// Read dynamically via config getters because loadEnvFromDb() populates
+// Admin > Env Managements keys after routes/helpers are imported at startup.
+export function getRazorpayKeyId() {
+    return config.razorpayKeyId || process.env.RAZORPAY_KEY_ID || '';
 }
 
-export function getRazorpayKeyId() {
-    return KEY_ID;
+function getRazorpayKeySecret() {
+    return config.razorpayKeySecret || process.env.RAZORPAY_KEY_SECRET || '';
+}
+
+export function isRazorpayConfigured() {
+    return Boolean(getRazorpayKeyId() && getRazorpayKeySecret() && Razorpay);
 }
 
 export function getRazorpayInstance() {
-    if (!isRazorpayConfigured()) return null;
-    return new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });
+    const keyId = getRazorpayKeyId();
+    const keySecret = getRazorpayKeySecret();
+    if (!keyId || !keySecret || !Razorpay) return null;
+    return new Razorpay({ key_id: keyId, key_secret: keySecret });
 }
 
 export function createRazorpayOrder(amountPaise, currency = 'INR', receipt = '') {
@@ -90,9 +95,10 @@ export function fetchRazorpayQrCode(qrId) {
 }
 
 export function verifyPaymentSignature(orderId, paymentId, signature) {
-    if (!KEY_SECRET) return false;
+    const keySecret = getRazorpayKeySecret();
+    if (!keySecret) return false;
     const body = `${orderId}|${paymentId}`;
-    const expected = crypto.createHmac('sha256', KEY_SECRET).update(body).digest('hex');
+    const expected = crypto.createHmac('sha256', keySecret).update(body).digest('hex');
     return expected === signature;
 }
 
