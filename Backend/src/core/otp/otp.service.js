@@ -20,6 +20,91 @@ const maskPhone = (phone) => {
     return digits.length >= 4 ? `******${digits.slice(-4)}` : 'unknown';
 };
 
+const normalizeIndianMobile = (phone) => {
+    const digits = String(phone || '').replace(/\D/g, '');
+    const mobile = digits.slice(-10);
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+        throw new ValidationError('A valid Indian mobile number is required');
+    }
+    return mobile;
+};
+
+const buildOtpSmsText = (template, otp) => {
+    const raw = String(template || '').trim();
+    if (!raw) {
+        return `Welcome to HungryMan. Your OTP for login is ${otp}. This OTP is valid for 10 minutes. Please do not share it with anyone.`;
+    }
+    return raw.replace(/\{\{?otp\}?\}|\{#var#\}|##var##|##Field##/gi, otp);
+};
+
+/**
+ * Sends a DLT-approved OTP message through SMS India Hub.
+ */
+const sendSmsViaSmsIndiaHub = async (phone, otp) => {
+    const requiredConfig = {
+        SMS_INDIA_HUB_API_KEY: config.smsApiKey,
+        SMS_INDIA_HUB_SENDER_ID: config.smsSenderId,
+        SMS_INDIA_HUB_DLT_TEMPLATE_ID: config.smsDltTemplateId,
+    };
+    const missing = Object.entries(requiredConfig)
+        .filter(([, value]) => !String(value || '').trim())
+        .map(([key]) => key);
+    if (missing.length > 0) {
+        throw new Error(`SMS India Hub configuration missing: ${missing.join(', ')}`);
+    }
+
+    const mobile = normalizeIndianMobile(phone);
+    const text = buildOtpSmsText(config.smsIndiaHubOtpTemplate, otp);
+    const params = new URLSearchParams({
+        APIKey: String(config.smsApiKey).trim(),
+        senderid: String(config.smsSenderId).trim(),
+        channel: 'Trans',
+        DCS: '0',
+        flashsms: '0',
+        number: `91${mobile}`,
+        text,
+        DLTTemplateId: String(config.smsDltTemplateId).trim(),
+    });
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    try {
+        logger.info(`[SMS] Sending OTP to ${maskPhone(mobile)} via SMS India Hub...`);
+        const response = await fetch(`https://cloud.smsindiahub.in/api/mt/SendSMS?${params.toString()}`, {
+            method: 'GET',
+            headers: { Accept: 'application/json, text/plain, */*' },
+            signal: controller.signal,
+        });
+        const rawText = (await response.text()).trim();
+        let parsed = null;
+        try {
+            parsed = rawText ? JSON.parse(rawText) : null;
+        } catch {
+            parsed = null;
+        }
+
+        const errorCode = parsed?.ErrorCode != null ? String(parsed.ErrorCode).trim() : '';
+        const hasErrorCodeFailure = Boolean(errorCode && errorCode !== '000');
+        const hasTextFailure = !parsed && /\b(error|invalid|failed|failure|insufficient|unauthori[sz]ed)\b/i.test(rawText);
+
+        if (!response.ok || !rawText || hasErrorCodeFailure || hasTextFailure) {
+            const detail = parsed?.ErrorMessage || `HTTP ${response.status}`;
+            logger.error(`[SMS] SMS India Hub rejected OTP for ${maskPhone(mobile)} (${detail})`);
+            throw new Error(parsed?.ErrorMessage || 'SS provider rejected the OTP request');
+        }
+
+        logger.info(`[SMS] OTP accepted by SMS India Hub for ${maskPhone(mobile)}`);
+    } catch (error) {
+        const message = error?.name === 'AbortError'
+            ? 'SMS provider request timed out'
+            : error.message;
+        logger.error(`[SMS] SMS India Hub OTP delivery failed for ${maskPhone(mobile)}: ${message}`);
+        throw new Error(message);
+    } finally {
+        clearTimeout(timeoutId);
+    }
+};
+
 /**
  * Sends a DLT-approved OTP message through SMSWala India.
  * Form-encoded POST keeps the API key out of request URLs and application logs.
@@ -38,11 +123,7 @@ const sendSmsViaSmsWala = async (phone, otp) => {
         throw new Error(`SMSWala configuration missing: ${missing.join(', ')}`);
     }
 
-    const digits = String(phone || '').replace(/\D/g, '');
-    const mobile = digits.slice(-10);
-    if (!/^[6-9]\d{9}$/.test(mobile)) {
-        throw new ValidationError('A valid Indian mobile number is required');
-    }
+    const mobile = normalizeIndianMobile(phone);
 
     const form = new URLSearchParams({
         key: config.smsWalaApiKey,
@@ -51,7 +132,7 @@ const sendSmsViaSmsWala = async (phone, otp) => {
         type: 'text',
         contacts: mobile,
         senderid: config.smsWalaSenderId,
-        msg: `Welcome to TUGGO IT Services, Your OTP is ${otp} for Verification.`,
+        msg: `Welcome to HungryMan, Your OTP is ${otp} for Verification.`,
         template_id: config.smsWalaTemplateId,
         pe_id: config.smsWalaPeId,
     });
@@ -84,6 +165,17 @@ const sendSmsViaSmsWala = async (phone, otp) => {
     } finally {
         clearTimeout(timeoutId);
     }
+};
+
+const sendOtpSms = async (phone, otp) => {
+    const provider = String(config.smsProvider || 'none').trim().toLowerCase();
+    if (provider === 'smsindiahub') {
+        return sendSmsViaSmsIndiaHub(phone, otp);
+    }
+    if (provider === 'smswala') {
+        return sendSmsViaSmsWala(phone, otp);
+    }
+    throw new Error(`Unsupported or unconfigured SMS provider: ${provider}`);
 };
 
 export const createOrUpdateOtp = async (phone) => {
@@ -144,7 +236,7 @@ export const createOrUpdateOtp = async (phone) => {
 
     // Only send SMS if not in default OTP mode
     if (!config.useDefaultOtp && !isTestPhone(phone)) {
-        await sendSmsViaSmsWala(phone, otp);
+        await sendOtpSms(phone, otp);
     }
 
     return otp;
