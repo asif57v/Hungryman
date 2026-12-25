@@ -11,8 +11,18 @@ import { getRiderBalances } from '../../../../core/payments/payoutBalances.servi
 import { PaymentIntent } from '../../../../core/payments/models/paymentIntent.model.js';
 import { withPayoutLock } from '../../../../core/payments/payoutLock.js';
 import { sessionOpts } from '../../../../utils/dbTransaction.js';
-import { round2, gtMoney, ltMoney, isPositiveMoney } from '../../../../utils/money.js';
+import { round2, subMoney, gtMoney, ltMoney, isPositiveMoney } from '../../../../utils/money.js';
 import { createRazorpayOrder, fetchRazorpayPayment, getRazorpayKeyId, isRazorpayConfigured, verifyPaymentSignature } from '../../orders/helpers/razorpay.helper.js';
+
+/**
+ * What the rider may withdraw now. With the admin's "net withdrawal against cash" switch on,
+ * company cash the rider still holds is taken out of their withdrawable earnings first.
+ */
+export function withdrawableAfterCash(balances, settings) {
+    const available = Number(balances?.availableToWithdraw) || 0;
+    if (settings?.netWithdrawalAgainstCash === false) return round2(available);
+    return Math.max(0, subMoney(available, Number(balances?.cashInHand) || 0));
+}
 
 /**
  * Enhanced wallet fetch for delivery partners.
@@ -101,6 +111,11 @@ export const getDeliveryPartnerWalletEnhanced = async (deliveryPartnerId) => {
         // Available cash limit is simply the total cash limit minus the cash currently in hand.
         availableCashLimit: Math.max(0, totalCashLimit - cashInHand),
         deliveryWithdrawalLimit,
+        /** What the rider can request right now (after pending requests and, if the admin says so, cash held) */
+        withdrawableBalance: withdrawableAfterCash(balances, cashLimitSettings),
+        netWithdrawalAgainstCash: cashLimitSettings.netWithdrawalAgainstCash !== false,
+        enforceCashLimit: cashLimitSettings.enforceCashLimit !== false,
+        cashBlockMode: cashLimitSettings.cashBlockMode || 'cod_only',
         transactions: transactions.slice(0, 50)
     };
 };
@@ -134,7 +149,14 @@ export const requestDeliveryWithdrawal = async (deliveryPartnerId, payload) => {
             if (ltMoney(amount, minimum)) {
                 throw new ValidationError(`Minimum withdrawal amount is ₹${minimum}`);
             }
-            if (gtMoney(amount, balances.availableToWithdraw)) {
+            const withdrawable = withdrawableAfterCash(balances, settings);
+            if (gtMoney(amount, withdrawable)) {
+                if (settings.netWithdrawalAgainstCash && isPositiveMoney(balances.cashInHand)) {
+                    throw new ValidationError(
+                        `You still hold ₹${balances.cashInHand} cash collected from customers. ` +
+                        `Deposit it first: right now you can withdraw up to ₹${withdrawable}.`
+                    );
+                }
                 throw new ValidationError(`Insufficient balance. You already have ₹${balances.pendingWithdrawals} in pending requests.`);
             }
 

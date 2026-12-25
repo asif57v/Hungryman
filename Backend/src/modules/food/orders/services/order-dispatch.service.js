@@ -7,6 +7,11 @@ import { FoodDeliveryCashLimit } from '../../admin/models/deliveryCashLimit.mode
 import { FoodFeeSettings } from '../../admin/models/feeSettings.model.js';
 import { getDeliveryMultiOrderSettings, ACTIVE_DELIVERY_ORDER_STATUSES } from '../../delivery/services/deliveryMultiOrderSettings.service.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
+import {
+  getCashLimitPolicy,
+  getCashExposureForPartners,
+  checkOrderAgainstCashLimit,
+} from '../../delivery/services/cashLimitPolicy.service.js';
 import { ValidationError, NotFoundError } from '../../../../core/auth/errors.js';
 import { logger } from '../../../../utils/logger.js';
 import { sendVoipPushNotification } from '../../../../core/notifications/voip.service.js';
@@ -77,17 +82,44 @@ function upsertPartnerOffer(order, entry) {
   order.dispatch.offeredTo.push(entry);
 }
 
-async function filterPartnersByCashLimit(partners = [], options = {}) {
-  // Since we are removing cash limit checks, we simply map partners to ensure they have expected shape.
-  // We allow all partners to bypass cash limit.
+/**
+ * Drop riders who hold too much company cash for this order (admin cash-limit settings).
+ * With the limit switched off or set to 0, everyone passes.
+ */
+async function filterPartnersByCashLimit(partners = [], { requiredAmount = 0, isCashOrder = false } = {}) {
   if (!Array.isArray(partners) || partners.length === 0) return [];
-  
-  return partners.map((p) => ({
-    ...p,
-    availableCashLimit: Number.MAX_SAFE_INTEGER,
-    allowOverLimit: true,
-    requiredCashForOrder: 0,
-  }));
+
+  const policy = await getCashLimitPolicy();
+  if (!policy.active) {
+    return partners.map((p) => ({
+      ...p,
+      availableCashLimit: Number.MAX_SAFE_INTEGER,
+      allowOverLimit: false,
+      requiredCashForOrder: requiredAmount,
+    }));
+  }
+
+  const exposures = await getCashExposureForPartners(partners.map((p) => p.partnerId));
+  const kept = [];
+  let dropped = 0;
+  for (const p of partners) {
+    const exposure = exposures.get(String(p.partnerId)) || { held: 0 };
+    const { allowed } = checkOrderAgainstCashLimit(policy, exposure, { isCashOrder, orderAmount: requiredAmount });
+    if (!allowed) {
+      dropped += 1;
+      continue;
+    }
+    kept.push({
+      ...p,
+      availableCashLimit: Math.max(0, policy.limit - (Number(exposure.held) || 0)),
+      allowOverLimit: false,
+      requiredCashForOrder: requiredAmount,
+    });
+  }
+  if (dropped) {
+    logger.info(`[Dispatch] Cash limit held back ${dropped} rider(s) (limit=${policy.limit}, mode=${policy.blockMode}, cashOrder=${isCashOrder}, amount=${requiredAmount})`);
+  }
+  return kept;
 }
 
 async function listNearbyOnlineDeliveryPartners(
@@ -96,7 +128,7 @@ async function listNearbyOnlineDeliveryPartners(
     maxKm = 15,
     limit = null,
     requiredAmount = 0,
-    allowOverLimitFallback = true,
+    isCashOrder = false,
     zoneOnly = true,
   } = {},
 ) {
@@ -200,7 +232,7 @@ async function listNearbyOnlineDeliveryPartners(
 
   const cashEligibleFinal = await filterPartnersByCashLimit(picked, {
     requiredAmount,
-    allowOverLimitFallback,
+    isCashOrder,
   });
 
   return { partners: cashEligibleFinal };
@@ -338,8 +370,8 @@ export async function tryAutoAssign(orderId, options = {}) {
 
     const searchOptions = {
       maxKm,
-      requiredAmount: 0,
-      allowOverLimitFallback: true,
+      requiredAmount: Number(order?.pricing?.total || 0),
+      isCashOrder,
     };
     
     logger.info(`[Dispatch] Order ${order._id} attempt=${attempt} maxKm=${maxKm}`);
@@ -562,7 +594,7 @@ async function resendDeliveryNotificationForOrder(order, options = {}) {
   const preview = await listNearbyOnlineDeliveryPartners(order.restaurantId, {
     maxKm: maxZoneRadius,
     requiredAmount,
-    allowOverLimitFallback: true,
+    isCashOrder: paymentMethod === 'cash',
     zoneOnly: true,
   });
   const shortlistedCount = Array.isArray(preview?.partners) ? preview.partners.length : 0;

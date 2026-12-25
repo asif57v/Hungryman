@@ -55,7 +55,11 @@ export const PocketBalanceV2 = () => {
         // Use wallet data from backend instead of non-existent profile.walletBalance
         const pocketBalance = Number(wallet.pocketBalance) || 0;
         const withdrawalLimit = Number(wallet.deliveryWithdrawalLimit) || 100;
-        const withdrawableAmount = pocketBalance; // Backend pocketBalance is already the withdrawable amount
+        // withdrawableBalance already takes out pending requests and (if the admin says so) cash still held;
+        // older servers do not send it, so fall back to the pocket balance
+        const withdrawableAmount = Number(wallet.withdrawableBalance ?? pocketBalance) || 0;
+        const cashHeldBlocksWithdrawal =
+          wallet.netWithdrawalAgainstCash !== false && (Number(wallet.cashInHand) || 0) > 0 && withdrawableAmount < pocketBalance;
 
         setWalletState({
            pocketBalance: pocketBalance,
@@ -67,6 +71,7 @@ export const PocketBalanceV2 = () => {
            deductions: 0, // Mocked
            withdrawalLimit,
            withdrawableAmount,
+           cashHeldBlocksWithdrawal,
            canWithdraw: withdrawableAmount >= withdrawalLimit
         });
 
@@ -123,7 +128,7 @@ export const PocketBalanceV2 = () => {
            goBack();
         }
      } catch (err) {
-        toast.error("Withdrawal failed");
+        toast.error(err?.response?.data?.message || "Withdrawal failed");
      } finally {
         setWithdrawSubmitting(false);
      }
@@ -163,7 +168,9 @@ export const PocketBalanceV2 = () => {
                   <div>
                      <p className="text-xs font-bold">Withdraw currently disabled</p>
                      <p className="text-[10px] font-medium opacity-80 leading-tight mt-1">
-                        {walletState.withdrawableAmount <= 0 ? 'Withdrawable amount is ₹0' : `Minimum withdrawal requirement is ₹${walletState.withdrawalLimit}`}
+                        {walletState.cashHeldBlocksWithdrawal
+                           ? `You still hold ₹${walletState.cashCollected.toFixed(0)} customer cash. Deposit it to withdraw your earnings.`
+                           : walletState.withdrawableAmount <= 0 ? 'Withdrawable amount is ₹0' : `Minimum withdrawal requirement is ₹${walletState.withdrawalLimit}`}
                      </p>
                   </div>
                </div>
@@ -200,7 +207,7 @@ export const PocketBalanceV2 = () => {
                 <DetailRow label="Total Withdrawn (Lifetime)" value={formatCurrency(walletState.totalWithdrawn)} />
                 <DetailRow label="Cash collected (To Deposit)" value={formatCurrency(walletState.cashCollected)} />
                 <DetailRow label="Deductions" value={formatCurrency(walletState.deductions)} />
-                <DetailRow label="Withdrawable balance" value={formatCurrency(walletState.pocketBalance)} />
+                <DetailRow label="Pocket balance" value={formatCurrency(walletState.pocketBalance)} />
                 <DetailRow
                    label="Withdrawal status"
                    value={withdrawalStatus.status}

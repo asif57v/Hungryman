@@ -2233,37 +2233,44 @@ export async function getContactMessages(query = {}) {
 export async function getDeliveryCashLimitSettings() {
     const doc = await FoodDeliveryCashLimit.findOne({ isActive: true }).sort({ createdAt: -1 }).lean();
     const settings = doc || { deliveryCashLimit: 0, deliveryWithdrawalLimit: 100, isActive: true };
+    return shapeDeliveryCashLimitSettings(settings);
+}
+
+function shapeDeliveryCashLimitSettings(settings = {}) {
     return {
         deliveryCashLimit: Number(settings.deliveryCashLimit) || 0,
-        deliveryWithdrawalLimit: Number(settings.deliveryWithdrawalLimit) || 100
+        deliveryWithdrawalLimit: Number(settings.deliveryWithdrawalLimit) || 100,
+        // Older settings documents have no flags: treat them as the schema defaults
+        enforceCashLimit: settings.enforceCashLimit !== false,
+        cashBlockMode: settings.cashBlockMode === 'all_orders' ? 'all_orders' : 'cod_only',
+        netWithdrawalAgainstCash: settings.netWithdrawalAgainstCash !== false
     };
 }
 
+const toBool = (v) => v === true || v === 'true' || v === 1 || v === '1';
+
 export async function upsertDeliveryCashLimitSettings(body = {}) {
     const existing = await FoodDeliveryCashLimit.findOne({ isActive: true }).sort({ createdAt: -1 });
-    const nextCashLimit = body.deliveryCashLimit;
-    const nextWithdrawalLimit = body.deliveryWithdrawalLimit;
-
-    if (existing) {
-        if (nextCashLimit !== undefined) existing.deliveryCashLimit = Math.max(0, Number(nextCashLimit) || 0);
-        if (nextWithdrawalLimit !== undefined) existing.deliveryWithdrawalLimit = Math.max(0, Number(nextWithdrawalLimit) || 0);
-        await existing.save();
-        return {
-            deliveryCashLimit: existing.deliveryCashLimit,
-            deliveryWithdrawalLimit: existing.deliveryWithdrawalLimit
-        };
+    const next = {};
+    if (body.deliveryCashLimit !== undefined) next.deliveryCashLimit = Math.max(0, Number(body.deliveryCashLimit) || 0);
+    if (body.deliveryWithdrawalLimit !== undefined) next.deliveryWithdrawalLimit = Math.max(0, Number(body.deliveryWithdrawalLimit) || 0);
+    if (body.enforceCashLimit !== undefined) next.enforceCashLimit = toBool(body.enforceCashLimit);
+    if (body.netWithdrawalAgainstCash !== undefined) next.netWithdrawalAgainstCash = toBool(body.netWithdrawalAgainstCash);
+    if (body.cashBlockMode !== undefined) {
+        if (!['cod_only', 'all_orders'].includes(body.cashBlockMode)) {
+            throw new ValidationError("cashBlockMode must be 'cod_only' or 'all_orders'");
+        }
+        next.cashBlockMode = body.cashBlockMode;
     }
 
-    const created = await FoodDeliveryCashLimit.create({
-        deliveryCashLimit: nextCashLimit !== undefined ? Math.max(0, Number(nextCashLimit) || 0) : 0,
-        deliveryWithdrawalLimit: nextWithdrawalLimit !== undefined ? Math.max(0, Number(nextWithdrawalLimit) || 0) : 100,
-        isActive: true
-    });
+    if (existing) {
+        Object.assign(existing, next);
+        await existing.save();
+        return shapeDeliveryCashLimitSettings(existing.toObject());
+    }
 
-    return {
-        deliveryCashLimit: created.deliveryCashLimit,
-        deliveryWithdrawalLimit: created.deliveryWithdrawalLimit
-    };
+    const created = await FoodDeliveryCashLimit.create({ ...next, isActive: true });
+    return shapeDeliveryCashLimitSettings(created.toObject());
 }
 
 // ----- Delivery Emergency Help (admin) -----

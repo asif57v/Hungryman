@@ -1735,12 +1735,14 @@ export async function assignDeliveryPartnerAdmin(
   }
 
   const paymentMethod = String(order.payment?.method || order.paymentMethod || 'cash').toLowerCase();
-  if (paymentMethod === 'cash') {
+  {
+      // Same admin cash-limit rule the rider app follows (no-op when the limit is off or 0)
       const { getPartnerCashCapacity } = await import('./order-delivery.service.js');
       const partnerCapacity = await getPartnerCashCapacity(deliveryPartnerId);
       const orderAmount = Math.max(0, Number(order.pricing?.total || 0));
-      if (!partnerCapacity.hasCapacity || Number(partnerCapacity.availableCashLimit || 0) < orderAmount) {
-          throw new ValidationError('Delivery partner cash limit exceeded for this COD order.');
+      const cashCheck = partnerCapacity.checkOrder({ isCashOrder: paymentMethod === 'cash', orderAmount });
+      if (!cashCheck.allowed) {
+          throw new ValidationError(`Delivery partner is over the cash limit: ${cashCheck.reason}`);
       }
   }
 

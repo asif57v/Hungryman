@@ -3,8 +3,11 @@ import { FoodOrder } from '../models/order.model.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { FoodTransaction } from '../models/foodTransaction.model.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
-import { FoodDeliveryCashDeposit } from '../../delivery/models/foodDeliveryCashDeposit.model.js';
-import { FoodDeliveryCashLimit } from '../../admin/models/deliveryCashLimit.model.js';
+import {
+  getCashLimitPolicy,
+  getRiderCashLimitStatus,
+  checkOrderAgainstCashLimit,
+} from '../../delivery/services/cashLimitPolicy.service.js';
 import {
   ACTIVE_DELIVERY_ORDER_STATUSES,
   acquireDeliveryAcceptanceLock,
@@ -56,80 +59,19 @@ function isOtpMatch(expectedOtp, enteredOtp) {
   return false;
 }
 
+/**
+ * Rider's cash position against the admin cash limit, plus a ready check for one order.
+ * Kept for callers that used the old shape (totalCashLimit, cashInHand, availableCashLimit, hasCapacity).
+ */
 export async function getPartnerCashCapacity(deliveryPartnerId) {
-  const partnerObjectId = new mongoose.Types.ObjectId(deliveryPartnerId);
-  const limitDoc = await FoodDeliveryCashLimit.findOne({ isActive: true })
-    .sort({ createdAt: -1 })
-    .lean();
-
-  const totalCashLimit = Number(limitDoc?.deliveryCashLimit || 0);
-  // If limit is not configured, don't block assignments globally.
-  if (!Number.isFinite(totalCashLimit) || totalCashLimit <= 0) {
-    return {
-      totalCashLimit: 0,
-      cashInHand: 0,
-      availableCashLimit: Number.MAX_SAFE_INTEGER,
-      hasCapacity: true,
-    };
-  }
-
-  const [cashAgg, depositsAgg] = await Promise.all([
-    FoodOrder.aggregate([
-      {
-        $match: {
-          'dispatch.deliveryPartnerId': partnerObjectId,
-          orderStatus: 'delivered',
-        },
-      },
-      {
-        $lookup: {
-          from: 'payment_food_transactions',
-          localField: '_id',
-          foreignField: 'orderId',
-          as: 'tx',
-        },
-      },
-      {
-        $match: {
-          $or: [
-            { 'tx.paymentMethod': 'cash' },
-            { 'tx': { $size: 0 }, 'payment.method': 'cash' }
-          ]
-        }
-      },
-      {
-        $group: {
-          _id: null,
-          grossCashCollected: { $sum: { $ifNull: ['$pricing.total', 0] } },
-        },
-      },
-    ]),
-    FoodDeliveryCashDeposit.aggregate([
-      {
-        $match: {
-          deliveryPartnerId: partnerObjectId,
-          status: 'Completed',
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          depositedCash: { $sum: { $ifNull: ['$amount', 0] } },
-        },
-      },
-    ]),
-  ]);
-
-  const grossCashCollected = Number(cashAgg?.[0]?.grossCashCollected || 0);
-  const depositedCash = Number(depositsAgg?.[0]?.depositedCash || 0);
-  const cashInHand = Math.max(0, grossCashCollected - depositedCash);
-  const availableCashLimit = Math.max(0, totalCashLimit - cashInHand);
-
+  const policy = await getCashLimitPolicy();
+  const status = await getRiderCashLimitStatus(deliveryPartnerId, policy);
   return {
-    totalCashLimit,
-    cashInHand,
-    availableCashLimit,
-    hasCapacity: availableCashLimit > 0,
+    ...status,
+    hasCapacity: !status.blocked,
+    /** { allowed, reason } for a specific order, using the admin's current rules */
+    checkOrder: ({ isCashOrder, orderAmount }) =>
+      checkOrderAgainstCashLimit(policy, status, { isCashOrder, orderAmount }),
   };
 }
 
@@ -319,10 +261,13 @@ export async function listOrdersAvailableDelivery(deliveryPartnerId, query) {
   const { page, limit, skip } = buildPaginationOptions(query);
   const partnerCapacity = await getPartnerCashCapacity(deliveryPartnerId);
   const cashLimit = {
-    blocked: false,
-    message: '',
+    blocked: Boolean(partnerCapacity.blocked),
+    message: partnerCapacity.message || '',
+    blockMode: partnerCapacity.blockMode,
+    enforced: Boolean(partnerCapacity.enforced),
     totalCashLimit: Number(partnerCapacity.totalCashLimit || 0),
     cashInHand: Number(partnerCapacity.cashInHand || 0),
+    pendingCod: Number(partnerCapacity.pendingCod || 0),
     availableCashLimit: Number(partnerCapacity.availableCashLimit || 0),
   };
 
@@ -441,15 +386,13 @@ export async function acceptOrderDelivery(orderId, deliveryPartnerId) {
   const paymentMethod = String(existingOrder?.payment?.method || 'cash').toLowerCase();
   const isCashOrder = paymentMethod === 'cash';
   const orderAmount = Math.max(0, Number(existingOrder?.pricing?.total || 0));
-  const offeredEntry = (existingOrder?.dispatch?.offeredTo || []).find(
-    (entry) => String(entry?.partnerId || '') === String(deliveryPartnerId),
-  );
-  const canBypassCashLimit = Boolean(offeredEntry?.allowOverLimit);
 
+  // Admin cash limit: a rider holding too much company cash cannot take this order
   const partnerCapacity = await getPartnerCashCapacity(deliveryPartnerId);
-  const hasAmountCapacity = Number(partnerCapacity.availableCashLimit || 0) >= orderAmount;
-
-  // Cash limit restriction removed. All riders can accept orders.
+  const cashCheck = partnerCapacity.checkOrder({ isCashOrder, orderAmount });
+  if (!cashCheck.allowed) {
+    throw new ValidationError(cashCheck.reason);
+  }
 
   const now = new Date();
   const acceptedStatuses = ['confirmed', 'preparing', 'ready_for_pickup', 'picked_up'];

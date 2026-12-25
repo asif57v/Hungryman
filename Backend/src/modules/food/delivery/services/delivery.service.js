@@ -9,6 +9,7 @@ import { FoodZone } from '../../admin/models/zone.model.js';
 import { uploadDeliveryImage } from '../../../../services/upload.service.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { getDeliveryCashLimitSettings } from '../../admin/services/admin.service.js';
+import { withdrawableAfterCash } from './deliveryFinance.service.js';
 
 export const registerDeliveryPartner = async (payload, files) => {
     const {
@@ -450,6 +451,8 @@ export const getDeliveryPartnerWallet = async (deliveryPartnerId) => {
         totalCashLimit,
         availableCashLimit,
         deliveryWithdrawalLimit,
+        withdrawableBalance: withdrawableAfterCash(balances, cashLimitSettings),
+        netWithdrawalAgainstCash: cashLimitSettings.netWithdrawalAgainstCash !== false,
         transactions: [...paymentTransactions, ...bonusTransactions].sort((a, b) => {
             const ad = a?.date ? new Date(a.date).getTime() : 0;
             const bd = b?.date ? new Date(b.date).getTime() : 0;
