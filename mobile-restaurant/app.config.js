@@ -9,16 +9,16 @@ const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.j
 
 module.exports = {
   expo: {
-    name: "Hungryman Restaurant",
+    name: "Hungrymen Restaurant",
     slug: "cityfood-restaurant",
     scheme: "cityfood-restaurant",
-    version: "1.0.0",
+    version: "1.0.1",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
       package: "com.hungryman.restaurant",
-      versionCode: 4,
+      versionCode: 5,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -75,12 +75,12 @@ module.exports = {
         "expo-location",
         {
           locationWhenInUsePermission:
-            "Hungryman Restaurant uses your location to set your outlet on the map.",
+            "Hungrymen Restaurant uses your location to set your outlet on the map.",
         },
       ],
       [
         "expo-image-picker",
-        { photosPermission: "Allow Hungryman Restaurant to choose photos for your menu and documents.", cameraPermission: "Allow Hungryman Restaurant to take photos of your menu and documents." },
+        { photosPermission: "Allow Hungrymen Restaurant to choose photos for your menu and documents.", cameraPermission: "Allow Hungrymen Restaurant to take photos of your menu and documents." },
       ],
       [
         "expo-notifications",

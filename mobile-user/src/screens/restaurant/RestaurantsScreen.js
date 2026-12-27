@@ -3,7 +3,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { ArrowLeft, Clock, Heart, MapPin, Star } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RestaurantGridSkeleton } from "../../components/restaurant/Skeletons";
@@ -13,6 +13,7 @@ import { useAppLogo } from "../../context/AppSettingsContext";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
 import { goTo } from "../../navigation/back";
+import usePullToRefresh from "../../hooks/usePullToRefresh";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import { normalizeImageUrl } from "./lib";
@@ -150,16 +151,19 @@ export default function RestaurantsScreen() {
   const [loading, setLoading] = useState(true);
   const showSkeleton = useDelayedLoading(loading);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
+  // silent (pull-to-refresh): no skeleton, and a failed reload keeps the current list.
+  const seqRef = useRef(0);
+  const loadRestaurants = useCallback(
+    async (silent = false) => {
+      const seq = ++seqRef.current;
+      const cancelled = () => seq !== seqRef.current;
       try {
-        setLoading(true);
+        if (!silent) setLoading(true);
         const params = { limit: 300, _ts: Date.now() };
         if (zoneId) params.zoneId = zoneId;
         const res = await getRestaurants(params);
         const list = res?.data?.restaurants || [];
-        if (cancelled) return;
+        if (cancelled()) return;
         const transformed = list.map((r) => {
           const slug = r?.slug || String(r?.name || "").toLowerCase().trim().replace(/\s+/g, "-");
           const isBanned = Boolean(
@@ -181,15 +185,22 @@ export default function RestaurantsScreen() {
         transformed.sort((a, b) => (a.isBanned === b.isBanned ? 0 : a.isBanned ? 1 : -1));
         setRestaurants(transformed);
       } catch {
-        if (!cancelled) setRestaurants([]);
+        if (!cancelled() && !silent) setRestaurants([]);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled()) setLoading(false);
       }
-    })();
+    },
+    [zoneId],
+  );
+
+  useEffect(() => {
+    loadRestaurants();
     return () => {
-      cancelled = true;
+      seqRef.current += 1;
     };
-  }, [zoneId]);
+  }, [loadRestaurants]);
+
+  const { refreshControl } = usePullToRefresh(() => loadRestaurants(true));
 
   const header = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 }}>
@@ -212,6 +223,7 @@ export default function RestaurantsScreen() {
       <FlatList
         data={showSkeleton || !hasRestaurants ? [] : restaurants}
         keyExtractor={(r) => String(r.id)}
+        refreshControl={refreshControl}
         renderItem={({ item }) => <RestaurantRow restaurant={item} />}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         ListHeaderComponent={

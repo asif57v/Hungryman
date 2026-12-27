@@ -54,7 +54,7 @@ const foodLandingSettingsSchema = new mongoose.Schema(
         // Home "Fest Banner" card (shown when festBannerImages is empty). Empty strings /
         // empty arrays mean "use the built-in default" on the apps.
         festBanner: {
-            missionText: { type: String, default: 'Hungryman Missions' },
+            missionText: { type: String, default: 'Hungrymen Missions' },
             title: { type: String, default: 'FEAST BONANZA' },
             offerText: { type: String, default: 'UPTO 60% OFF NOW' },
             vegTitle: { type: String, default: 'VEGGIE DELIGHT' },
@@ -90,22 +90,22 @@ const foodLandingSettingsSchema = new mongoose.Schema(
             orders: { type: String, default: '3 billion+' }
         },
         heroHeadline: { type: String, default: "India’s #1 food delivery app" },
-        heroSubtitle: { type: String, default: "Experience fast & easy online ordering on the Hungryman app" },
+        heroSubtitle: { type: String, default: "Experience fast & easy online ordering on the Hungrymen app" },
         appsSectionSubtitle: { type: String, default: "EVERYTHING YOU NEED, DELIVERED IN MINUTES" },
-        userAppTitle: { type: String, default: "hungryman user" },
+        userAppTitle: { type: String, default: "hungrymen user" },
         userAppDesc: { type: String, default: "Get the app now to start ordering your favorite food & groceries!" },
         userAppLink: { type: String, default: "/food/user" },
         userAppIcon: { type: String, default: "" },
-        restaurantAppTitle: { type: String, default: "hungryman restaurant" },
+        restaurantAppTitle: { type: String, default: "hungrymen restaurant" },
         restaurantAppDesc: { type: String, default: "Partner with us to grow your restaurant business & manage orders!" },
         restaurantAppLink: { type: String, default: "/res/landingpage" },
         restaurantAppIcon: { type: String, default: "" },
-        deliveryAppTitle: { type: String, default: "hungryman delivery" },
-        deliveryAppDesc: { type: String, default: "Deliver with Hungryman & earn flexible daily income with zero hassle!" },
+        deliveryAppTitle: { type: String, default: "hungrymen delivery" },
+        deliveryAppDesc: { type: String, default: "Deliver with Hungrymen & earn flexible daily income with zero hassle!" },
         deliveryAppLink: { type: String, default: "/deli/landingpage" },
         deliveryAppIcon: { type: String, default: "" },
         qrCodeHeadline: { type: String, default: "Download the app now!" },
-        qrCodeSubtitle: { type: String, default: "Experience seamless online ordering only on the Hungryman app" },
+        qrCodeSubtitle: { type: String, default: "Experience seamless online ordering only on the Hungrymen app" },
         qrCodeText: { type: String, default: "Scan the QR code to download the app" },
         qrCodeImage: { type: String, default: "" },
         appLinks: {
@@ -146,7 +146,7 @@ const foodLandingSettingsSchema = new mongoose.Schema(
         },
         copyrightText: {
             type: String,
-            default: '© 2026 Hungryman™ Ltd. All rights reserved.'
+            default: '© 2026 Hungrymen™ Ltd. All rights reserved.'
         },
         heroSlides: {
             type: Array,

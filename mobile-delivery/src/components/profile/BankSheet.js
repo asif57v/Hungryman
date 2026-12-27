@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import Spinner from "../content/Spinner";
 import AppImage from "../ui/AppImage";
 import Text from "../ui/Text";
-import { brand, fontFamilyByWeight, mixWithWhite, shadow, tw } from "../../theme/tokens";
+import { brand, fontFamilyByWeight, shadow, tw } from "../../theme/tokens";
 import ProfilePopup from "./ProfilePopup";
 import { FOCUS_RING, dvCard, twp } from "./common";
 
@@ -32,6 +32,9 @@ function BankField({ field, value, onChange }) {
         <Icon size={14} color={tw.gray400} />
         <Text style={styles.fieldLabel}>{field.label}</Text>
       </View>
+      {/* The focus ring sits on this wrapper, never on the TextInput: a boxShadow on an
+          Android TextInput stops its typed text from being drawn. */}
+      <View style={[styles.inputWrap, focused && { boxShadow: FOCUS_RING }]}>
       <TextInput
         value={value}
         onChangeText={(text) => {
@@ -49,8 +52,9 @@ function BankField({ field, value, onChange }) {
         selectionColor={brand.primary}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[styles.input, focused && { borderColor: mixWithWhite(brand.primary, 0.55), boxShadow: FOCUS_RING }]}
+        style={styles.input}
       />
+      </View>
     </View>
   );
 }
@@ -149,11 +153,9 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 1,
   },
+  inputWrap: { width: "100%", backgroundColor: "#ffffff" },
   input: {
     width: "100%",
-    backgroundColor: "#ffffff",
-    borderWidth: 0,
-    borderColor: brand.inputBorder,
     fontSize: 14,
     fontFamily: fontFamilyByWeight["700"],
     color: brand.text,

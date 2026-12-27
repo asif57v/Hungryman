@@ -7,6 +7,7 @@ import { Screen, Text } from "../../components/ui";
 import { useNotificationEvent, useUserNotifications } from "../../context/UserNotificationContext";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
+import usePullToRefresh from "../../hooks/usePullToRefresh";
 import { shadow, tw } from "../../theme/tokens";
 
 const ICON_MAP = { CheckCircle2: CircleCheck, Tag, Gift, AlertCircle: CircleAlert };
@@ -42,6 +43,8 @@ export default function NotificationsScreen() {
   useEffect(() => {
     refreshInbox(100);
   }, [refreshInbox]);
+
+  const { refreshControl } = usePullToRefresh(() => refreshInbox(100, { keepOnError: true }));
 
   useNotificationEvent("orderStatusNotification", (detail = {}) => {
     const { orderId, status, message, title } = detail;
@@ -208,6 +211,7 @@ export default function NotificationsScreen() {
       <FlatList
         data={mergedNotifications}
         keyExtractor={(item) => `${item.source}-${item.id}`}
+        refreshControl={refreshControl}
         renderItem={renderItem}
         contentContainerStyle={styles.list}
         ItemSeparatorComponent={Separator}

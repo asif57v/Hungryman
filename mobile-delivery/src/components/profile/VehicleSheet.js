@@ -34,19 +34,22 @@ function Label({ children }) {
 
 function LineInput({ value, onChangeText, placeholder, autoCapitalize }) {
   const [focused, setFocused] = useState(false);
+  // Focus ring on a wrapper View: a boxShadow on an Android TextInput hides its typed text.
   return (
-    <TextInput
-      value={value}
-      onChangeText={onChangeText}
-      placeholder={placeholder}
-      placeholderTextColor={tw.gray200}
-      autoCapitalize={autoCapitalize}
-      autoCorrect={false}
-      selectionColor={brand.primary}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={[styles.lineInput, focused && { borderBottomColor: FOCUS_BORDER, boxShadow: FOCUS_RING }]}
-    />
+    <View style={[styles.lineInputWrap, focused && { boxShadow: FOCUS_RING }]}>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={tw.gray200}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={false}
+        selectionColor={brand.primary}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[styles.lineInput, focused && { borderBottomColor: FOCUS_BORDER }]}
+      />
+    </View>
   );
 }
 
@@ -161,9 +164,9 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginBottom: 4,
   },
+  lineInputWrap: { width: "100%", backgroundColor: "#ffffff" },
   lineInput: {
     width: "100%",
-    backgroundColor: "#ffffff",
     borderBottomWidth: 2,
     borderBottomColor: brand.inputBorder,
     fontSize: 18,

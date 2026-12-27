@@ -77,7 +77,8 @@ export function UserNotificationProvider({ children }) {
   const dismissBanner = useCallback(() => setBanner(null), []);
 
   // ---- inbox ----
-  const refreshInbox = useCallback(async (limit) => {
+  // keepOnError (pull-to-refresh): a failed reload keeps the current list.
+  const refreshInbox = useCallback(async (limit, { keepOnError = false } = {}) => {
     if (limit) inboxLimit.current = limit;
     if (!authRef.current) return;
     try {
@@ -87,8 +88,10 @@ export function UserNotificationProvider({ children }) {
       setItems(normalizeInboxItems(payload.items));
       setUnreadCount(Number(payload.unreadCount || 0));
     } catch {
-      setItems([]);
-      setUnreadCount(0);
+      if (!keepOnError) {
+        setItems([]);
+        setUnreadCount(0);
+      }
     } finally {
       setInboxLoading(false);
     }

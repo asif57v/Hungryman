@@ -33,21 +33,25 @@ function Label({ children }) {
 
 function Field({ multiline, ...props }) {
   const [focused, setFocused] = useState(false);
+  // Card shadow and focus ring live on a wrapper View: any boxShadow on an Android
+  // TextInput hides its typed text.
   return (
-    <TextInput
-      {...props}
-      multiline={multiline}
-      textAlignVertical={multiline ? "top" : "center"}
-      placeholderTextColor={tw.gray400}
-      selectionColor={brand.primary}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={[
-        styles.input,
-        multiline && styles.textarea,
-        focused && { borderColor: mixWithWhite(brand.primary, 0.55), boxShadow: FOCUS_RING },
-      ]}
-    />
+    <View style={[styles.inputWrap, focused ? { boxShadow: FOCUS_RING } : brand.cardShadow]}>
+      <TextInput
+        {...props}
+        multiline={multiline}
+        textAlignVertical={multiline ? "top" : "center"}
+        placeholderTextColor={tw.gray400}
+        selectionColor={brand.primary}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[
+          styles.input,
+          multiline && styles.textarea,
+          focused && { borderColor: mixWithWhite(brand.primary, 0.55) },
+        ]}
+      />
+    </View>
   );
 }
 
@@ -161,8 +165,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: fontFamilyByWeight["700"],
     color: brand.text,
-    ...brand.cardShadow,
   },
+  inputWrap: { width: "100%", borderRadius: 16 },
   textarea: { height: 6 * 20 + 32 },
   submit: {
     width: "100%",

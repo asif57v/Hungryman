@@ -54,8 +54,10 @@ function useFocusStyle() {
 
 // w-full px-4 py-3 border rounded-lg (text-base). multiline = textarea rows={rows}.
 export function TextField({ multiline, rows = 3, style, onFocus, onBlur, ...props }) {
-  const { setFocused, style: focusStyle, colors } = useFocusStyle();
+  const { focused, setFocused, colors } = useFocusStyle();
+  // Ring on a wrapper View: a boxShadow on an Android TextInput hides its typed text.
   return (
+    <View style={[styles.inputWrap, focused && { boxShadow: FOCUS_RING }]}>
     <TextInput
       placeholderTextColor={tw.gray500}
       selectionColor={colors.primary}
@@ -70,9 +72,15 @@ export function TextField({ multiline, rows = 3, style, onFocus, onBlur, ...prop
         setFocused(false);
         onBlur?.(e);
       }}
-      style={[styles.input, multiline && { height: rows * 24 + 26 }, focusStyle, style]}
+      style={[
+        styles.input,
+        multiline && { height: rows * 24 + 26 },
+        focused && { borderColor: mixWithWhite(colors.primary, 0.55) },
+        style,
+      ]}
       {...props}
     />
+    </View>
   );
 }
 
@@ -145,6 +153,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 14, lineHeight: 20, fontWeight: "500", color: tw.gray700, marginBottom: 4 },
   star: { color: tw.red500, marginBottom: 0 },
   error: { fontSize: 14, lineHeight: 20, color: tw.red500, marginTop: 4 },
+  inputWrap: { width: "100%", borderRadius: 8 },
   input: {
     width: "100%",
     minHeight: 50,

@@ -34,7 +34,7 @@ function statusColor(profile) {
 }
 
 function useCompanyName() {
-  const [companyName, setCompanyName] = useState("Hungryman");
+  const [companyName, setCompanyName] = useState("Hungrymen");
   useEffect(() => {
     let alive = true;
     getBusinessSettings()

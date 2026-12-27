@@ -10,6 +10,15 @@ const outletTimingsCache = createInFlightCache({ ttlMs: 300000 });
 const categoriesCache = createInFlightCache({ ttlMs: 300000 });
 const foodsCache = createInFlightCache({ ttlMs: 300000 });
 
+// Pull-to-refresh: forget the cached restaurants, menus, timings, categories and foods.
+export function clearRestaurantCaches() {
+  restaurantsCache.invalidate();
+  menuCache.invalidate();
+  outletTimingsCache.invalidate();
+  categoriesCache.invalidate();
+  foodsCache.invalidate();
+}
+
 const EMPTY = { success: false, data: null };
 
 const round5 = (v) => Math.round(Number(v) * 100000) / 100000;

@@ -183,6 +183,13 @@ export default function PickupActionModal({
                 {pickupOtpRequested ? (
                   <>
                     <View style={styles.otpWrap}>
+                      {/* Focus ring on this wrapper: a boxShadow on an Android TextInput hides its typed text. */}
+                      <View
+                        style={[
+                          styles.otpRing,
+                          otpFocused && { boxShadow: `0px 0px 0px 2px ${colors.primary}33` },
+                        ]}
+                      >
                       <TextInput
                         value={pickupOtp}
                         onChangeText={(t) => setPickupOtp(t.replace(/\D/g, "").slice(0, 4))}
@@ -196,9 +203,10 @@ export default function PickupActionModal({
                           styles.otpInput,
                           otpFont,
                           pickupOtp ? styles.otpFilled : null,
-                          otpFocused && { borderColor: colors.primary, boxShadow: `0px 0px 0px 2px ${colors.primary}33` },
+                          otpFocused && { borderColor: colors.primary },
                         ]}
                       />
+                      </View>
                     </View>
                     <ActionSlider
                       key="action-pickup"
@@ -314,6 +322,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.6 },
   pressed: { transform: [{ scale: 0.95 }] },
   otpWrap: { marginBottom: 16, paddingHorizontal: 8 },
+  otpRing: { width: "100%", borderRadius: 12 },
   otpInput: {
     width: "100%",
     backgroundColor: tw.gray50,

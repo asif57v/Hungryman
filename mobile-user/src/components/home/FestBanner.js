@@ -1,5 +1,5 @@
 // Port of components/user/home/FestBanner.jsx, shown on Home when landing settings have
-// no festBannerImages: "Hungryman Missions" pill, FEAST BONANZA / VEGGIE DELIGHT title,
+// no festBannerImages: "Hungrymen Missions" pill, FEAST BONANZA / VEGGIE DELIGHT title,
 // the pulsing offer pill and three floating food photos that rotate every 4 s.
 // Home always passes images=[] and hideFoodImages=false, so the background slider is not ported.
 import { ArrowRightCircle, Flame, Leaf, Sparkles } from "lucide-react-native";
@@ -30,7 +30,7 @@ const YELLOW = "#fff200";
 // Admin-editable card content (landing settings `festBanner`). A missing field falls back
 // to the built-in default; an empty string set by the admin hides that text.
 export const FEST_BANNER_DEFAULTS = {
-  missionText: "Hungryman Missions",
+  missionText: "Hungrymen Missions",
   title: "FEAST BONANZA",
   offerText: "UPTO 60% OFF NOW",
   vegTitle: "VEGGIE DELIGHT",

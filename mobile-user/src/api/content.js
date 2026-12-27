@@ -6,6 +6,11 @@ import { createInFlightCache, stableStringify, withoutTs } from "./cache";
 
 const genericGetCache = createInFlightCache({ ttlMs: 300000 });
 
+// Pull-to-refresh: forget the 5 min copies so the next reads go to the server.
+export function clearPublicGetCache() {
+  genericGetCache.invalidate();
+}
+
 // Cached GET for public endpoints (5 min TTL, in-flight dedupe). Config: {params, noCache, ...axios}.
 export function publicGetOnce(url, config = {}) {
   const safeUrl = typeof url === "string" ? url.trim() : "";

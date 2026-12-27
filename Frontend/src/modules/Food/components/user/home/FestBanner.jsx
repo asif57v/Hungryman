@@ -24,7 +24,7 @@ const defaultImages = {
 // Admin-editable card content (landing settings `festBanner`). A missing field falls back
 // to the built-in default; an empty string set by the admin hides that text.
 export const FEST_BANNER_DEFAULTS = {
-  missionText: 'Hungryman Missions',
+  missionText: 'Hungrymen Missions',
   title: 'FEAST BONANZA',
   offerText: 'UPTO 60% OFF NOW',
   vegTitle: 'VEGGIE DELIGHT',

@@ -20,6 +20,7 @@ import { Screen } from "../../components/ui";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
 import { useSearchOverlay } from "../../context/SearchOverlayContext";
+import usePullToRefresh from "../../hooks/usePullToRefresh";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
 import { NAV_KEYS, navigateWithState, slugifyValue } from "./diningLib";
@@ -92,8 +93,11 @@ export default function DiningScreen() {
   const cityRaw = String(location?.city || "").trim();
   const city = cityRaw && cityRaw.toLowerCase() !== "current location" ? cityRaw : "";
 
-  useEffect(() => {
-    let cancelled = false;
+  // silent (pull-to-refresh): no skeleton, and a failed reload keeps what is shown.
+  const seqRef = useRef(0);
+  const loadDining = useCallback(async (silent = false) => {
+    const seq = ++seqRef.current;
+    const isCancelled = () => seq !== seqRef.current;
     const restaurantParams = {};
     if (Number.isFinite(lat) && Number.isFinite(lng)) {
       restaurantParams.lat = lat;
@@ -101,46 +105,55 @@ export default function DiningScreen() {
     } else if (city) {
       restaurantParams.city = city;
     }
-    (async () => {
-      try {
-        setLoading(true);
-        const [bannerResponse, cats, rests] = await Promise.all([
-          getDiningHeroBanners().catch(() => ({ success: false, data: { banners: [] } })),
-          getDiningCategories(),
-          getDiningRestaurants(restaurantParams),
-        ]);
-        if (cancelled) return;
-        const rawBanners = bannerResponse?.data?.banners;
-        const banners = Array.isArray(rawBanners)
-          ? rawBanners
-              .map((banner, index) => {
-                const imageUrl = String(banner?.imageUrl || "").trim();
-                if (!imageUrl) return null;
-                return {
-                  id: String(banner?._id || banner?.id || `dining-banner-${index}`),
-                  imageUrl,
-                  tagline: String(banner?.title || banner?.tagline || "").trim(),
-                  promoCode: String(banner?.ctaText || banner?.promoCode || "").trim(),
-                };
-              })
-              .filter(Boolean)
-          : [];
-        setHeroBanners(banners);
-        setCategories(cats?.success ? cats.data || [] : []);
-        setRestaurantList(rests?.success ? rests.data || [] : []);
-      } catch {
-        if (cancelled) return;
-        setHeroBanners([]);
-        setCategories([]);
-        setRestaurantList([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    try {
+      if (!silent) setLoading(true);
+      const [bannerResponse, cats, rests] = await Promise.all([
+        getDiningHeroBanners().catch((error) => {
+          if (silent) throw error;
+          return { success: false, data: { banners: [] } };
+        }),
+        getDiningCategories(),
+        getDiningRestaurants(restaurantParams),
+      ]);
+      if (isCancelled()) return;
+      const rawBanners = bannerResponse?.data?.banners;
+      const banners = Array.isArray(rawBanners)
+        ? rawBanners
+            .map((banner, index) => {
+              const imageUrl = String(banner?.imageUrl || "").trim();
+              if (!imageUrl) return null;
+              return {
+                id: String(banner?._id || banner?.id || `dining-banner-${index}`),
+                imageUrl,
+                tagline: String(banner?.title || banner?.tagline || "").trim(),
+                promoCode: String(banner?.ctaText || banner?.promoCode || "").trim(),
+              };
+            })
+            .filter(Boolean)
+        : [];
+      setHeroBanners(banners);
+      setCategories(cats?.success ? cats.data || [] : []);
+      setRestaurantList(rests?.success ? rests.data || [] : []);
+    } catch {
+      if (isCancelled() || silent) return;
+      setHeroBanners([]);
+      setCategories([]);
+      setRestaurantList([]);
+    } finally {
+      if (!isCancelled()) setLoading(false);
+    }
+    // zoneId: reload when the zone changes, as before.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lat, lng, city, zoneId]);
+
+  useEffect(() => {
+    loadDining();
+    return () => {
+      seqRef.current += 1;
+    };
+  }, [loadDining]);
+
+  const { refreshControl } = usePullToRefresh(() => loadDining(true));
 
   const safeCategories = useMemo(
     () =>
@@ -337,6 +350,7 @@ export default function DiningScreen() {
       <FlatList
         data={data}
         keyExtractor={(item) => (item.skeleton ? item.key : String(item._id || item.id))}
+        refreshControl={refreshControl}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={
           <View style={styles.rowPad}>

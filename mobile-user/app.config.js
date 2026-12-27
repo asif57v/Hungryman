@@ -9,16 +9,16 @@ const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.j
 
 module.exports = {
   expo: {
-    name: "Hungryman",
+    name: "Hungrymen",
     slug: "cityfood-user",
     scheme: "cityfood",
-    version: "1.0.0",
+    version: "1.0.1",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
       package: "com.hungryman.user",
-      versionCode: 4,
+      versionCode: 5,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -70,12 +70,12 @@ module.exports = {
         "expo-location",
         {
           locationWhenInUsePermission:
-            "Hungryman uses your location to show restaurants and deliver to your address.",
+            "Hungrymen uses your location to show restaurants and deliver to your address.",
         },
       ],
       [
         "expo-image-picker",
-        { photosPermission: "Allow Hungryman to choose a profile photo.", cameraPermission: "Allow Hungryman to take a profile photo." },
+        { photosPermission: "Allow Hungrymen to choose a profile photo.", cameraPermission: "Allow Hungrymen to take a profile photo." },
       ],
       [
         "expo-notifications",
@@ -88,7 +88,7 @@ module.exports = {
       ],
       [
         "expo-speech-recognition",
-        { microphonePermission: "Allow Hungryman to use the microphone for voice search." },
+        { microphonePermission: "Allow Hungrymen to use the microphone for voice search." },
       ],
       "@react-native-community/datetimepicker",
       ["expo-audio", { microphonePermission: false, enableBackgroundPlayback: false }],

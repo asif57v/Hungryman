@@ -90,6 +90,8 @@ export function DeleteAccountDialog({ visible, onClose, step, setStep, captcha, 
           <Text style={[styles.body, { marginBottom: 16 }]}>
             Type <Text style={styles.confirmWord}>{CONFIRM_TEXT}</Text> to confirm.
           </Text>
+          {/* Focus ring on a wrapper View: a boxShadow on an Android TextInput hides its typed text. */}
+          <View style={[styles.inputWrap, focused && { boxShadow: FOCUS_RING }]}>
           <TextInput
             value={captcha}
             onChangeText={setCaptcha}
@@ -102,8 +104,9 @@ export function DeleteAccountDialog({ visible, onClose, step, setStep, captcha, 
             selectionColor={brand.primary}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            style={[styles.input, focused && { boxShadow: FOCUS_RING }]}
+            style={styles.input}
           />
+          </View>
           <View style={styles.row}>
             <DialogButton
               label="Back"
@@ -157,6 +160,7 @@ const styles = StyleSheet.create({
   warnTitle: { fontSize: 14, lineHeight: 20, fontWeight: "600", color: tw.red600, marginBottom: 2 },
   warnLine: { fontSize: 12, lineHeight: 16, color: "rgba(251,44,54,0.8)" },
   confirmWord: { fontSize: 14, fontWeight: "700", color: tw.red500 },
+  inputWrap: { width: "100%", borderRadius: 14, marginBottom: 16 },
   input: {
     width: "100%",
     paddingHorizontal: 16,
@@ -166,6 +170,5 @@ const styles = StyleSheet.create({
     ...dvInput,
     fontSize: 14,
     fontFamily: "monospace",
-    marginBottom: 16,
   },
 });
