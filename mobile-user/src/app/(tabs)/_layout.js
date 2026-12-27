@@ -30,7 +30,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="under-250" />
       <Tabs.Screen name="orders" />
       <Tabs.Screen name="profile" />
-      <Tabs.Screen name="dining" options={{ href: null }} />
+      {/* No href: null here: Expo Router 58 then redirects /dining to Home. BottomNavigation has a
+          fixed tab list, so Dining gets no tab button anyway. */}
+      <Tabs.Screen name="dining" />
     </Tabs>
   );
 }

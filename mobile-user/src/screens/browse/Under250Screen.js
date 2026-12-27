@@ -27,6 +27,8 @@ import { Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
 import { useAppLocation } from "../../context/LocationContext";
+import useLatest from "../../hooks/useLatest";
+import usePullToRefresh from "../../hooks/usePullToRefresh";
 import { KEYS, store } from "../../storage";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
@@ -189,8 +191,9 @@ const isPrefetching = (zoneId) => Boolean(pageCache.pending && pageCache.pending
  * Loads everything the Under ₹250 tab needs for the first screen (categories, banners, price
  * limit, restaurant list and the first chunk of menus) into pageCache. Called once at app open
  * from the tabs layout; repeated calls for the same zone reuse the cache or the running request.
+ * strict (pull-to-refresh): if the server can't be reached, pageCache is left untouched.
  */
-export function prefetchUnder250(zoneId, location) {
+export function prefetchUnder250(zoneId, location, { strict = false } = {}) {
   if (isCacheReady(zoneId)) return Promise.resolve();
   if (pageCache.pending && pageCache.pending.zoneId === zoneId) return pageCache.pending.promise;
 
@@ -206,11 +209,13 @@ export function prefetchUnder250(zoneId, location) {
       getPublicLandingSettings(zoneId).catch(() => null),
       getRestaurants(params).catch(() => null),
     ]);
+    if (strict && !(cats && banners && settings && restaurantsRes)) return;
     const priceLimit = typeof settings?.under250PriceLimit === "number" ? settings.under250PriceLimit : 250;
     const allRaw = Array.isArray(restaurantsRes?.data?.restaurants) ? restaurantsRes.data.restaurants : [];
     const firstSlice = allRaw.slice(0, FIRST_CHUNK);
     const uLat = Number(location?.latitude);
     const uLng = Number(location?.longitude);
+    let failedMenus = 0;
     const built = await Promise.all(
       firstSlice.map(async (restaurant) => {
         const restaurantId = restaurant?.restaurantId || restaurant?._id;
@@ -219,10 +224,12 @@ export function prefetchUnder250(zoneId, location) {
           const menuResponse = await getMenuByRestaurantId(restaurantId);
           return buildUnder250Restaurant(restaurant, menuResponse, { uLat, uLng, priceLimit, allRaw });
         } catch {
+          failedMenus += 1;
           return null;
         }
       }),
     );
+    if (strict && failedMenus > 0) return;
     // A newer zone may have started meanwhile; only the matching run writes the cache.
     if (pageCache.pending?.promise !== promise) return;
     pageCache.zoneId = zoneId;
@@ -300,6 +307,21 @@ export default function Under250Screen() {
     setShowScanAnimation(false);
   }, []);
 
+  // Copies a filled pageCache (prefetch done) into the screen.
+  const applyPageCache = useCallback(() => {
+    fetchedIdsRef.current = new Set(pageCache.fetchedIds || []);
+    setCategories(pageCache.categories || []);
+    setBannerImages(pageCache.bannerImages || []);
+    if (typeof pageCache.priceLimit === "number") setUnder250PriceLimit(pageCache.priceLimit);
+    setUnder250Restaurants(pageCache.under250Restaurants || []);
+    setHasMore(pageCache.hasMore);
+    setAllRawRestaurants(pageCache.allRawRestaurants);
+    setVisibleRestaurantCount(pageCache.visibleRestaurantCount);
+    setLoadingRestaurants(false);
+    setLoadingCategories(false);
+    setLoadingBanner(false);
+  }, []);
+
   // The app-open prefetch may still be running: wait for it instead of fetching everything twice.
   // (The fetch effects below skip while it runs; see isPrefetching.)
   useEffect(() => {
@@ -310,22 +332,29 @@ export default function Under250Screen() {
     setLoadingBanner(true);
     pageCache.pending.promise.then(() => {
       if (cancelled || !isCacheReady(zoneId)) return;
-      fetchedIdsRef.current = new Set(pageCache.fetchedIds || []);
-      setCategories(pageCache.categories || []);
-      setBannerImages(pageCache.bannerImages || []);
-      if (typeof pageCache.priceLimit === "number") setUnder250PriceLimit(pageCache.priceLimit);
-      setUnder250Restaurants(pageCache.under250Restaurants || []);
-      setHasMore(pageCache.hasMore);
-      setAllRawRestaurants(pageCache.allRawRestaurants);
-      setVisibleRestaurantCount(pageCache.visibleRestaurantCount);
-      setLoadingRestaurants(false);
-      setLoadingCategories(false);
-      setLoadingBanner(false);
+      applyPageCache();
     });
     return () => {
       cancelled = true;
     };
-  }, [zoneId]);
+  }, [zoneId, applyPageCache]);
+
+  // Pull-to-refresh: drop the cache and load the first screen again (the current list stays
+  // on screen until the new one is ready).
+  const zoneIdRef = useLatest(zoneId);
+  const { refreshControl } = usePullToRefresh(async () => {
+    const zid = zoneIdRef.current;
+    const previousZoneId = pageCache.rawZoneId;
+    // (a sentinel, not undefined: zoneId itself can be undefined)
+    if (!isPrefetching(zid)) pageCache.rawZoneId = "__refreshing__";
+    await prefetchUnder250(zid, locationRef.current, { strict: true });
+    if (pageCache.rawZoneId === "__refreshing__") {
+      // Reload failed: the old cache is still intact, keep showing it.
+      pageCache.rawZoneId = previousZoneId;
+      return;
+    }
+    if (zoneIdRef.current === zid && isCacheReady(zid)) applyPageCache();
+  });
 
   // Restore persisted filters (web: scoped storage key food-under-250-filters).
   useEffect(() => {
@@ -928,6 +957,7 @@ export default function Under250Screen() {
           stickyHeaderIndices={[1]}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: 24 }}
+          refreshControl={refreshControl}
           scrollEventThrottle={50}
           onLayout={(e) => {
             metricsRef.current.layoutH = e.nativeEvent.layout.height;

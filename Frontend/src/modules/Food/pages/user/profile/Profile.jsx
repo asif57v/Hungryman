@@ -529,11 +529,16 @@ export default function Profile() {
       <div className="max-w-md md:max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 py-4 sm:py-6 md:py-8 lg:py-10 pb-20 sm:pb-24">
         {/* Header: Back Arrow */}
         <div className="flex items-center mb-4">
-          <Link to="/user">
-            <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
-              <ArrowLeft className="h-5 w-5 text-black dark:text-white" />
-            </Button>
-          </Link>
+          {/* Plain button (not <Link><Button>) with a 44px tap target: the old 32px
+              nested link did not respond reliably inside the Android WebView. */}
+          <button
+            type="button"
+            aria-label="Go back"
+            onClick={() => navigate("/food/user")}
+            className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full active:bg-black/5 dark:active:bg-white/10"
+          >
+            <ArrowLeft className="h-5 w-5 text-black dark:text-white" />
+          </button>
         </div>
 
         {/* Profile Info Card */}

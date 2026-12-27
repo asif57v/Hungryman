@@ -2,7 +2,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { ArrowLeft, Search } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, AppState, FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, AppState, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { getOrders, submitOrderRatings } from "../../api";
 import OrderListCard from "../../components/orders/OrderListCard";
 import OrdersRatingModal from "../../components/orders/OrdersRatingModal";
@@ -15,6 +15,7 @@ import { useCart } from "../../context/CartContext";
 import { withProtected } from "../../navigation/Protected";
 import { store } from "../../storage";
 import { useTheme } from "../../theme/ThemeContext";
+import usePullToRefresh from "../../hooks/usePullToRefresh";
 import { shadow } from "../../theme/tokens";
 
 const FETCH_LIMIT = 100;
@@ -87,12 +88,15 @@ function OrdersScreen() {
       setOrders(transformed);
     } catch (error) {
       toast.error(error?.status === 401 ? "Please login to view your orders" : error?.data?.message || "Failed to load orders");
-      setOrders([]);
+      // A failed reload (pull or poll) keeps the orders already on screen.
+      if (!loadedOnce.current || error?.status === 401) setOrders([]);
     } finally {
       loadedOnce.current = true;
       setLoading(false);
     }
   }, []);
+
+  const { refreshControl } = usePullToRefresh(fetchOrders);
 
   // The web fetched on mount (each visit), polled every 60 s while visible and on visibilitychange.
   useFocusEffect(
@@ -408,12 +412,15 @@ Order again from this restaurant in the ${companyName} app.`;
     return (
       <Screen background={c.page}>
         {header}
-        <View style={{ paddingHorizontal: 16, paddingVertical: 32, alignItems: "center" }}>
+        <ScrollView
+          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 32, alignItems: "center" }}
+          refreshControl={refreshControl}
+        >
           <Text style={{ fontSize: 14, color: isDark ? "#99a1af" : "#4a5565" }}>You haven&apos;t placed any orders yet</Text>
           <Pressable onPress={() => router.navigate("/")} style={{ marginTop: 16 }}>
             <Text style={{ fontSize: 14, color: colors.primary, fontWeight: "500" }}>Start Ordering</Text>
           </Pressable>
-        </View>
+        </ScrollView>
       </Screen>
     );
   }
@@ -426,11 +433,12 @@ Order again from this restaurant in the ${companyName} app.`;
         keyExtractor={(item) => item.key}
         renderItem={renderItem}
         stickyHeaderIndices={[1]}
+        refreshControl={refreshControl}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 16 }}
         ListFooterComponent={
           <View style={styles.brandWrap}>
-            <Text style={[styles.brand, { color: isDark ? "#1e2939" : "#e5e7eb" }]}>HUNGRYMAN</Text>
+            <Text style={[styles.brand, { color: isDark ? "#1e2939" : "#e5e7eb" }]}>HUNGRYMEN</Text>
           </View>
         }
       />

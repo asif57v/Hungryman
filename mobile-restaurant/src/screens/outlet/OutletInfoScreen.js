@@ -667,7 +667,8 @@ const styles = StyleSheet.create({
     color: tw.gray900,
     paddingHorizontal: 16,
   },
-  inputFocused: { backgroundColor: "#ffffff", borderColor: PINK, boxShadow: "0px 0px 0px 2px rgba(233,30,99,0.2)" },
+  // No boxShadow here: on an Android TextInput it clips/hides the typed text.
+  inputFocused: { backgroundColor: "#ffffff", borderColor: PINK },
   dateInput: { justifyContent: "center" },
   dateText: { fontSize: 15, color: tw.gray900 },
   checkRow: {

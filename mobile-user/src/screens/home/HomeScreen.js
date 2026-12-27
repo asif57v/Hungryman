@@ -33,6 +33,7 @@ import OrderTrackingCard from "../../components/shell/OrderTrackingCard";
 import StickyCartCard from "../../components/shell/StickyCartCard";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
+import usePullToRefresh from "../../hooks/usePullToRefresh";
 import { useTheme } from "../../theme/ThemeContext";
 import { buildExploreItems, buildGourmet, buildRecommended } from "./homeUtils";
 import {
@@ -97,16 +98,34 @@ export default function HomeScreen() {
     serviceUnavailableMessage,
   } = useAppLocation();
 
-  const { realCategories } = useHomeCategories({ zoneId, zoneLoading });
+  const { realCategories, refresh: refreshCategories } = useHomeCategories({ zoneId, zoneLoading });
   const landing = useLandingConfig({ zoneId, zoneLoading });
-  const { heroBannerImages, heroBannersData, loadingBanners } = useHeroBanners({ zoneId, zoneLoading });
-  const { restaurantsData, loadingRestaurants, isLoadingFilterResults, applyFiltersAndRefetch } = useHomeRestaurants({
+  const {
+    heroBannerImages,
+    heroBannersData,
+    loadingBanners,
+    refresh: refreshBanners,
+  } = useHeroBanners({ zoneId, zoneLoading });
+  const {
+    restaurantsData,
+    loadingRestaurants,
+    isLoadingFilterResults,
+    applyFiltersAndRefetch,
+    refresh: refreshRestaurants,
+  } = useHomeRestaurants({
     location,
     zoneId,
     zoneLoading,
   });
   const { menuCategories } = useMenuCategories({ restaurantsData, realCategoriesCount: realCategories.length });
   const displayCategories = realCategories.length > 0 ? realCategories : menuCategories;
+
+  // Pull down at the top of Home: reload categories, landing sections, banners and restaurants.
+  const refreshLanding = landing.refresh;
+  const { refreshControl } = usePullToRefresh(
+    () => Promise.allSettled([refreshCategories(), refreshLanding(), refreshBanners(), refreshRestaurants()]),
+    { progressViewOffset: insets.top + 8 },
+  );
 
   // ---- Veg mode (the web keeps prevVegMode and only commits after the popups) ----
   const [prevVegMode, setPrevVegMode] = useState(vegMode);
@@ -438,6 +457,7 @@ export default function HomeScreen() {
         contentContainerStyle={styles.listContent}
         onScroll={onScroll}
         scrollEventThrottle={16}
+        refreshControl={refreshControl}
         removeClippedSubviews={false}
         style={{ backgroundColor: pageBg }}
       />

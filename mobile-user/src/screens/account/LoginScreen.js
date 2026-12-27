@@ -475,7 +475,7 @@ function LoginScreenContent() {
         style={styles.nameDialog}
         closeColor={tw.gray900}
       >
-        <Text style={styles.nameTitle}>Welcome to Hungryman! 🎉</Text>
+        <Text style={styles.nameTitle}>Welcome to Hungrymen! 🎉</Text>
         <Text style={styles.nameDesc}>
           What should we call you? Please enter your name to complete your profile.
         </Text>
@@ -502,7 +502,7 @@ function LoginScreenContent() {
             {isUpdatingName ? (
               <ActivityIndicator size="small" color="#ffffff" />
             ) : (
-              <Text style={styles.nameButtonText}>Continue to Hungryman</Text>
+              <Text style={styles.nameButtonText}>Continue to Hungrymen</Text>
             )}
           </Pressable>
         </View>

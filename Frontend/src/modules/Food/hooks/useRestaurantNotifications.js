@@ -214,7 +214,7 @@ export const useRestaurantNotifications = () => {
             requireInteraction: true,
             silent: false,
             vibrate: [200, 100, 200, 100, 300],
-            icon: '/logo.png?v=2',
+            icon: '/logo.png?v=3',
             data: notificationOptions.data,
           });
           return;

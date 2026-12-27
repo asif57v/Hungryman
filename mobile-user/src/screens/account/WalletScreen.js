@@ -16,6 +16,7 @@ import { Screen, Text, toast } from "../../components/ui";
 import { useCompanyName } from "../../context/AppSettingsContext";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
+import usePullToRefresh from "../../hooks/usePullToRefresh";
 import { shadow, tw } from "../../theme/tokens";
 
 const FILTERS = [
@@ -68,18 +69,23 @@ export default function WalletScreen() {
   const [error, setError] = useState(null);
   const [addMoneyModalOpen, setAddMoneyModalOpen] = useState(false);
 
-  const fetchWalletData = useCallback(async () => {
+  // opts.silent (pull-to-refresh): keep the list on screen while reloading.
+  const fetchWalletData = useCallback(async (opts) => {
+    const silent = opts?.silent === true;
     try {
-      setLoading(true);
-      setError(null);
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
       const response = await getWallet();
+      setError(null);
       const walletData = response?.data?.wallet;
       if (walletData) {
         setWallet(walletData);
         setTransactions(walletData.transactions || []);
       }
     } catch (err) {
-      setError(err?.status ? err.message : "Failed to load wallet");
+      if (!silent) setError(err?.status ? err.message : "Failed to load wallet");
       toast.error("Failed to load wallet data");
     } finally {
       setLoading(false);
@@ -89,6 +95,8 @@ export default function WalletScreen() {
   useEffect(() => {
     fetchWalletData();
   }, [fetchWalletData]);
+
+  const { refreshControl } = usePullToRefresh(() => fetchWalletData({ silent: true }));
 
   const currentBalance = wallet?.balance || 0;
 
@@ -251,7 +259,7 @@ export default function WalletScreen() {
           <ActivityIndicator size={32} color={isDark ? tw.gray400 : tw.gray600} />
         </View>
       ) : error ? (
-        <View style={styles.content}>
+        <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
           <View
             style={[
               styles.errorBox,
@@ -263,7 +271,7 @@ export default function WalletScreen() {
           >
             <Text style={[styles.errorText, { color: isDark ? "#ff6467" : tw.red600 }]}>{error}</Text>
           </View>
-        </View>
+        </ScrollView>
       ) : (
         <FlatList
           data={filteredTransactions}
@@ -273,6 +281,7 @@ export default function WalletScreen() {
           ListEmptyComponent={empty}
           contentContainerStyle={styles.content}
           ItemSeparatorComponent={Separator}
+          refreshControl={refreshControl}
         />
       )}
 

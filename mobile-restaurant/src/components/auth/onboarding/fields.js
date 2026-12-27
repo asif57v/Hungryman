@@ -34,30 +34,45 @@ export function Hint({ children, style }) {
   return <Text style={[styles.hint, style]}>{children}</Text>;
 }
 
+// Box styles of a caller's `style` (margins) go on the wrapper; the rest (color, padding) on the input.
+const WRAPPER_KEYS = /^(margin|width$|flex$|alignSelf$)/;
+
+// The border, shadow and focus ring live on a wrapper View: a boxShadow on the Android TextInput
+// itself clips or hides the typed text (same bug as the delivery app's sheets).
 export const Field = forwardRef(function Field({ style, editable = true, ...props }, ref) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
+  const flat = StyleSheet.flatten(style) || {};
+  const wrapperStyle = {};
+  const inputStyle = {};
+  for (const [key, value] of Object.entries(flat)) {
+    (WRAPPER_KEYS.test(key) ? wrapperStyle : inputStyle)[key] = value;
+  }
   return (
-    <TextInput
-      ref={ref}
-      placeholderTextColor={PLACEHOLDER}
-      selectionColor={colors.primary}
-      editable={editable}
-      {...props}
-      onFocus={(e) => {
-        setFocused(true);
-        props.onFocus?.(e);
-      }}
-      onBlur={(e) => {
-        setFocused(false);
-        props.onBlur?.(e);
-      }}
+    <View
       style={[
-        styles.input,
+        styles.inputBox,
         focused && { borderColor: colors.focusBorder, boxShadow: `0px 0px 0px 3px ${colors.primaryTint15}` },
-        style,
+        wrapperStyle,
       ]}
-    />
+    >
+      <TextInput
+        ref={ref}
+        placeholderTextColor={PLACEHOLDER}
+        selectionColor={colors.primary}
+        editable={editable}
+        {...props}
+        onFocus={(e) => {
+          setFocused(true);
+          props.onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          props.onBlur?.(e);
+        }}
+        style={[styles.input, inputStyle]}
+      />
+    </View>
   );
 });
 
@@ -190,19 +205,25 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, lineHeight: 28, fontWeight: "600", color: "#000000", marginBottom: 16 },
   label: { fontSize: 12, fontWeight: "500", color: tw.gray700 },
   hint: { fontSize: 11, color: tw.gray500, marginTop: 4 },
-  input: {
-    height: 36,
+  inputBox: {
+    height: 40,
     marginTop: 4,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: INPUT_BORDER,
     backgroundColor: "#ffffff",
+    justifyContent: "center",
+    ...shadow.sm,
+  },
+  input: {
+    flex: 1,
     paddingHorizontal: 12,
     paddingVertical: 0,
     fontSize: 14,
     color: "#000000",
     fontFamily: fontFamilyByWeight["400"],
-    ...shadow.sm,
+    textAlignVertical: "center",
+    includeFontPadding: false,
   },
   upload: {
     height: 36,

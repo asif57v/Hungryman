@@ -16,7 +16,7 @@ const debugError = (...args) => { }
 
 // Home "Fest Banner" card defaults (same as the apps' built-in fallbacks).
 const FEST_BANNER_DEFAULTS = {
-  missionText: 'Hungryman Missions',
+  missionText: 'Hungrymen Missions',
   title: 'FEAST BONANZA',
   offerText: 'UPTO 60% OFF NOW',
   vegTitle: 'VEGGIE DELIGHT',
@@ -126,25 +126,25 @@ export default function LandingPageManagement() {
       ]
     },
     heroHeadline: "India’s #1 food delivery app",
-    heroSubtitle: "Experience fast & easy online ordering on the Hungryman app",
+    heroSubtitle: "Experience fast & easy online ordering on the Hungrymen app",
     appsSectionSubtitle: "EVERYTHING YOU NEED, DELIVERED IN MINUTES",
-    userAppTitle: "hungryman user",
+    userAppTitle: "hungrymen user",
     userAppDesc: "Get the app now to start ordering your favorite food & groceries!",
     userAppLink: "/food/user",
     userAppIcon: "",
-    restaurantAppTitle: "hungryman restaurant",
+    restaurantAppTitle: "hungrymen restaurant",
     restaurantAppDesc: "Partner with us to grow your restaurant business & manage orders!",
     restaurantAppLink: "/res/landingpage",
     restaurantAppIcon: "",
-    deliveryAppTitle: "hungryman delivery",
-    deliveryAppDesc: "Deliver with Hungryman & earn flexible daily income with zero hassle!",
+    deliveryAppTitle: "hungrymen delivery",
+    deliveryAppDesc: "Deliver with Hungrymen & earn flexible daily income with zero hassle!",
     deliveryAppLink: "/deli/landingpage",
     deliveryAppIcon: "",
     qrCodeHeadline: "Download the app now!",
-    qrCodeSubtitle: "Experience seamless online ordering only on the Hungryman app",
+    qrCodeSubtitle: "Experience seamless online ordering only on the Hungrymen app",
     qrCodeText: "Scan the QR code to download the app",
     qrCodeImage: "",
-    copyrightText: '© 2026 Hungryman™ Ltd. All rights reserved.',
+    copyrightText: '© 2026 Hungrymen™ Ltd. All rights reserved.',
     heroSlides: []
   })
   const [settingsLoading, setSettingsLoading] = useState(true)
@@ -1225,25 +1225,25 @@ export default function LandingPageManagement() {
               { label: 'Sitemap', url: '#' }
             ]
           },
-          copyrightText: nextSettings.copyrightText || '© 2026 Hungryman™ Ltd. All rights reserved.',
+          copyrightText: nextSettings.copyrightText || '© 2026 Hungrymen™ Ltd. All rights reserved.',
           heroSlides: Array.isArray(nextSettings.heroSlides) ? nextSettings.heroSlides : [],
           heroHeadline: nextSettings.heroHeadline || "India’s #1 food delivery app",
-          heroSubtitle: nextSettings.heroSubtitle || "Experience fast & easy online ordering on the Hungryman app",
+          heroSubtitle: nextSettings.heroSubtitle || "Experience fast & easy online ordering on the Hungrymen app",
           appsSectionSubtitle: nextSettings.appsSectionSubtitle || "EVERYTHING YOU NEED, DELIVERED IN MINUTES",
-          userAppTitle: nextSettings.userAppTitle || "hungryman user",
+          userAppTitle: nextSettings.userAppTitle || "hungrymen user",
           userAppDesc: nextSettings.userAppDesc || "Get the app now to start ordering your favorite food & groceries!",
           userAppLink: nextSettings.userAppLink || "/food/user",
           userAppIcon: nextSettings.userAppIcon || "",
-          restaurantAppTitle: nextSettings.restaurantAppTitle || "hungryman restaurant",
+          restaurantAppTitle: nextSettings.restaurantAppTitle || "hungrymen restaurant",
           restaurantAppDesc: nextSettings.restaurantAppDesc || "Partner with us to grow your restaurant business & manage orders!",
           restaurantAppLink: nextSettings.restaurantAppLink || "/res/landingpage",
           restaurantAppIcon: nextSettings.restaurantAppIcon || "",
-          deliveryAppTitle: nextSettings.deliveryAppTitle || "hungryman delivery",
-          deliveryAppDesc: nextSettings.deliveryAppDesc || "Deliver with Hungryman & earn flexible daily income with zero hassle!",
+          deliveryAppTitle: nextSettings.deliveryAppTitle || "hungrymen delivery",
+          deliveryAppDesc: nextSettings.deliveryAppDesc || "Deliver with Hungrymen & earn flexible daily income with zero hassle!",
           deliveryAppLink: nextSettings.deliveryAppLink || "/deli/landingpage",
           deliveryAppIcon: nextSettings.deliveryAppIcon || "",
           qrCodeHeadline: nextSettings.qrCodeHeadline || "Download the app now!",
-          qrCodeSubtitle: nextSettings.qrCodeSubtitle || "Experience seamless online ordering only on the Hungryman app",
+          qrCodeSubtitle: nextSettings.qrCodeSubtitle || "Experience seamless online ordering only on the Hungrymen app",
           qrCodeText: nextSettings.qrCodeText || "Scan the QR code to download the app",
           qrCodeImage: nextSettings.qrCodeImage || ""
         })
@@ -3036,7 +3036,7 @@ export default function LandingPageManagement() {
                     <Input
                       value={settings.heroSubtitle || ''}
                       onChange={(e) => setSettings({ ...settings, heroSubtitle: e.target.value })}
-                      placeholder="e.g. Experience fast & easy online ordering on the Hungryman app"
+                      placeholder="e.g. Experience fast & easy online ordering on the Hungrymen app"
                     />
                   </div>
                 </div>
@@ -3052,7 +3052,7 @@ export default function LandingPageManagement() {
                     onChange={(e) => setSettings({ ...settings, appsSectionSubtitle: e.target.value })}
                     placeholder="e.g. EVERYTHING YOU NEED, DELIVERED IN MINUTES"
                   />
-                  <p className="text-xs text-slate-500 mt-1">Appears directly under the "Hungryman" header divider in Section 4.</p>
+                  <p className="text-xs text-slate-500 mt-1">Appears directly under the "Hungrymen" header divider in Section 4.</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
@@ -3069,7 +3069,7 @@ export default function LandingPageManagement() {
                       <Input
                         value={settings.userAppTitle || ''}
                         onChange={(e) => setSettings({ ...settings, userAppTitle: e.target.value })}
-                        placeholder="hungryman user"
+                        placeholder="hungrymen user"
                       />
                     </div>
                     <div>
@@ -3132,7 +3132,7 @@ export default function LandingPageManagement() {
                       <Input
                         value={settings.restaurantAppTitle || ''}
                         onChange={(e) => setSettings({ ...settings, restaurantAppTitle: e.target.value })}
-                        placeholder="hungryman restaurant"
+                        placeholder="hungrymen restaurant"
                       />
                     </div>
                     <div>
@@ -3195,7 +3195,7 @@ export default function LandingPageManagement() {
                       <Input
                         value={settings.deliveryAppTitle || ''}
                         onChange={(e) => setSettings({ ...settings, deliveryAppTitle: e.target.value })}
-                        placeholder="hungryman delivery"
+                        placeholder="hungrymen delivery"
                       />
                     </div>
                     <div>
@@ -3203,7 +3203,7 @@ export default function LandingPageManagement() {
                       <Input
                         value={settings.deliveryAppDesc || ''}
                         onChange={(e) => setSettings({ ...settings, deliveryAppDesc: e.target.value })}
-                        placeholder="Deliver with Hungryman & earn..."
+                        placeholder="Deliver with Hungrymen & earn..."
                       />
                     </div>
                     <div>
@@ -3362,7 +3362,7 @@ export default function LandingPageManagement() {
 
               <div className="mb-6">
                 <Label>Copyright Text</Label>
-                <Input value={settings.copyrightText || ''} onChange={(e) => setSettings({ ...settings, copyrightText: e.target.value })} placeholder="© 2026 Hungryman™ Ltd." />
+                <Input value={settings.copyrightText || ''} onChange={(e) => setSettings({ ...settings, copyrightText: e.target.value })} placeholder="© 2026 Hungrymen™ Ltd." />
               </div>
 
               <div className="mb-6 space-y-6 mt-8">

@@ -11,6 +11,7 @@ import { AppImage, Button, Screen, Text, toast, useDelayedLoading } from "../../
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import usePullToRefresh from "../../hooks/usePullToRefresh";
 import { RUPEE } from "./lib";
 
 // assets/offerpagebanner.svg drawn with react-native-svg (object-cover).
@@ -42,11 +43,16 @@ export default function OffersScreen() {
   const [error, setError] = useState(null);
   const showSkeleton = useDelayedLoading(loading);
 
-  const fetchOffers = useCallback(async () => {
+  // opts.silent (pull-to-refresh): no skeleton while reloading.
+  const fetchOffers = useCallback(async (opts) => {
+    const silent = opts?.silent === true;
     try {
-      setLoading(true);
-      setError(null);
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
       const res = await getPublicOffers();
+      setError(null);
       const data = res?.data;
       if (data) {
         setOffers(data.allOffers || []);
@@ -54,7 +60,7 @@ export default function OffersScreen() {
       }
     } catch (err) {
       const message = err?.message || "Failed to load offers";
-      setError(message);
+      if (!silent) setError(message);
       toast.error(message);
     } finally {
       setLoading(false);
@@ -65,13 +71,17 @@ export default function OffersScreen() {
     fetchOffers();
   }, [fetchOffers]);
 
+  const { refreshControl } = usePullToRefresh(() => fetchOffers({ silent: true }), {
+    progressViewOffset: insets.top + 8,
+  });
+
   const groups = Object.entries(groupedOffers);
   const tileWidth = (width - 32 - 16) / 2;
   const muted = isDark ? tw.gray400 : tw.gray600;
 
   return (
     <Screen background={isDark ? "#0a0a0a" : "#ffffff"} edges={[]} statusBarStyle="light">
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} refreshControl={refreshControl}>
         <View style={{ width: "100%", height: height * 0.25, overflow: "hidden" }}>
           <OfferBanner />
           <Pressable onPress={goBack} style={[styles.back, { top: insets.top + 16 }]}>

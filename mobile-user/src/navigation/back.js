@@ -46,6 +46,13 @@ export function goTo(path) {
   router.dismissTo(path);
 }
 
+// From one bottom tab to another (e.g. Profile -> Home). dismissTo only pops a stack, so
+// between sibling tabs it did nothing: the Profile back arrow and the Android back button
+// on a tab root were dead. navigate() switches tabs.
+export function goToTab(path) {
+  router.navigate(path);
+}
+
 // Header back arrow for screens whose web version calls useAppBackNavigation()
 // (falls back to Home like the web hook). Screens that use navigate(-1) on web
 // should call router.back() instead.
@@ -93,7 +100,7 @@ export function HardwareBackBinding() {
       const { pathname: path, params: prm } = state.current;
       if (path === "/") return false; // exit the app from Home
       if (TAB_ROOTS.has(path)) {
-        goTo("/");
+        goToTab("/");
         return true;
       }
       const target = resolveBackPath(path, prm);
