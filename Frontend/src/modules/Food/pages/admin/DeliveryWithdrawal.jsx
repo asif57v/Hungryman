@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react"
 import { Search, Wallet, Eye, CheckCircle, XCircle, Loader2, Package, QrCode } from "lucide-react"
 import { adminAPI } from "@food/api"
 import { toast } from "sonner"
+import { normalizeImageUrl } from "@food/utils/common"
 import {
   Dialog,
   DialogContent,
@@ -66,6 +67,16 @@ export default function DeliveryWithdrawal() {
     }, 500)
     return () => clearTimeout(timer)
   }, [searchQuery])
+
+  // Show a new request without a manual refresh
+  useEffect(() => {
+    const handleNewRequest = (e) => {
+      if (e?.detail?.category === "delivery_withdrawal") fetchRequests()
+    }
+    window.addEventListener("admin_notification", handleNewRequest)
+    return () => window.removeEventListener("admin_notification", handleNewRequest)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, searchQuery])
 
   const filteredRequests = useMemo(() => {
     if (!searchQuery.trim()) return requests
@@ -303,7 +314,7 @@ export default function DeliveryWithdrawal() {
 
         {/* View details dialog */}
         <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
-          <DialogContent className="max-w-md bg-white p-0">
+          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto bg-white p-0">
             <DialogHeader className="px-6 pt-6 pb-4">
               <DialogTitle>Withdrawal request details</DialogTitle>
             </DialogHeader>
@@ -325,24 +336,33 @@ export default function DeliveryWithdrawal() {
                   <label className="text-xs font-semibold text-slate-500 uppercase">Phone</label>
                   <p className="text-sm font-medium text-slate-900 mt-1">{selectedRequest.deliveryPhone || "N/A"}</p>
                 </div>
-                {selectedRequest.upiId && (
+                {(selectedRequest.upiId || selectedRequest.upiQrCode) && (
                   <div className="p-3 bg-emerald-50 rounded-lg border border-emerald-100 mb-2">
                     <div className="flex items-center gap-2 mb-1">
                       <QrCode className="w-4 h-4 text-emerald-600" />
                       <label className="text-xs font-bold text-emerald-800 uppercase">UPI Information</label>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold text-slate-900">{selectedRequest.upiId}</p>
-                      {selectedRequest.upiQrCode && (
-                        <button 
-                          onClick={() => window.open(selectedRequest.upiQrCode, '_blank')}
-                          className="text-[10px] bg-emerald-600 text-white px-2 py-1 rounded hover:bg-emerald-700 transition-colors flex items-center gap-1"
-                        >
-                          <Eye className="w-3 h-3" />
-                          View QR
-                        </button>
-                      )}
-                    </div>
+                    <p className="text-sm font-semibold text-slate-900">{selectedRequest.upiId || "No UPI ID"}</p>
+                    {selectedRequest.upiQrCode ? (
+                      <a
+                        href={normalizeImageUrl(selectedRequest.upiQrCode)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Open full size"
+                        className="block w-fit mt-3"
+                      >
+                        <img
+                          src={normalizeImageUrl(selectedRequest.upiQrCode)}
+                          alt="UPI QR uploaded by the driver"
+                          className="w-48 h-48 object-contain rounded-md border border-emerald-200 bg-white"
+                        />
+                      </a>
+                    ) : (
+                      <p className="text-xs text-slate-500 mt-1">Driver has not uploaded a QR</p>
+                    )}
+                    {selectedRequest.upiQrFromProfile && (
+                      <p className="text-xs text-slate-500 mt-1">Current QR from the driver's profile, added after this request</p>
+                    )}
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-4">

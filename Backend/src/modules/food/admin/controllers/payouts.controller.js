@@ -28,6 +28,15 @@ export async function getPayoutPdfDataController(req, res, next) {
     }
 }
 
+export async function getSettlementDetailsController(req, res, next) {
+    try {
+        const data = await payoutsService.getSettlementDetails(req.params.restaurantId);
+        return sendResponse(res, 200, 'Settlement details retrieved successfully', data);
+    } catch (err) {
+        next(err);
+    }
+}
+
 export async function markPayoutAsPaidController(req, res, next) {
     try {
         const withdrawal = await payoutsService.markPayoutAsPaid(req.body || {});

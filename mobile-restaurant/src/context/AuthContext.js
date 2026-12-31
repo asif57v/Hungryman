@@ -188,7 +188,10 @@ export function AuthProvider({ children }) {
    */
   const register = useCallback(
     async (fields) => {
-      const res = await apiRegister(fields);
+      // verify-otp could not store the token (no restaurant existed yet), so send it here: the
+      // "restaurant approved" push goes to this phone.
+      const fcmToken = await getPushTokenForLogin();
+      const res = await apiRegister(fcmToken ? { ...fields, fcmToken, platform: "mobile" } : fields);
       const phone =
         (fields && typeof fields.get === "function" ? fields.get("ownerPhone") : fields?.ownerPhone) ||
         res?.data?.ownerPhone ||

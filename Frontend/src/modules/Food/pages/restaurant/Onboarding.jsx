@@ -210,6 +210,37 @@ const normalizePhoneDigits = (value) => {
 
 const normalizePincode = (value) => String(value || "").replace(/\D/g, "").slice(0, 6)
 
+// Many localities come back from Google without a postal code; look it up from the coordinates.
+// Resolves to a 6-digit pincode or "".
+const lookupPincode = async (lat, lng) => {
+  const valid = (v) => {
+    const pin = normalizePincode(v)
+    return pin.length === 6 ? pin : ""
+  }
+  try {
+    if (window.google?.maps?.Geocoder) {
+      const { results } = await new window.google.maps.Geocoder().geocode({
+        location: { lat: Number(lat), lng: Number(lng) },
+      })
+      for (const result of results || []) {
+        const pin = valid(result.address_components?.find((c) => c.types?.includes("postal_code"))?.long_name)
+        if (pin) return pin
+      }
+    }
+  } catch {
+    // Geocoding not available for this key: use the fallback below
+  }
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${lat}&lon=${lng}`,
+    )
+    const json = await res.json()
+    return valid(json?.address?.postcode)
+  } catch {
+    return ""
+  }
+}
+
 const getVerifiedPhoneFromStoredRestaurant = () => {
   try {
     const pending = localStorage.getItem("restaurant_pendingPhone")
@@ -770,12 +801,25 @@ export default function RestaurantOnboarding() {
         area: parsed.area || prev.location.area,
         city: parsed.city || prev.location.city,
         state: parsed.state || prev.location.state,
-        pincode: parsed.pincode || prev.location.pincode,
+        // Never keep the previous address's pincode; a missing one is looked up below.
+        pincode: normalizePincode(parsed.pincode),
         latitude: parsed.latitude !== "" ? parsed.latitude : prev.location.latitude,
         longitude: parsed.longitude !== "" ? parsed.longitude : prev.location.longitude,
       },
     }))
-    
+
+    if (!parsed.pincode && parsed.latitude && parsed.longitude) {
+      lookupPincode(parsed.latitude, parsed.longitude).then((pincode) => {
+        if (!pincode) return
+        setStep1((prev) => {
+          const loc = prev.location
+          // Skip if another address was picked or the owner typed a pincode meanwhile.
+          if (loc.pincode || loc.latitude !== parsed.latitude || loc.longitude !== parsed.longitude) return prev
+          return { ...prev, location: { ...loc, pincode } }
+        })
+      })
+    }
+
     setLocationSearchValue(parsed.formattedAddress)
     setLocationSuggestions([])
   }

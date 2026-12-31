@@ -159,7 +159,7 @@ export default function LoginScreen() {
                 source={logo && !logoFailed ? { uri: logo } : FALLBACK_LOGO}
                 onError={() => setLogoFailed(true)}
                 style={styles.logoImg}
-                contentFit="contain"
+                contentFit="cover"
               />
             </Animated.View>
             <View style={styles.partnerWrap}>
@@ -214,7 +214,6 @@ export default function LoginScreen() {
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                     onSubmitEditing={handleSendOTP}
-                    autoFocus
                     keyboardType="number-pad"
                     inputMode="numeric"
                     maxLength={10}
@@ -332,9 +331,6 @@ const styles = StyleSheet.create({
     height: 128,
     borderRadius: 64,
     backgroundColor: "#ffffff",
-    borderWidth: 4,
-    borderColor: "#ffffff",
-    padding: 6,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",

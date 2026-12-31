@@ -49,7 +49,7 @@ import {
   validateStep2,
   validateStep3,
 } from "../../components/auth/onboarding/helpers";
-import { getPlaceDetails, parseNominatim, searchLocations } from "../../components/auth/onboarding/places";
+import { getPlaceDetails, lookupPincode, parseNominatim, searchLocations } from "../../components/auth/onboarding/places";
 import { Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { KEYS, store } from "../../storage";
@@ -309,11 +309,23 @@ export default function OnboardingScreen() {
         area: parsed.area || prev.location.area,
         city: parsed.city || prev.location.city,
         state: parsed.state || prev.location.state,
-        pincode: parsed.pincode || prev.location.pincode,
+        // Never keep the previous address's pincode; a missing one is looked up below.
+        pincode: normalizePincode(parsed.pincode),
         latitude: hasCoord(parsed.latitude) ? parsed.latitude : prev.location.latitude,
         longitude: hasCoord(parsed.longitude) ? parsed.longitude : prev.location.longitude,
       },
     }));
+    if (!parsed.pincode && hasCoord(parsed.latitude) && hasCoord(parsed.longitude)) {
+      lookupPincode(parsed.latitude, parsed.longitude).then((pincode) => {
+        if (!pincode) return;
+        setStep1((prev) => {
+          const loc = prev.location;
+          // Skip if another address was picked or the owner typed a pincode meanwhile.
+          if (loc.pincode || loc.latitude !== parsed.latitude || loc.longitude !== parsed.longitude) return prev;
+          return { ...prev, location: { ...loc, pincode } };
+        });
+      });
+    }
     // The Places details round trip can outlast the 600 ms window; re-arm it so writing the
     // chosen address into the search box doesn't start a new search.
     justSelectedRef.current = true;

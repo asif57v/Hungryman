@@ -45,11 +45,16 @@ const scopeBadgeClass = (scope) => {
   return "bg-slate-100 text-slate-700 border-slate-200"
 }
 
-const zoneLabel = (zone) => {
+// The API sends only the zone's id; its name comes from the loaded zone list.
+const zoneLabel = (zone, zones = [], zonesLoading = false) => {
   if (!zone) return "Global"
   if (typeof zone === "string") {
     const value = zone.trim()
-    if (/^[a-f0-9]{24}$/i.test(value)) return `Zone ID ${value.slice(-6)}`
+    if (/^[a-f0-9]{24}$/i.test(value)) {
+      const match = zones.find((z) => String(z?._id || z?.id || "") === value)
+      if (match) return zoneLabel(match)
+      return zonesLoading ? "Loading..." : `Unknown zone (${value.slice(-6)})`
+    }
     return value
   }
   return zone?.name || zone?.zoneName || zone?.serviceLocation || "Zone"
@@ -292,7 +297,7 @@ export default function Category() {
         category?.name || "N/A",
         category?.foodTypeScope || "Both",
         category?.isGlobal ? "Global" : "Private",
-        zoneLabel(category?.zoneId),
+        zoneLabel(category?.zoneId, zones, zonesLoading),
         category?.approvalStatus || "pending",
       ])
 
@@ -374,8 +379,8 @@ export default function Category() {
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Categories</h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-500">
-              Restaurant-created categories now move through approval, rejection, and optional globalization before every
-              restaurant can use them.
+              Restaurant-created categories are private to that restaurant and need no approval. You can still reject one,
+              or make it global so every restaurant can use it.
             </p>
           </div>
 
@@ -462,7 +467,7 @@ export default function Category() {
                   const creatorName = category?.createdByRestaurant?.name || category?.restaurant?.name || "Admin"
                   const approvalStatus = category?.approvalStatus || "pending"
                   const isRestaurantCategory = Boolean(category?.createdByRestaurantId || category?.restaurantId)
-                  const zoneText = zoneLabel(category?.zoneId)
+                  const zoneText = zoneLabel(category?.zoneId, zones, zonesLoading)
 
                   return (
                     <tr key={category.id} className="align-top hover:bg-slate-50/80">

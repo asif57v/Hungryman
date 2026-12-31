@@ -19,7 +19,7 @@ import {
   Under250Skeleton,
 } from "../../components/browse/Under250Parts";
 import { ItemDetailSheet, ShareOptionsSheet, SortSheet, UNDER250_SORT_OPTIONS } from "../../components/browse/Under250Sheets";
-import { getRestaurantAvailabilityStatus } from "../../components/restaurant-cards";
+import { getClosedMessage, getRestaurantAvailabilityStatus } from "../../components/restaurant-cards";
 import { MenuScanAnimation } from "../../components/restaurant/Skeletons";
 import AddToCartAnimation from "../../components/shell/AddToCartAnimation";
 import { measureSourcePosition, useFloatingBottom } from "../../components/shell/floating";
@@ -27,6 +27,7 @@ import { Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
 import { useAppLocation } from "../../context/LocationContext";
+import { useProfile } from "../../context/ProfileContext";
 import useLatest from "../../hooks/useLatest";
 import usePullToRefresh from "../../hooks/usePullToRefresh";
 import { KEYS, store } from "../../storage";
@@ -150,6 +151,7 @@ function buildUnder250Restaurant(restaurant, menuResponse, { uLat, uLng, priceLi
     discount: restaurant?.discount || 0,
     itemDiscounts: Array.isArray(restaurant?.itemDiscounts) ? restaurant.itemDiscounts : [],
     discountRules: Array.isArray(restaurant?.discountRules) ? restaurant.discountRules : [],
+    pureVegRestaurant: restaurant?.pureVegRestaurant === true,
     isActive: restaurant?.isActive !== false,
     isAcceptingOrders: restaurant?.isAcceptingOrders !== false,
     openDays: Array.isArray(restaurant?.openDays) ? restaurant.openDays : [],
@@ -254,6 +256,7 @@ const HEADER_ROWS = 3; // banner, sticky chips, filters
 export default function Under250Screen() {
   const { colors, isDark } = useTheme();
   const { location, zoneId, isOutOfService, serviceUnavailableMessage } = useAppLocation();
+  const { vegMode, vegModeOption } = useProfile();
   const { isAuthenticated } = useAuth();
   const { addToCart, updateQuantity, removeFromCart, getCartItem, cart } = useCart();
 
@@ -409,6 +412,14 @@ export default function Under250Screen() {
   const sortedAndFilteredRestaurants = useMemo(() => {
     let filtered = under250Restaurants.map((r) => ({ ...r, menuItems: [...(r.menuItems || [])] }));
 
+    // Veg mode (same rule as the category page): veg dishes only; "pure-veg" also hides other restaurants
+    if (vegMode) {
+      filtered = filtered
+        .filter((restaurant) => vegModeOption !== "pure-veg" || restaurant.pureVegRestaurant === true)
+        .map((restaurant) => ({ ...restaurant, menuItems: restaurant.menuItems.filter((item) => item.isVeg) }))
+        .filter((restaurant) => restaurant.menuItems.length > 0);
+    }
+
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase().trim();
       filtered = filtered
@@ -474,7 +485,7 @@ export default function Under250Screen() {
       });
     }
     return filtered;
-  }, [under250Restaurants, selectedSort, under30MinsFilter, activeCategory, categories, searchQuery]);
+  }, [under250Restaurants, selectedSort, under30MinsFilter, activeCategory, categories, searchQuery, vegMode, vegModeOption]);
 
   // Banners.
   useEffect(() => {
@@ -704,6 +715,11 @@ export default function Under250Screen() {
     }
     const restaurant = restaurantName || item.restaurant || "Under 250";
     const restaurantObj = under250Restaurants.find((r) => r.menuItems?.some((m) => m.id === item.id));
+    const isAdding = newQuantity > (getCartItem(item.id)?.quantity || 0);
+    if (isAdding && restaurantObj && !getRestaurantAvailabilityStatus(restaurantObj).isOpen) {
+      toast.error(getClosedMessage(restaurant, restaurantObj));
+      return;
+    }
     const discountPercentage = getUnder250DiscountPercent(restaurantObj, item);
     const finalPrice = discountPercentage > 0 ? Math.round(item.price * (1 - discountPercentage / 100)) : item.price;
     const cartItem = {

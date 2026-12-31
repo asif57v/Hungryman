@@ -10,6 +10,7 @@ import { Button } from "@food/components/ui/button"
 import { useLocationSelector } from "@food/components/user/UserLayout"
 import { useAppLocation } from "@food/hooks/useAppLocation"
 import { useCart } from "@food/context/CartContext"
+import { useProfile } from "@food/context/ProfileContext"
 import PageNavbar from "@food/components/user/PageNavbar"
 import offerImage from "@food/assets/offerimage.png"
 import AddToCartAnimation from "@food/components/user/AddToCartAnimation"
@@ -18,7 +19,7 @@ import api, { restaurantAPI, getPublicLandingSettings, getPublicCategories } fro
 import { isModuleAuthenticated } from "@food/utils/auth"
 import { flattenMenuItems, getMenuFromResponse } from "@food/utils/menuItems"
 import { calculateDistance, formatDistance } from "@food/utils/common"
-import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
+import { getClosedMessage, getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
 import { readScopedValue, removeScopedValue, writeScopedValue } from "@food/utils/appStorage"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
@@ -313,6 +314,7 @@ const pageCache = {
 export default function Under250() {
   const initialFiltersRef = useRef(readUnder250Filters())
   const { location, zoneId, zoneStatus, isInService, isOutOfService, serviceUnavailableMessage } = useAppLocation()
+  const { vegMode, vegModeOption } = useProfile()
   // Initialize state from cache if zoneId matches
   const isCacheValid = pageCache.zoneId === zoneId;
   // Always show scan animation on page load, even if cached, because user likes the animation
@@ -454,6 +456,14 @@ export default function Under250() {
   const sortedAndFilteredRestaurants = useMemo(() => {
     let filtered = under250Restaurants.map(r => ({ ...r, menuItems: [...(r.menuItems || [])] }))
 
+    // Veg mode (same rule as the category page): veg dishes only; "pure-veg" also hides other restaurants
+    if (vegMode) {
+      filtered = filtered
+        .filter((restaurant) => vegModeOption !== "pure-veg" || restaurant.pureVegRestaurant === true)
+        .map((restaurant) => ({ ...restaurant, menuItems: restaurant.menuItems.filter((item) => item.isVeg) }))
+        .filter((restaurant) => restaurant.menuItems.length > 0)
+    }
+
     // Apply search filter
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase().trim()
@@ -542,7 +552,7 @@ export default function Under250() {
     }
 
     return filtered
-  }, [under250Restaurants, selectedSort, under30MinsFilter, activeCategory, categories, searchQuery])
+  }, [under250Restaurants, selectedSort, under30MinsFilter, activeCategory, categories, searchQuery, vegMode, vegModeOption])
 
   // Fetch under-50 banner from public API
   useEffect(() => {
@@ -825,6 +835,7 @@ export default function Under250() {
                 discount: restaurant?.discount || 0,
                 itemDiscounts: Array.isArray(restaurant?.itemDiscounts) ? restaurant.itemDiscounts : [],
                 discountRules: Array.isArray(restaurant?.discountRules) ? restaurant.discountRules : [],
+                pureVegRestaurant: restaurant?.pureVegRestaurant === true,
                 isActive: restaurant?.isActive !== false,
                 isAcceptingOrders: restaurant?.isAcceptingOrders !== false,
                 openDays: Array.isArray(restaurant?.openDays) ? restaurant.openDays : [],
@@ -1034,6 +1045,14 @@ export default function Under250() {
     // CRITICAL: Check if user is in service zone
     if (isOutOfService) {
       toast.error(serviceUnavailableMessage || 'Service is currently unavailable.')
+      return
+    }
+
+    // A closed restaurant can't take new items (removing is fine)
+    const itemRestaurant = under250Restaurants.find((r) => r.menuItems?.some((m) => m.id === item.id))
+    const isAdding = newQuantity > (getCartItem(item.id)?.quantity || 0)
+    if (isAdding && itemRestaurant && !getRestaurantAvailabilityStatus(itemRestaurant).isOpen) {
+      toast.error(getClosedMessage(itemRestaurant.name, itemRestaurant))
       return
     }
 

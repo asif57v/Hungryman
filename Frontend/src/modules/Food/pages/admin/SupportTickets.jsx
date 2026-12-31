@@ -37,22 +37,31 @@ export default function SupportTickets() {
     return "-"
   }
 
-  const load = async () => {
-    setLoading(true)
+  const load = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true)
     try {
       const res = await supportAPI.getSupportTicketsAdmin(filters)
       const list = res?.data?.data?.tickets || res?.data?.tickets || []
       setTickets(list)
     } catch {
-      toast.error("Failed to load tickets")
+      if (!silent) toast.error("Failed to load tickets")
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
   useEffect(() => {
     const t = setTimeout(load, 200)
     return () => clearTimeout(t)
+  }, [filters.status, filters.type, filters.source])
+
+  // Show a newly raised ticket without a page refresh
+  useEffect(() => {
+    const onNewTicket = (event) => {
+      if (event?.detail?.category === "support") load({ silent: true })
+    }
+    window.addEventListener("admin_notification", onNewTicket)
+    return () => window.removeEventListener("admin_notification", onNewTicket)
   }, [filters.status, filters.type, filters.source])
 
   const update = async (id, patch) => {

@@ -57,7 +57,18 @@ export default function MenuCategoriesPage() {
   const [imagePreview, setImagePreview] = useState(null)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [isPhotoPickerOpen, setIsPhotoPickerOpen] = useState(false)
+  const [pureVeg, setPureVeg] = useState(false)
   const fileInputRef = useRef(null)
+
+  useEffect(() => {
+    restaurantAPI
+      .getCurrentRestaurant()
+      .then((res) => {
+        const profile = res?.data?.data?.restaurant || res?.data?.restaurant || res?.data?.data
+        setPureVeg(profile?.pureVegRestaurant === true)
+      })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     fetchCategories()
@@ -123,7 +134,7 @@ export default function MenuCategoriesPage() {
       image: category?.image || "",
       isActive: category?.isActive !== false,
       sortOrder: Number.isFinite(Number(category?.sortOrder)) ? Number(category.sortOrder) : 0,
-      foodTypeScope: category?.foodTypeScope || "Veg",
+      foodTypeScope: pureVeg ? "Veg" : category?.foodTypeScope || "Veg",
     })
     setSelectedImageFile(null)
     setImagePreview(category?.image || null)
@@ -180,15 +191,15 @@ export default function MenuCategoriesPage() {
         image: imageUrl,
         isActive: formData.isActive !== false,
         sortOrder: Number.isFinite(Number(formData.sortOrder)) ? Number(formData.sortOrder) : 0,
-        foodTypeScope: formData.foodTypeScope,
+        foodTypeScope: pureVeg ? "Veg" : formData.foodTypeScope,
       }
 
       if (editingCategory) {
         await restaurantAPI.updateCategory(editingCategory._id || editingCategory.id, payload)
-        toast.success("Category updated and sent for admin approval")
+        toast.success("Category updated")
       } else {
         await restaurantAPI.createCategory(payload)
-        toast.success("Category created and sent for admin approval")
+        toast.success("Category created")
       }
 
       resetModal()
@@ -225,7 +236,7 @@ export default function MenuCategoriesPage() {
       await restaurantAPI.updateCategory(category._id || category.id, {
         isActive: !(category?.isActive !== false),
       })
-      toast.success("Category updated and sent for admin approval")
+      toast.success("Category updated")
       fetchCategories()
     } catch (error) {
       toast.error(error?.response?.data?.message || "Failed to update category")
@@ -241,7 +252,7 @@ export default function MenuCategoriesPage() {
           </button>
           <div>
             <h1 className="text-xl font-bold text-slate-900">Menu Categories</h1>
-            <p className="text-xs text-slate-500">Create categories, track approvals, and resubmit edits safely.</p>
+            <p className="text-xs text-slate-500">Create and manage your restaurant's categories.</p>
           </div>
         </div>
       </div>
@@ -250,8 +261,8 @@ export default function MenuCategoriesPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-sm font-semibold text-slate-900">How this works</p>
           <p className="mt-2 text-sm text-slate-600">
-            New categories stay pending until admin approval. Editing an approved category sends it back for review.
-            Only approved categories can be used for food uploads.
+            Your categories are private to your restaurant and ready to use as soon as you create them. If
+            an admin rejects one, edit it to send it for review again.
           </p>
         </div>
 
@@ -271,7 +282,9 @@ export default function MenuCategoriesPage() {
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
             <p className="text-lg font-semibold text-slate-900">No restaurant categories yet</p>
             <p className="mt-2 text-sm text-slate-500">
-              Start with a category and choose whether it should accept veg, non-veg, or both kinds of dishes.
+              {pureVeg
+                ? "Add a category to group your dishes."
+                : "Start with a category and choose whether it should accept veg, non-veg, or both kinds of dishes."}
             </p>
           </div>
         ) : (
@@ -321,9 +334,9 @@ export default function MenuCategoriesPage() {
                         {isGlobal ? (
                           <p>Admin controls this category now, so you can use it but not rename or delete it.</p>
                         ) : status === "approved" ? (
-                          <p>Editing this category will send it back for admin approval.</p>
+                          <p>Ready to use in your items.</p>
                         ) : (
-                          <p>Foods can be added only after approval.</p>
+                          <p>Foods can be added after an admin approves it again.</p>
                         )}
                         {status === "rejected" && category?.rejectionReason && (
                           <p className="text-rose-600">Reason: {category.rejectionReason}</p>
@@ -385,9 +398,9 @@ export default function MenuCategoriesPage() {
                     {editingCategory ? "Edit Category" : "Create Category"}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    {editingCategory
-                      ? "Any edit sends this category back for admin approval."
-                      : "Choose the diet scope carefully before sending it for approval."}
+                    {pureVeg
+                      ? "Your restaurant is pure veg, so categories are veg only."
+                      : "Choose which dishes this category accepts."}
                   </p>
                 </div>
                 <button onClick={resetModal}>
@@ -410,13 +423,13 @@ export default function MenuCategoriesPage() {
                 <div>
                   <label className="mb-2 block text-sm font-medium text-slate-700">Diet Scope</label>
                   <select
-                    value={formData.foodTypeScope}
+                    value={pureVeg ? "Veg" : formData.foodTypeScope}
                     onChange={(e) => setFormData((prev) => ({ ...prev, foodTypeScope: e.target.value }))}
                     className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-slate-900"
                   >
                     <option value="Veg">Veg</option>
-                    <option value="Non-Veg">Non-Veg</option>
-                    <option value="Both">Both</option>
+                    {!pureVeg && <option value="Non-Veg">Non-Veg</option>}
+                    {!pureVeg && <option value="Both">Both</option>}
                   </select>
                 </div>
 
@@ -475,7 +488,7 @@ export default function MenuCategoriesPage() {
                   disabled={uploadingImage}
                   className="flex-1 rounded-xl bg-slate-900 py-3 font-medium text-white disabled:opacity-60"
                 >
-                  {uploadingImage ? "Uploading..." : editingCategory ? "Save & Resubmit" : "Create"}
+                  {uploadingImage ? "Uploading..." : editingCategory ? "Save" : "Create"}
                 </button>
               </div>
             </motion.div>

@@ -30,9 +30,20 @@ export default function DeliverySupportTickets() {
     fetchStats()
   }, [])
 
-  const fetchTickets = async () => {
+  // Show a newly raised ticket without a page refresh
+  useEffect(() => {
+    const onNewTicket = (event) => {
+      if (event?.detail?.category !== "delivery_support") return
+      fetchTickets({ silent: true })
+      fetchStats()
+    }
+    window.addEventListener("admin_notification", onNewTicket)
+    return () => window.removeEventListener("admin_notification", onNewTicket)
+  }, [statusFilter, priorityFilter, searchQuery])
+
+  const fetchTickets = async ({ silent = false } = {}) => {
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       const params = {}
       if (statusFilter) params.status = statusFilter
       if (priorityFilter) params.priority = priorityFilter
@@ -47,10 +58,11 @@ export default function DeliverySupportTickets() {
       }
     } catch (error) {
       debugError("Error fetching tickets:", error)
+      if (silent) return
       toast.error("Failed to load tickets")
       setTickets([])
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 

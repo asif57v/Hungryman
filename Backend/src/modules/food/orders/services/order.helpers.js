@@ -572,3 +572,18 @@ export function isStatusAdvance(current, next) {
 
   return nextPrio > currentPrio;
 }
+
+/** Orders the admin panel shows: online orders that were never paid for are left out. */
+export const adminVisibleOrdersFilter = () => ({
+    $or: [
+      { "payment.method": { $in: ["cash", "wallet", "razorpay_qr"] } },
+      { "payment.status": { $in: ["paid", "authorized", "captured", "settled", "refunded"] } },
+      { orderStatus: { $in: ["confirmed", "preparing", "ready_for_pickup", "picked_up", "delivered"] } },
+    ],
+});
+
+/** The admin "Pending Orders" page: new orders the restaurant has not accepted yet. */
+export const adminPendingOrdersFilter = () => ({
+  ...adminVisibleOrdersFilter(),
+  orderStatus: "created",
+});

@@ -201,6 +201,7 @@ router.put('/delivery-emergency-help', adminController.createOrUpdateEmergencyHe
 router.get('/payouts/summary', payoutsController.getPayoutSummaryController);
 router.get('/payouts/orders', payoutsController.getPayoutOrdersController);
 router.get('/payouts/pdf', payoutsController.getPayoutPdfDataController);
+router.get('/payouts/settlement-details/:restaurantId', payoutsController.getSettlementDetailsController);
 router.post('/payouts/mark-as-paid', payoutsController.markPayoutAsPaidController);
 
 // ----- Withdrawals (admin) -----
@@ -215,6 +216,7 @@ router.post('/delivery/:id/cash-limit/settle', adminController.settleDeliveryCas
 
 // ----- Delivery partners & general -----
 router.get('/delivery/join-requests', adminController.getDeliveryJoinRequests);
+router.post('/delivery/join-requests/mark-seen', adminController.markDeliveryJoinRequestsSeen);
 router.get('/delivery/available-partners', adminController.getAvailableDeliveryPartners);
 router.get('/delivery/wallets', adminController.getDeliveryWallets);
 router.get('/delivery/bonus-transactions', adminController.getDeliveryPartnerBonusTransactions);

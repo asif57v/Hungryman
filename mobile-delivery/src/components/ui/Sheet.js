@@ -14,7 +14,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../theme/ThemeContext";
 import { radius, shadow } from "../../theme/tokens";
+import { Toaster } from "./Toast";
 
+// A Modal is its own window above the app, so the root Toaster is hidden behind it. Every Modal below
+// draws its own <Toaster />, otherwise validation messages show up behind the sheet.
 function useModalAnimation(visible) {
   const [mounted, setMounted] = useState(visible);
   const [anim] = useState(() => new Animated.Value(0));
@@ -119,6 +122,7 @@ export function BottomSheet({ visible, onClose, children, style, dismissable = t
   return (
     <Modal transparent visible statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
       {content}
+      <Toaster />
     </Modal>
   );
 }
@@ -156,6 +160,7 @@ export function Dialog({ visible, onClose, children, style, dismissable = true }
           {children}
         </Animated.View>
       </View>
+      <Toaster />
     </Modal>
   );
 }

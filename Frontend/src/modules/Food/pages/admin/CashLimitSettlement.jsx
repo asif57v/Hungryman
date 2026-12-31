@@ -68,24 +68,37 @@ export default function CashLimitSettlement() {
     fetchData()
   }, [page])
 
-  useEffect(() => {
-    const markSeen = async () => {
-      try {
-        await adminAPI.markCashLimitSettlementsSeen()
-        window.dispatchEvent(
-          new CustomEvent("sidebar_badges_update", {
-            detail: { badges: { cashLimitSettlements: 0 } },
-          })
-        )
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(new Event("adminNotificationsUpdated"))
-        }
-      } catch (err) {
-        debugError("Failed to mark settlements as seen:", err)
+  const markSeen = async () => {
+    try {
+      await adminAPI.markCashLimitSettlementsSeen()
+      window.dispatchEvent(
+        new CustomEvent("sidebar_badges_update", {
+          detail: { badges: { cashLimitSettlements: 0 } },
+        })
+      )
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("adminNotificationsUpdated"))
       }
+    } catch (err) {
+      debugError("Failed to mark settlements as seen:", err)
     }
+  }
+
+  useEffect(() => {
     markSeen()
   }, [])
+
+  // Show a new deposit without a manual refresh
+  useEffect(() => {
+    const handleNewDeposit = (e) => {
+      if (e?.detail?.category !== "cash_limit_settlement") return
+      fetchData()
+      if (!document.hidden) markSeen()
+    }
+    window.addEventListener("admin_notification", handleNewDeposit)
+    return () => window.removeEventListener("admin_notification", handleNewDeposit)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, searchQuery])
 
   useEffect(() => {
     const t = setTimeout(() => {

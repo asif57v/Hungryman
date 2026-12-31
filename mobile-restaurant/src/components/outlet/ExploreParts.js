@@ -2,7 +2,6 @@
 // (slides down from the top) and the "My profile" panel (restaurant-modal-sheet = centred dialog).
 import {
   ArrowLeft,
-  Bell,
   Building2,
   ChevronRight,
   Clock,
@@ -31,7 +30,6 @@ import { tw } from "../../theme/tokens";
 import { CenterSheet } from "../menu/common";
 import { mixHex } from "../menu/palette";
 import { AppImage, ScalePressable, Text, inputFont } from "../ui";
-import { extra } from "./common";
 
 // Web routes without /food/restaurant ("Share-Feedback" is case-insensitive on web).
 export const EXPLORE_SECTIONS = [
@@ -262,7 +260,7 @@ export function ExploreSearch({ open, query, onChangeQuery, onClose, onOpen }) {
 }
 
 /**
- * "My profile": owner card (-> edit-owner), Test FCM (+ Test VOIP outside production), Logout and
+ * "My profile": owner card (-> edit-owner), Logout and
  * Delete Restaurant.
  */
 export function ProfileSheet({
@@ -271,9 +269,6 @@ export function ProfileSheet({
   userData,
   loading,
   onEditOwner,
-  onTest,
-  activeTest,
-  showVoip,
   onLogout,
   isLoggingOut,
   onDelete,
@@ -315,43 +310,6 @@ export function ProfileSheet({
             </View>
           </View>
         </Pressable>
-      </View>
-
-      <View style={styles.testBlock}>
-        <ScalePressable
-          scaleTo={0.98}
-          onPress={() => onTest("fcm")}
-          disabled={Boolean(activeTest)}
-          style={[styles.testBtn, styles.testFcm, Boolean(activeTest) && styles.disabled]}
-        >
-          <View style={styles.testLeft}>
-            <View style={styles.testIcon}>
-              <Bell size={20} color={extra.blue500} />
-            </View>
-            <Text style={[styles.testText, { color: tw.blue600 }]}>
-              {activeTest === "fcm" ? "Sending FCM..." : "Test FCM Notification"}
-            </Text>
-          </View>
-          <ChevronRight size={20} color={extra.blue300} />
-        </ScalePressable>
-        {showVoip ? (
-          <ScalePressable
-            scaleTo={0.98}
-            onPress={() => onTest("voip")}
-            disabled={Boolean(activeTest)}
-            style={[styles.testBtn, styles.testVoip, Boolean(activeTest) && styles.disabled]}
-          >
-            <View style={styles.testLeft}>
-              <View style={styles.testIcon}>
-                <Bell size={20} color={extra.emerald500} />
-              </View>
-              <Text style={[styles.testText, { color: extra.emerald600 }]}>
-                {activeTest === "voip" ? "Sending VOIP..." : "Test VOIP Call"}
-              </Text>
-            </View>
-            <ChevronRight size={20} color={extra.emerald300} />
-          </ScalePressable>
-        ) : null}
       </View>
 
       <View style={styles.actionsBlock}>
@@ -524,26 +482,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   roleText: { fontSize: 10, fontWeight: "700", letterSpacing: 1 },
-  testBlock: { paddingHorizontal: 24, paddingBottom: 16, gap: 12 },
-  testBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  testFcm: { backgroundColor: tw.blue50, borderColor: extra.blue100 },
-  testVoip: { backgroundColor: extra.emerald50, borderColor: extra.emerald100 },
-  testLeft: { flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 1 },
-  testIcon: {
-    backgroundColor: "#ffffff",
-    padding: 8,
-    borderRadius: 12,
-    boxShadow: "0px 1px 3px rgba(0,0,0,0.1), 0px 1px 2px -1px rgba(0,0,0,0.1)",
-  },
-  testText: { fontSize: 16, fontWeight: "700", flexShrink: 1 },
   actionsBlock: { paddingHorizontal: 24, paddingBottom: 24, gap: 12 },
   logoutBtn: {
     flexDirection: "row",

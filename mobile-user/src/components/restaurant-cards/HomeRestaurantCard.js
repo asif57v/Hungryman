@@ -194,7 +194,8 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
   );
 }
 
-function VariantPicker({ item, restaurantName, quantityOf, onAdd, onChangeQuantity, onClose, isDark, primary }) {
+// Also used by the cart's "More items for you".
+export function VariantPicker({ item, restaurantName, quantityOf, onAdd, onChangeQuantity, onClose, isDark, primary }) {
   const title = isDark ? "#ffffff" : "#101828";
   const border = isDark ? "#1e2939" : "#f3f4f6";
   return (

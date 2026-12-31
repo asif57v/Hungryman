@@ -7,4 +7,9 @@ export {
   RestaurantOfferBanner,
   resolveItemOffer,
 } from "./RestaurantImageCarousel";
-export { getNextOpeningInfo, getRestaurantAvailabilityStatus } from "./restaurantAvailability";
+export {
+  getClosedMessage,
+  getNextOpeningInfo,
+  getRestaurantAvailabilityStatus,
+  isFoodRestaurantClosed,
+} from "./restaurantAvailability";

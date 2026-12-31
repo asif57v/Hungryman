@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { notifyAdminsOfApprovalRequest } from './approvalNotify.service.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { FoodAddon } from '../models/foodAddon.model.js';
 import { normalizeStoredUploadPath } from '../../../../services/upload.service.js';
@@ -120,21 +121,12 @@ export async function createRestaurantAddon(restaurantId, body) {
         isDeleted: false
     });
 
-    try {
-        const { notifyAdminsSafely } = await import('../../../../core/notifications/firebase.service.js');
-        void notifyAdminsSafely({
-            title: 'New Addon Approval Request 🍟',
-            body: `Restaurant has submitted a new addon "${name}" for approval.`,
-            data: {
-                type: 'approval_request',
-                subType: 'addon',
-                id: String(doc._id)
-            }
-        });
-    } catch (e) {
-        // eslint-disable-next-line no-console
-        console.error('Failed to notify admins of new addon approval request:', e);
-    }
+    void notifyAdminsOfApprovalRequest({
+        restaurantId: rid,
+        title: 'New Add-on Approval Request',
+        describe: (restaurant) => `${restaurant} added a new add-on "${name}".`,
+        data: { subType: 'addon', id: String(doc._id) }
+    });
 
     return normalizeAddonDoc(doc.toObject());
 }
@@ -205,6 +197,14 @@ export async function updateRestaurantAddon(restaurantId, addonId, updateDto) {
         { $set: set },
         { new: true }
     ).lean();
+    if (updated && set.approvalStatus === 'pending') {
+        void notifyAdminsOfApprovalRequest({
+            restaurantId: rid,
+            title: 'Updated Add-on Approval Request',
+            describe: (restaurant) => `${restaurant} updated the add-on "${updated.draft?.name}" and sent it for approval.`,
+            data: { subType: 'addon', id: String(updated._id) }
+        });
+    }
     return updated ? normalizeAddonDoc(updated) : null;
 }
 

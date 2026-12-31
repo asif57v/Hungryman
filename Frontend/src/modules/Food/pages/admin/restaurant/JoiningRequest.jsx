@@ -245,7 +245,9 @@ export default function JoiningRequest() {
       setSelectedRequest(null)
       setRejectionReason("")
       
-      alert(`Successfully rejected ${selectedRequest.restaurantName}'s join request!`)
+      alert(selectedRequest.isChangeRequest
+        ? `Changes rejected. ${selectedRequest.restaurantName} is live with its previous approved details.`
+        : `Successfully rejected ${selectedRequest.restaurantName}'s join request!`)
     } catch (err) {
       debugError("Error rejecting request:", err)
       alert(err.response?.data?.message || "Failed to reject request. Please try again.")
@@ -716,13 +718,15 @@ export default function JoiningRequest() {
                   <X className="w-6 h-6 text-red-600" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900">Reject Restaurant Request</h3>
+                  <h3 className="text-lg font-bold text-slate-900">{selectedRequest.isChangeRequest ? "Reject Changes" : "Reject Restaurant Request"}</h3>
                   <p className="text-sm text-slate-600">{selectedRequest.restaurantName}</p>
                 </div>
               </div>
               
               <p className="text-sm text-slate-700 mb-4">
-                Are you sure you want to reject this restaurant request? Please provide a reason for rejection.
+                {selectedRequest.isChangeRequest
+                  ? "The restaurant will stay live and its previous approved details will be restored. Please provide a reason for rejection."
+                  : "Are you sure you want to reject this restaurant request? Please provide a reason for rejection."}
               </p>
 
               <div className="mb-4">

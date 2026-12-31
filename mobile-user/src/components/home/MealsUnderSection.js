@@ -9,6 +9,7 @@ import { useAuth } from "../../context/AuthContext";
 import { buildCartLineId, useCart } from "../../context/CartContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { getClosedMessage, isFoodRestaurantClosed } from "../restaurant-cards/restaurantAvailability";
 import { AppImage, Text, toast } from "../ui";
 
 const CARD = 144;
@@ -25,12 +26,13 @@ function VegDot({ isVeg }) {
 const FoodCard = memo(function FoodCard({ food, quantity, onAdd, onChange }) {
   const { colors, isDark } = useTheme();
   const inCart = quantity > 0;
+  const closed = isFoodRestaurantClosed(food);
   const isVeg = food.foodType === "Veg" || food.isVeg;
   const cardBg = isDark ? "#1a1a1a" : "#ffffff";
   return (
     <Pressable
       onPress={() => router.push(`/restaurants/${food.restaurantId}`)}
-      style={[styles.card, { backgroundColor: cardBg, borderColor: isDark ? tw.gray800 : tw.gray100 }]}
+      style={[styles.card, { backgroundColor: cardBg, borderColor: isDark ? tw.gray800 : tw.gray100 }, closed && styles.closed]}
     >
       <View style={[styles.media, { backgroundColor: isDark ? tw.gray800 : tw.gray100 }]}>
         {food.image ? (
@@ -40,7 +42,11 @@ const FoodCard = memo(function FoodCard({ food, quantity, onAdd, onChange }) {
             <Text style={styles.noImageText}>No image</Text>
           </View>
         )}
-        {food.isRecommended || food.isPopular ? (
+        {closed ? (
+          <View style={[styles.popular, { backgroundColor: tw.gray900 }]}>
+            <Text style={[styles.popularText, { color: "#ffffff" }]}>Closed</Text>
+          </View>
+        ) : food.isRecommended || food.isPopular ? (
           <View style={[styles.popular, { backgroundColor: isDark ? "rgba(26,26,26,0.95)" : "rgba(255,255,255,0.95)" }]}>
             <Text style={[styles.popularText, { color: isDark ? "#00d492" : "#009966" }]}>Popular</Text>
           </View>
@@ -119,6 +125,10 @@ function MealsUnderSection({ config, zoneId }) {
         router.push({ pathname: "/login", params: { from: "/" } });
         return;
       }
+      if (isFoodRestaurantClosed(food)) {
+        toast.error(getClosedMessage(food.restaurantName, food.restaurantHours));
+        return;
+      }
       const res = addToCart({
         id: buildCartLineId(food.id),
         itemId: food.id,
@@ -141,7 +151,16 @@ function MealsUnderSection({ config, zoneId }) {
     [isAuthenticated, addToCart],
   );
 
-  const handleChange = useCallback((food, quantity) => updateQuantity(food.id, quantity), [updateQuantity]);
+  const handleChange = useCallback(
+    (food, quantity) => {
+      if (quantity > (getCartItem(food.id)?.quantity || 0) && isFoodRestaurantClosed(food)) {
+        toast.error(getClosedMessage(food.restaurantName, food.restaurantHours));
+        return;
+      }
+      updateQuantity(food.id, quantity);
+    },
+    [getCartItem, updateQuantity],
+  );
 
   const renderItem = useCallback(
     ({ item }) => {
@@ -183,6 +202,7 @@ const styles = StyleSheet.create({
   line: { height: 1, flex: 1 },
   list: { paddingHorizontal: 16, paddingBottom: 16, gap: 16 },
   card: { width: CARD, borderRadius: 16, overflow: "hidden", borderWidth: 1, boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
+  closed: { filter: [{ grayscale: 1 }], opacity: 0.75 },
   media: { width: CARD, height: CARD, overflow: "hidden" },
   noImage: { flex: 1, alignItems: "center", justifyContent: "center" },
   noImageText: { fontSize: 12, color: tw.gray400 },

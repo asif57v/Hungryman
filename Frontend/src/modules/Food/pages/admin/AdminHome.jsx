@@ -139,6 +139,8 @@ export default function AdminHome() {
   const deliveryFeeTotal = dashboardData?.deliveryFee?.total || 0
   const gstTotal = dashboardData?.gst?.total || 0
   const totalAdminEarnings = dashboardData?.totalAdminEarnings || 0
+  const riderPayTotal = dashboardData?.riderPay?.total || 0
+  const couponCostTotal = dashboardData?.couponCost?.total || 0
 
   // Additional stats
   const totalRestaurants = dashboardData?.restaurants?.total || 0
@@ -158,20 +160,20 @@ export default function AdminHome() {
     fill: item.color,
   }))
 
-  const platformTotal = Number(deliveryFeeTotal || 0) + Number(commissionTotal || 0) + Number(platformFeeTotal || 0) + Number(gstTotal || 0)
-
   const deliveryProfit = dashboardData?.deliveryProfit || 0
   const periodLabel = selectedPeriod === "overall" ? "Overall" : 
                     selectedPeriod === "today" ? "Today's" : 
                     `This ${selectedPeriod}'s`
 
   const activityFeed = dashboardData?.liveSignals || []
-  const totalRevenueHelper = [
+  const adminEarningsHelper = [[
     `Delivery: ${formatCurrency(deliveryFeeTotal)}`,
     `Comm: ${formatCurrency(commissionTotal)}`,
     `Platform: ${formatCurrency(platformFeeTotal)}`,
-    `GST: ${formatCurrency(gstTotal)}`,
-  ].join(" + ")
+  ].join(" + "),
+    `Rider pay: ${formatCurrency(riderPayTotal)}`,
+    `Coupons: ${formatCurrency(couponCostTotal)}`,
+  ].join(" - ")
 
   return (
     <div className="px-4 pb-10 lg:px-6 pt-4">
@@ -278,11 +280,11 @@ export default function AdminHome() {
                 accent="bg-orange-200/40"
                 path="/admin/food/tax-report"
               />
-              {/* 6. Platform Total */}
+              {/* 6. Total admin earnings */}
               <MetricCard
-                title="Platform Total"
-                value={formatCurrency(platformTotal, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                helper={totalRevenueHelper}
+                title="Total Admin Earnings"
+                value={formatCurrency(totalAdminEarnings, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                helper={adminEarningsHelper}
                 icon={<DollarSign className="h-5 w-5 text-emerald-600" />}
                 accent="bg-emerald-200/50 border border-emerald-300/50"
                 path="/admin/food/transaction-report"

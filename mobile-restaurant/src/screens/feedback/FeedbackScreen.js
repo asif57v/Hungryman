@@ -157,14 +157,14 @@ function FeedbackScreen() {
   const { colors } = useTheme();
   const bottomInset = useShellBottomInset();
   const inputFont = useScopedFont("400");
-  const { tab: tabFromUrl } = useLocalSearchParams();
+  const { tab: tabFromUrl, at: openedAt } = useLocalSearchParams();
   const [activeTab, setActiveTab] = useState(tabFromUrl === "complaints" ? "complaints" : "reviews");
   const [reloadKey, setReloadKey] = useState(0);
   const reloadRef = useRef(0);
 
   useEffect(() => {
     setActiveTab(tabFromUrl === "complaints" ? "complaints" : "reviews");
-  }, [tabFromUrl]);
+  }, [tabFromUrl, openedAt]);
 
   const [reviews, setReviews] = useState([]);
   const [reviewsLoaded, setReviewsLoaded] = useState(false);

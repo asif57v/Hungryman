@@ -58,6 +58,8 @@ export default function FeedScreen() {
   const [checkingGps, setCheckingGps] = useState(false);
   const [askBackground, setAskBackground] = useState(false);
   const [zoom, setZoom] = useState(14);
+  const [headerHeight, setHeaderHeight] = useState(208); // replaced by the measured height on first layout
+  const belowHeader = { top: headerHeight + 12 };
   const mapRef = useRef(null);
   const bgResolver = useRef(null);
 
@@ -153,12 +155,12 @@ export default function FeedScreen() {
             <LiveMap mapRef={mapRef} onMapClick={handleMapClick} onPolylineReceived={setActivePolyline} zoom={zoom} />
 
             {locationError ? (
-              <View style={styles.locError}>
+              <View style={[styles.locError, belowHeader]}>
                 <Text style={styles.locErrorTitle}>Location unavailable</Text>
                 <Text style={styles.locErrorText}>{locationError}</Text>
               </View>
             ) : !activeOrder && !visibleOffer ? (
-              <OfferCardPermissionBanner style={styles.cardBanner} />
+              <OfferCardPermissionBanner style={[styles.cardBanner, belowHeader]} />
             ) : null}
 
             <View style={styles.fabs}>
@@ -205,6 +207,7 @@ export default function FeedScreen() {
         eta={eta}
         teamLeader={emergencyNumbers.teamLeader}
         cashLimitNotice={cashLimitNotice}
+        onHeight={setHeaderHeight}
       />
 
       <PhotoUploadModal
@@ -231,7 +234,6 @@ const styles = StyleSheet.create({
   body: { ...StyleSheet.absoluteFill },
   locError: {
     position: "absolute",
-    top: 180,
     left: 16,
     right: 16,
     zIndex: 110,
@@ -243,7 +245,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     boxShadow: "0px 20px 25px -5px rgba(0,0,0,0.1)",
   },
-  cardBanner: { position: "absolute", top: 180, left: 16, right: 16, zIndex: 110 },
+  cardBanner: { position: "absolute", left: 16, right: 16, zIndex: 110 },
   locErrorTitle: { fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 1, color: "#e7000b" },
   locErrorText: { marginTop: 4, fontSize: 12, fontWeight: "600", color: tw.gray700 },
   fabs: { position: "absolute", right: 16, bottom: 112, gap: 16, zIndex: 120, alignItems: "flex-end" },

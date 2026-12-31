@@ -31,7 +31,8 @@ export function resolveBackPath(pathname, params = {}) {
   if (/^\/dining\/[^/]+\/[^/]+$/.test(p)) return explicit || "/dining";
   if (/^\/dining\/[^/]+$/.test(p)) return "/dining";
   if (/^\/orders\/[^/]+(\/invoice|\/details)?$/.test(p)) return "/orders";
-  if (p === "/address-selector") return "/";
+  // Opened from many screens (cart, home, profile...): pop to whichever one it was.
+  if (p === "/address-selector") return null;
   if (/^\/collections\/[^/]+$/.test(p)) return "/collections";
   if (p === "/categories") return "/";
   if (/^\/category\/[^/]+$/.test(p)) return "/categories";
@@ -59,7 +60,11 @@ export function goToTab(path) {
 export function useAppBack() {
   const pathname = usePathname();
   const params = useGlobalSearchParams();
-  return useCallback(() => goTo(resolveBackPath(pathname, params) || "/"), [pathname, params]);
+  return useCallback(() => {
+    const target = resolveBackPath(pathname, params);
+    if (!target && pathname === "/address-selector" && router.canGoBack()) router.back();
+    else goTo(target || "/");
+  }, [pathname, params]);
 }
 
 // Screens with their own back behavior (multi-step flows, open panels) register an

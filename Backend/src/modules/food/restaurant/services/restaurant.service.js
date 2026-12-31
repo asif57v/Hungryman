@@ -6,7 +6,8 @@ import { FoodZone } from '../../admin/models/zone.model.js';
 import { FoodOffer } from '../../admin/models/offer.model.js';
 import { FoodDiningRestaurant } from '../../dining/models/diningRestaurant.model.js';
 import Promocode from '../../../../models/Promocode.js';
-import { upsertOutletTimingsForRestaurant } from './outletTimings.service.js';
+import { invalidateAvailabilityCaches, upsertOutletTimingsForRestaurant } from './outletTimings.service.js';
+import { buildApprovedSnapshot } from './approvedSnapshot.service.js';
 import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
 import { parseQueryLimit, parseQueryPage } from '../../../../utils/helpers.js';
 
@@ -417,7 +418,9 @@ export const registerRestaurant = async (payload, files) => {
         accountNumber,
         ifscCode,
         accountHolderName,
-        accountType
+        accountType,
+        fcmToken,
+        platform
     } = payload;
 
     if (!ownerPhone) {
@@ -566,6 +569,7 @@ export const registerRestaurant = async (payload, files) => {
             menuImages,
             menuPdf,
             pendingUpdateReason: 'New Registration',
+            ...(fcmToken ? { [platform === 'mobile' ? 'fcmTokenMobile' : 'fcmTokens']: [fcmToken] } : {}),
             ...images
         });
 
@@ -733,6 +737,7 @@ export const updateRestaurantAcceptingOrders = async (restaurantId, isAcceptingO
             ].join(' ')
         }
     ).lean();
+    await invalidateAvailabilityCaches();
     return toRestaurantProfile(doc);
 };
 
@@ -1179,6 +1184,8 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
 
     update.pendingUpdateReason = reason;
     update.status = 'pending';
+    const approvedSnapshot = await buildApprovedSnapshot(restaurantId, update);
+    if (approvedSnapshot) update.approvedSnapshot = approvedSnapshot;
 
     try {
         const doc = await FoodRestaurant.findByIdAndUpdate(
@@ -1268,13 +1275,13 @@ export const uploadRestaurantProfileImage = async (restaurantId, file) => {
     if (!currentRestaurant) throw new ValidationError('Restaurant not found');
 
     const url = await uploadRestaurantImage(file.buffer);
+    const update = { profileImage: url, status: 'pending' };
+    const approvedSnapshot = await buildApprovedSnapshot(restaurantId, update);
+    if (approvedSnapshot) update.approvedSnapshot = approvedSnapshot;
     const doc = await FoodRestaurant.findByIdAndUpdate(
         restaurantId,
         {
-            $set: {
-                profileImage: url,
-                status: 'pending'
-            },
+            $set: update,
             $unset: {
                 rejectedAt: 1,
                 rejectionReason: 1
@@ -1334,6 +1341,8 @@ export const uploadRestaurantCoverImages = async (restaurantId, files = []) => {
     if (!toUrl(currentRestaurant.profileImage) && uploadedUrls[0]) {
         update.profileImage = uploadedUrls[0];
     }
+    const approvedSnapshot = await buildApprovedSnapshot(restaurantId, update);
+    if (approvedSnapshot) update.approvedSnapshot = approvedSnapshot;
 
     await FoodRestaurant.findByIdAndUpdate(
         restaurantId,
@@ -1385,13 +1394,13 @@ export const uploadRestaurantMenuImages = async (restaurantId, files = []) => {
         if (!nextMenuImages.includes(url)) nextMenuImages.push(url);
     });
 
+    const update = { menuImages: nextMenuImages.slice(0, 20), status: 'pending' };
+    const approvedSnapshot = await buildApprovedSnapshot(restaurantId, update);
+    if (approvedSnapshot) update.approvedSnapshot = approvedSnapshot;
     await FoodRestaurant.findByIdAndUpdate(
         restaurantId,
         {
-            $set: {
-                menuImages: nextMenuImages.slice(0, 20),
-                status: 'pending'
-            },
+            $set: update,
             $unset: {
                 rejectedAt: 1,
                 rejectionReason: 1
@@ -1877,14 +1886,7 @@ export const getApprovedRestaurantByIdOrSlug = async (idOrSlug, query = {}) => {
         const adminOffers = await FoodOffer.find(adminFilter).sort({ createdAt: -1 }).lean();
         
         // Fetch Restaurant Promocodes
-        const promoFilter = {
-            restaurantId,
-            isActive: true,
-            expiryDate: { $gt: now }
-        };
-        const restaurantPromos = await Promocode.find(promoFilter).sort({ createdAt: -1 }).lean();
-        // Filter out those that have reached usage limit
-        const validPromos = restaurantPromos.filter(p => !p.usageLimit || p.usageCount < p.usageLimit);
+        const validPromos = await findUsablePromocodes(restaurantId, now);
 
         const mappedAdminOffers = adminOffers.map(o => ({
             id: String(o._id),
@@ -1899,12 +1901,12 @@ export const getApprovedRestaurantByIdOrSlug = async (idOrSlug, query = {}) => {
 
         const mappedPromos = validPromos.map(p => ({
             id: String(p._id),
-            title: p.discountType === 'percentage'
+            title: promoDiscountType(p) === 'percentage'
                 ? `${Number(p.discountValue) || 0}% OFF`
                 : `Flat ₹${Number(p.discountValue) || 0} OFF`,
             code: p.code,
             description: p.description || `Use code ${p.code} for discount`,
-            discountType: p.discountType,
+            discountType: promoDiscountType(p),
             discountValue: p.discountValue
         }));
 
@@ -1974,7 +1976,25 @@ export const getApprovedRestaurantByIdOrSlug = async (idOrSlug, query = {}) => {
     };
 };
 
-export const listPublicOffers = async () => {
+/** Restaurant promo codes store 'PERCENTAGE' / 'FLAT'; the user apps read the admin offer values. */
+const promoDiscountType = (promo) =>
+    String(promo?.discountType || '').toUpperCase() === 'PERCENTAGE' ? 'percentage' : 'flat-price';
+
+/** Promo codes of one restaurant that a customer can use right now. */
+const findUsablePromocodes = async (restaurantId, now = new Date()) => {
+    const promos = await Promocode.find({
+        restaurantId,
+        isActive: true,
+        expiryDate: { $gt: now }
+    }).sort({ createdAt: -1 }).lean();
+    return promos.filter((p) => !p.usageLimit || p.usageCount < p.usageLimit);
+};
+
+/**
+ * Active admin offers. With query.restaurantId, that restaurant's own promo codes are added too
+ * (the cart uses this to list every coupon the customer can apply).
+ */
+export const listPublicOffers = async (query = {}) => {
     const now = new Date();
     const startOfTodayUtc = new Date(Date.UTC(
         now.getUTCFullYear(),
@@ -2029,6 +2049,43 @@ export const listPublicOffers = async () => {
             minOrderValue: o.minOrderValue ?? 0
         };
     });
+
+    const restaurantId = String(query.restaurantId || '');
+    if (/^[0-9a-fA-F]{24}$/.test(restaurantId)) {
+        const [promos, restaurant] = await Promise.all([
+            findUsablePromocodes(restaurantId, now),
+            FoodRestaurant.findById(restaurantId)
+                .select('restaurantName restaurantNameNormalized profileImage estimatedDeliveryTime rating')
+                .lean()
+        ]);
+        // If an admin offer has the same code, checkout applies the admin offer, so only that one is listed.
+        const adminCodes = new Set(allOffers.map((o) => o.couponCode));
+        for (const p of promos) {
+            if (adminCodes.has(p.code)) continue;
+            const discountType = promoDiscountType(p);
+            const discountValue = Number(p.discountValue) || 0;
+            allOffers.push({
+                id: String(p._id),
+                offerId: String(p._id),
+                couponCode: p.code,
+                title: discountType === 'percentage' ? `${discountValue}% OFF` : `Flat ₹${discountValue} OFF`,
+                discountType,
+                discountValue,
+                maxDiscount: p.maxDiscountAmount ?? null,
+                customerScope: 'all',
+                restaurantScope: 'selected',
+                restaurantId,
+                restaurantName: restaurant?.restaurantName || 'Selected Restaurant',
+                restaurantSlug: restaurant?.restaurantNameNormalized || undefined,
+                restaurantImage: restaurant?.profileImage || null,
+                deliveryTime: restaurant?.estimatedDeliveryTime || null,
+                restaurantRating: typeof restaurant?.rating === 'number' ? restaurant.rating : 0,
+                endDate: p.expiryDate || null,
+                showInCart: true,
+                minOrderValue: p.minOrderAmount ?? 0
+            });
+        }
+    }
 
     return { allOffers, groupedByOffer: {} };
 };

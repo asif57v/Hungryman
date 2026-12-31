@@ -14,13 +14,14 @@ export default function PaymentBar({
   total,
   isPlacingOrder,
   hasSavedAddress,
+  closedMessage,
   onChange,
   onPlaceOrder,
 }) {
   const p = useCartPalette();
   const insets = useSafeAreaInsets();
   const Icon = method === "wallet" ? Wallet : method === "razorpay" ? Zap : Banknote;
-  const disabled = isPlacingOrder || (method === "wallet" && walletBalance < total);
+  const disabled = isPlacingOrder || Boolean(closedMessage) || (method === "wallet" && walletBalance < total);
   return (
     <View
       style={[
@@ -61,6 +62,8 @@ export default function PaymentBar({
         </View>
       </ScalePressable>
 
+      {closedMessage ? <Text style={[styles.closed, { color: p.isDark ? "#ff6467" : tw.red600 }]}>{closedMessage}</Text> : null}
+
       <Pressable
         onPress={onPlaceOrder}
         disabled={disabled}
@@ -78,7 +81,7 @@ export default function PaymentBar({
         </View>
         <View style={styles.placeCenter}>
           <Text style={styles.placeText}>
-            {isPlacingOrder ? "Processing..." : !hasSavedAddress ? "Select Address" : "Place Order"}
+            {closedMessage ? "Restaurant Closed" : isPlacingOrder ? "Processing..." : !hasSavedAddress ? "Select Address" : "Place Order"}
           </Text>
           <ChevronRight size={16} color="#ffffff" />
         </View>
@@ -117,6 +120,7 @@ const styles = StyleSheet.create({
   balText: { fontSize: 10, fontWeight: "700" },
   change: { flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.md },
   changeText: { fontSize: 11, fontWeight: "700", letterSpacing: 1.1 },
+  closed: { fontSize: 12, fontWeight: "600", textAlign: "center" },
   place: {
     height: 48,
     borderRadius: radius["2xl"],

@@ -4,6 +4,7 @@ import { FoodOrder, FoodSettings } from '../models/order.model.js';
 import { logger } from '../../../../utils/logger.js';
 import { FoodUser } from '../../../../core/users/user.model.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
+import { getOutletTimingsForRestaurant, isOpenByTimings } from '../../restaurant/services/outletTimings.service.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
 import { zoneServesPoint } from '../../../../utils/geo.js';
@@ -41,6 +42,8 @@ import * as deliveryService from './order-delivery.service.js';
 import { getDeliveryPartnerOrderCapacity } from '../../delivery/services/deliveryMultiOrderSettings.service.js';
 import * as paymentService from './order-payment.service.js';
 import {
+  adminVisibleOrdersFilter,
+  adminPendingOrdersFilter,
   enqueueOrderEvent,
   haversineKm,
   generateFourDigitDeliveryOtp,
@@ -157,6 +160,19 @@ export async function createOrder(userId, dto) {
     throw new ValidationError("Restaurant not accepting orders");
   if (restaurant.isAcceptingOrders === false)
     throw new ValidationError("Restaurant not accepting orders");
+
+  // Weekly off days and opening hours, at the scheduled time for a scheduled order.
+  const { outletTimings } = await getOutletTimingsForRestaurant(dto.restaurantId);
+  if (!isOpenByTimings(outletTimings, dto.scheduledAt ? new Date(dto.scheduledAt) : new Date())) {
+    const name = restaurant.restaurantName || 'This restaurant';
+    const err = new ValidationError(
+      dto.scheduledAt
+        ? `${name} is closed at the selected time. Please choose another time.`
+        : `${name} is closed right now. Please try again when it opens.`,
+    );
+    err.code = 'RESTAURANT_CLOSED';
+    throw err;
+  }
 
   // The delivery address must lie in the restaurant's zone (same rule as GET /zones/detect).
   // Skipped when the zone has no usable area or the address has no coordinates.
@@ -1570,13 +1586,7 @@ export async function getPaymentStatus(orderId, deliveryPartnerId) {
 // ----- Admin -----
 export async function listOrdersAdmin(query) {
   const { page, limit, skip } = buildPaginationOptions(query);
-  const filter = {
-    $or: [
-      { "payment.method": { $in: ["cash", "wallet", "razorpay_qr"] } },
-      { "payment.status": { $in: ["paid", "authorized", "captured", "settled", "refunded"] } },
-      { orderStatus: { $in: ["confirmed", "preparing", "ready_for_pickup", "picked_up", "delivered"] } },
-    ],
-  };
+  const filter = adminVisibleOrdersFilter();
 
   const rawStatus =
     typeof query.status === "string" ? query.status.trim().toLowerCase() : "";
@@ -1594,7 +1604,7 @@ export async function listOrdersAdmin(query) {
   if (rawStatus && rawStatus !== "all") {
     switch (rawStatus) {
       case "pending":
-        filter.orderStatus = "created";
+        Object.assign(filter, adminPendingOrdersFilter());
         break;
       case "accepted":
         filter.orderStatus = "confirmed";

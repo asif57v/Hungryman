@@ -676,6 +676,60 @@ test('rider deposit: the app-side check refuses more than the cash in hand', opt
     assert.equal(await FoodDeliveryCashDeposit.countDocuments({ deliveryPartnerId }), 0);
 });
 
+test('rider withdrawal: admins are told once per new request, never for a replay or a refused one', opts, async () => {
+    const deliveryPartnerId = oid();
+    await mongoose.model('FoodDeliveryPartner').collection.insertOne({ _id: deliveryPartnerId, name: 'Ravi', phone: '9000000009', status: 'approved' });
+    await mongoose.model('DeliveryBonusTransaction').collection.insertOne({ deliveryPartnerId, amount: 500, createdAt: new Date() });
+
+    // Without Redis, live events leave this process as HTTP calls to the socket server.
+    const emitted = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+        if (String(url).endsWith('/internal/emit')) emitted.push(JSON.parse(init.body));
+        return { ok: true, status: 200, json: async () => ({}) };
+    };
+    try {
+        const request = (amount, idempotencyKey) => deliveryFinance.requestDeliveryWithdrawal(deliveryPartnerId, {
+            amount, idempotencyKey, bankDetails: { accountNumber: '1234567890' }
+        });
+        const first = await request(200, 'wd-1');
+        const replay = await request(200, 'wd-1');
+        assert.equal(String(replay._id), String(first._id));
+        await assert.rejects(request(5000, 'wd-2'), /Insufficient balance/);
+
+        const notices = emitted.filter((e) => e.event === 'admin_notification');
+        assert.equal(notices.length, 1);
+        assert.deepEqual(notices[0].rooms, ['admin']);
+        assert.equal(notices[0].payload.category, 'delivery_withdrawal');
+        assert.equal(notices[0].payload.path, '/admin/food/delivery-withdrawal');
+        assert.match(notices[0].payload.message, /Ravi requested a withdrawal of ₹200/);
+        assert.equal(JSON.stringify(notices[0]).includes('1234567890'), false, 'bank details are not broadcast');
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
+test('rider withdrawal: the admin list shows the QR saved with the request, else the one on the profile', opts, async () => {
+    const { getDeliveryWithdrawals } = await import('../src/modules/food/admin/services/admin.service.js');
+    const [rider, noQr] = [oid(), oid()];
+    await mongoose.model('FoodDeliveryPartner').collection.insertMany([
+        { _id: rider, name: 'Ravi', phone: '9000000009', upiId: 'ravi@upi', upiQrCode: '/uploads/new.webp' },
+        { _id: noQr, name: 'Mohan', phone: '9000000008' }
+    ]);
+    const row = (deliveryPartnerId, amount, extra) => ({ deliveryPartnerId, amount, status: 'pending', createdAt: new Date(), ...extra });
+    await mongoose.model('FoodDeliveryWithdrawal').collection.insertMany([
+        row(rider, 100, { upiQrCode: '/uploads/old.webp' }),
+        row(rider, 200),
+        row(noQr, 300)
+    ]);
+    const { requests } = await getDeliveryWithdrawals({});
+    const qr = (amount) => { const r = requests.find((x) => x.amount === amount); return [r.upiQrCode, r.upiQrFromProfile]; };
+    assert.deepEqual(qr(100), ['/uploads/old.webp', false]);
+    assert.deepEqual(qr(200), ['/uploads/new.webp', true]);
+    assert.deepEqual(qr(300), ['', false]);
+    assert.equal(requests.find((r) => r.amount === 100).deliveryIdString, `DP-${String(rider).slice(-8).toUpperCase()}`);
+});
+
 // ------------------------------------------------------------ startup safety ----------------
 
 test('startup: every payment unique index builds (the idempotency guards are really active)', opts, async () => {

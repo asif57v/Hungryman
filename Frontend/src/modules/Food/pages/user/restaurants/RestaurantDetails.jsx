@@ -59,7 +59,6 @@ import {
 } from "@food/utils/foodVariants"
 import fssaiLogo from "@food/assets/fssai.png"
 import { RestaurantDetailSkeleton } from "@food/components/ui/loading-skeletons"
-import MenuScanAnimation from "@food/components/user/MenuScanAnimation"
 
 const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
@@ -157,7 +156,6 @@ function RestaurantDetailsContent() {
   const [selectedMenuCategory, setSelectedMenuCategory] = useState("all")
   const [visibleItemCount, setVisibleItemCount] = useState(20)
   const dishCardRefs = useRef({})
-  const [showScanAnimation, setShowScanAnimation] = useState(true)
 
   const getLineItemIdForDish = (item, variant = null) =>
     buildCartLineId(item?.id || item?._id || "", variant?.id || variant?._id || "")
@@ -2410,17 +2408,7 @@ function RestaurantDetailsContent() {
     : "New"
 
   if (loadingRestaurant && !restaurant) {
-    return (
-      <>
-        {showScanAnimation && (
-          <MenuScanAnimation
-            duration={2200}
-            onComplete={() => setShowScanAnimation(false)}
-          />
-        )}
-        <RestaurantDetailSkeleton />
-      </>
-    )
+    return <RestaurantDetailSkeleton />
   }
 
   if (restaurantError && !restaurant) {
@@ -2471,14 +2459,6 @@ function RestaurantDetailsContent() {
       className={`min-h-screen bg-white dark:bg-[#0a0a0a] flex flex-col transition-all duration-300 ${shouldShowGrayscale ? 'grayscale opacity-75' : ''
         }`}
     >
-      {/* ── Menu Scan Intro Animation ── */}
-      {showScanAnimation && (
-        <MenuScanAnimation
-          duration={2200}
-          onComplete={() => setShowScanAnimation(false)}
-        />
-      )}
-
       {/* Header - Back, Search, Menu (like reference image) */}
       <div className="px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 pt-3 md:pt-4 lg:pt-5 pb-2 md:pb-3 bg-white dark:bg-[#0a0a0a]">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
@@ -4178,7 +4158,7 @@ function RestaurantDetailsContent() {
         )}
 
       {/* Floating menu button: occupies the cart slot while empty, then moves above the cart. */}
-      {typeof window !== "undefined" && !showScanAnimation &&
+      {typeof window !== "undefined" &&
         createPortal(
           <motion.div
             initial={{ y: 20, opacity: 0, scale: 0.9 }}
@@ -4205,7 +4185,7 @@ function RestaurantDetailsContent() {
         )}
 
       {/* Add to Cart Animation Component - Rendered via Portal to prevent transform interference */}
-      {typeof window !== "undefined" && !showScanAnimation &&
+      {typeof window !== "undefined" &&
         createPortal(
           <AddToCartAnimation
             bottomOffset={80}

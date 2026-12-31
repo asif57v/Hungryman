@@ -3,7 +3,6 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import {
   ArrowRight,
-  ChevronDown,
   CircleCheck,
   Headphones,
   Pen,
@@ -328,7 +327,6 @@ function LoginScreenContent() {
                     >
                       <View style={styles.country}>
                         <Text style={styles.countryText}>IN</Text>
-                        <ChevronDown size={16} color={tw.gray500} strokeWidth={2.2} />
                       </View>
                       <View style={styles.vDivider} />
                       <Smartphone size={20} color={tw.gray400} strokeWidth={1.8} style={styles.phoneIcon} />

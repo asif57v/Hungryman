@@ -109,6 +109,8 @@ const deliveryPartnerSchema = new mongoose.Schema(
             enum: ['pending', 'approved', 'rejected'],
             default: 'pending'
         },
+        /** True once an admin has opened the join request list with this request in it. */
+        adminSeen: { type: Boolean, default: false },
         rejectionReason: { type: String },
         rejectedAt: { type: Date },
         approvedAt: { type: Date },

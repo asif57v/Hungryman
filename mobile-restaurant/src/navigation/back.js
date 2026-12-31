@@ -78,9 +78,19 @@ export function resolveBackPath(pathname, params = {}) {
   return "/";
 }
 
-export function goTo(path) {
+// Path of the screen on show, kept by HardwareBackBinding (mounted once in the root layout).
+let currentPathname = "/";
+
+/** href: "/path?query" or { pathname, params }. */
+export function goTo(href) {
+  const target = typeof href === "string" ? href.split("?")[0] : href.pathname;
+  // Between two tabs: the tab navigator ignores dismissTo (a stack action), so nothing would open.
+  if (TAB_ROOTS.has(target) && TAB_ROOTS.has(currentPathname)) {
+    router.navigate(href);
+    return;
+  }
   // Pop to the route if it is already in the stack, otherwise replace the current screen.
-  router.dismissTo(path);
+  router.dismissTo(href);
 }
 
 // Header back arrow for screens whose web version calls useRestaurantBackNavigation().
@@ -130,6 +140,7 @@ export function HardwareBackBinding() {
   const state = useRef({ pathname, params });
   useEffect(() => {
     state.current = { pathname, params };
+    currentPathname = pathname;
   }, [pathname, params]);
 
   useEffect(() => {

@@ -18,8 +18,11 @@ import { initRazorpayPayment } from "@food/utils/razorpay"
 import { toast } from "sonner"
 import { getCompanyNameAsync } from "@food/utils/businessSettings"
 import { calculateDistance } from "@food/utils/common"
+import { buildCartLineId } from "@food/utils/foodVariants"
+import { toSuggestedItem } from "@food/utils/suggestedItems"
+import { VariantPicker } from "@food/components/user/home/HomeRestaurantCard"
 import { useCompanyName } from "@food/hooks/useCompanyName"
-import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
+import { getClosedMessage, getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
 import useAppBackNavigation from "@food/hooks/useAppBackNavigation"
 import { persistDeliveryAddressMode, readDeliveryAddressMode, readStoredUserLocation } from "@food/utils/locationPersistence"
 import zoopSound from "@food/assets/audio/zomato_sms.mp3"
@@ -254,6 +257,7 @@ export default function Cart() {
   const [loadingAddons, setLoadingAddons] = useState(false)
 
   // More items from same restaurant state
+  const [variantItem, setVariantItem] = useState(null)
   const [moreRestaurantItems, setMoreRestaurantItems] = useState([])
   const [loadingMoreItems, setLoadingMoreItems] = useState(false)
 
@@ -285,8 +289,8 @@ export default function Cart() {
       let closingHour = 22
 
       if (status.openingTime) {
-        const [h] = status.openingTime.split(':')
-        openingHour = parseInt(h, 10)
+        const [h, m] = status.openingTime.split(':').map((part) => parseInt(part, 10))
+        openingHour = m > 0 ? h + 1 : h // slots are on the hour; skip one before opening
       }
 
       if (status.closingTime) {
@@ -722,6 +726,37 @@ export default function Cart() {
     fetchRestaurantData()
   }, [cart.length, cart[0]?.restaurantId, cart[0]?.restaurant])
 
+  // Weekly timings are a separate call; the restaurant response has only the onboarding hours.
+  const timingsId = restaurantData && !restaurantData.outletTimings ? restaurantData._id || restaurantData.restaurantId : null
+  useEffect(() => {
+    if (!timingsId) return undefined
+    let active = true
+    restaurantAPI.getOutletTimingsByRestaurantId(timingsId)
+      .then((response) => {
+        const outletTimings = response?.data?.data?.outletTimings || response?.data?.outletTimings
+        if (active && outletTimings) setRestaurantData((prev) => (prev ? { ...prev, outletTimings } : prev))
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [timingsId])
+
+  // Re-check the opening hours every minute while the cart is open.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000)
+    return () => clearInterval(timer)
+  }, [])
+  const scheduledFor = isScheduled && scheduledDate && scheduledTime ? new Date(`${scheduledDate}T${scheduledTime}:00`) : null
+  // A closed restaurant can still take an order scheduled for when it is open. The server checks again.
+  let closedMessage = ""
+  if (restaurantData && !getRestaurantAvailabilityStatus(restaurantData, scheduledFor || new Date(now)).isOpen) {
+    closedMessage = scheduledFor
+      ? `${restaurantData.name || "This restaurant"} is closed at the selected time. Please choose another time.`
+      : getClosedMessage(restaurantData.name, restaurantData)
+  }
+
   // Fetch approved addons for the restaurant
   useEffect(() => {
     const fetchAddonsWithId = async (idToUse) => {
@@ -881,7 +916,16 @@ export default function Cart() {
     }
   }, [restaurantData?._id, restaurantData?.restaurantId, restaurantData?.slug, cart[0]?.restaurantId, restaurantId, cart.length === 0])
 
-  const handleAddMoreItemToCart = (item) => {
+  const suggestedItems = useMemo(
+    () => moreRestaurantItems.map((item) => toSuggestedItem(restaurantData, item)),
+    [moreRestaurantItems, restaurantData],
+  )
+  // This item's cart lines, one per chosen option.
+  const getSuggestedLines = (item) => cart.filter((ci) => String(ci.itemId || ci.id) === String(item.id))
+  const getSuggestedVariantQuantity = (item, variant) =>
+    getSuggestedLines(item).find((ci) => String(ci.variantId || "") === String(variant.id))?.quantity || 0
+
+  const handleAddMoreItemToCart = (item, variant = null) => {
     const cartRestaurantId = cart[0]?.restaurantId || restaurantData?.restaurantId || restaurantData?._id || restaurantId
     const cartRestaurantName = cart[0]?.restaurant || restaurantData?.name || restaurantName
 
@@ -890,11 +934,19 @@ export default function Cart() {
       return
     }
 
+    // Same line shape as the restaurant page, so each option stays its own cart line.
+    const lineItemId = buildCartLineId(item.id, variant?.id)
+    const finalPrice = variant ? variant.finalPrice : item.finalPrice
     const itemToAdd = {
-      id: item.id || item._id,
-      itemId: item.id || item._id,
+      id: lineItemId,
+      lineItemId,
+      itemId: item.id,
       name: item.name,
-      price: Number(item.price),
+      price: finalPrice,
+      originalPrice: variant ? variant.price : item.price,
+      variantId: variant?.id || "",
+      variantName: variant?.name || "",
+      variantPrice: finalPrice,
       image: item.image || "",
       description: item.description || "",
       isVeg: item.foodType === 'Veg' || item.isVeg,
@@ -909,13 +961,12 @@ export default function Cart() {
       toast.error(res.error || "Cannot add item to cart")
       return
     }
-    toast.success(`Added ${item.name} to cart`)
+    toast.success(`Added ${item.name}${variant ? ` (${variant.name})` : ""} to cart`)
   }
 
-  const handleUpdateMoreItemQuantity = (item, newQuantity) => {
-    const targetId = item.id || item._id
-    const cartItem = cart.find(
-      (ci) => String(ci.id) === String(targetId) || String(ci.itemId) === String(targetId)
+  const handleUpdateMoreItemQuantity = (item, variant, newQuantity) => {
+    const cartItem = getSuggestedLines(item).find(
+      (ci) => !variant || String(ci.variantId || "") === String(variant.id)
     )
     if (!cartItem) return
 
@@ -1661,6 +1712,10 @@ export default function Cart() {
 
 
   const handlePlaceOrder = async () => {
+    if (closedMessage) {
+      toast.error(closedMessage)
+      return
+    }
 
 
     if (!hasSavedAddress) {
@@ -2566,17 +2621,15 @@ export default function Cart() {
                     </div>
                   ) : (
                     <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 md:-mx-6 px-4 md:px-6 scrollbar-hide">
-                      {moreRestaurantItems.map((item) => {
+                      {suggestedItems.map((item) => {
                         const isVeg = item.foodType === 'Veg' || item.isVeg;
-                        const targetId = item.id || item._id;
-                        const cartItem = cart.find(
-                          (ci) => String(ci.id) === String(targetId) || String(ci.itemId) === String(targetId)
-                        );
-                        const inCart = !!cartItem && cartItem.quantity > 0;
+                        const hasVariants = item.variants.length > 0;
+                        const lines = getSuggestedLines(item);
+                        const quantity = lines.reduce((sum, line) => sum + (line.quantity || 0), 0);
 
                         return (
                           <div
-                            key={targetId}
+                            key={item.id}
                             className="flex-shrink-0 w-36 sm:w-40 flex flex-col justify-between rounded-xl p-2.5 border border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-[#141414] hover:shadow-md transition-all group"
                           >
                             <div>
@@ -2613,22 +2666,38 @@ export default function Cart() {
 
                                 {/* Add button / Quantity controls */}
                                 <div className="absolute bottom-1.5 right-1.5 z-10">
-                                  {inCart ? (
+                                  {hasVariants ? (
+                                    // "+" alone can't say which option, so it opens the picker.
+                                    <button
+                                      type="button"
+                                      onClick={() => setVariantItem(item)}
+                                      className="relative w-7 h-7 bg-white dark:bg-[#1a1a1a] border-2 border-primary rounded-full shadow-md flex items-center justify-center hover:scale-110 active:scale-90 transition-all text-primary cursor-pointer"
+                                      aria-label={`Choose an option of ${item.name}`}
+                                      title="Choose an option"
+                                    >
+                                      <Plus className="w-4 h-4 text-primary" strokeWidth={2.8} />
+                                      {quantity > 0 && (
+                                        <span className="absolute -top-2 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+                                          {quantity}
+                                        </span>
+                                      )}
+                                    </button>
+                                  ) : quantity > 0 ? (
                                     <div className="flex items-center bg-white dark:bg-[#1a1a1a] border border-primary text-primary rounded-full shadow-md px-1.5 py-0.5 h-7 gap-1">
                                       <button
                                         type="button"
-                                        onClick={() => handleUpdateMoreItemQuantity(item, (cartItem?.quantity || 1) - 1)}
+                                        onClick={() => handleUpdateMoreItemQuantity(item, null, quantity - 1)}
                                         className="w-4 h-4 flex items-center justify-center text-primary hover:bg-primary/10 rounded-full active:scale-90 transition-transform cursor-pointer"
                                         aria-label="Decrease quantity"
                                       >
                                         <Minus className="w-3 h-3" strokeWidth={2.5} />
                                       </button>
                                       <span className="text-xs font-bold min-w-[12px] text-center text-primary">
-                                        {cartItem?.quantity || 1}
+                                        {quantity}
                                       </span>
                                       <button
                                         type="button"
-                                        onClick={() => handleUpdateMoreItemQuantity(item, (cartItem?.quantity || 1) + 1)}
+                                        onClick={() => handleUpdateMoreItemQuantity(item, null, quantity + 1)}
                                         className="w-4 h-4 flex items-center justify-center text-primary hover:bg-primary/10 rounded-full active:scale-90 transition-transform cursor-pointer"
                                         aria-label="Increase quantity"
                                       >
@@ -2661,14 +2730,34 @@ export default function Cart() {
                             </div>
 
                             {/* Price */}
-                            <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white mt-1.5">
-                              {RUPEE_SYMBOL}{item.price}
-                            </p>
+                            <div className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white mt-1.5">
+                              {hasVariants && quantity > 0 ? (
+                                lines.map((line) => (
+                                  <p key={line.id} className="truncate">
+                                    {line.variantName ? `${line.variantName} · ` : ""}{RUPEE_SYMBOL}{line.price}
+                                    {lines.length > 1 ? ` × ${line.quantity}` : ""}
+                                  </p>
+                                ))
+                              ) : (
+                                <p>
+                                  {item.variants.length > 1 ? "From " : ""}{RUPEE_SYMBOL}
+                                  {hasVariants ? Math.min(...item.variants.map((v) => v.finalPrice)) : item.finalPrice}
+                                </p>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
                     </div>
                   )}
+                  <VariantPicker
+                    item={variantItem}
+                    restaurantName={restaurantName}
+                    quantityOf={getSuggestedVariantQuantity}
+                    onAdd={handleAddMoreItemToCart}
+                    onChangeQuantity={handleUpdateMoreItemQuantity}
+                    onClose={() => setVariantItem(null)}
+                  />
                 </div>
               )}
 
@@ -3303,10 +3392,14 @@ export default function Cart() {
               </div>
             </div>
 
+            {closedMessage && (
+              <p className="text-center text-xs md:text-sm font-semibold text-red-600 dark:text-red-400">{closedMessage}</p>
+            )}
+
             {/* Place Order Button */}
             <button
               onClick={handlePlaceOrder}
-              disabled={isPlacingOrder || (selectedPaymentMethod === "wallet" && walletBalance < total)}
+              disabled={isPlacingOrder || Boolean(closedMessage) || (selectedPaymentMethod === "wallet" && walletBalance < total)}
               className="w-full bg-orange-500 hover:bg-orange-600 text-white px-6 h-12 md:h-14 rounded-2xl font-bold shadow-lg shadow-orange-500/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between transition-transform active:scale-[0.98]"
             >
               {(selectedPaymentMethod === "razorpay" || selectedPaymentMethod === "wallet" || selectedPaymentMethod === "cash") && (
@@ -3316,7 +3409,9 @@ export default function Cart() {
                 </div>
               )}
               <div className="flex items-center gap-1 mx-auto text-sm md:text-lg tracking-wide">
-                {isPlacingOrder
+                {closedMessage
+                  ? "Restaurant Closed"
+                  : isPlacingOrder
                   ? "Processing..."
                   : !hasSavedAddress
                     ? "Select Address"

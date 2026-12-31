@@ -232,7 +232,8 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
   );
 }
 
-function VariantPicker({ item, restaurantName, quantityOf, onAdd, onChangeQuantity, onClose }) {
+// Also used by the cart's "More items for you".
+export function VariantPicker({ item, restaurantName, quantityOf, onAdd, onChangeQuantity, onClose }) {
   const open = Boolean(item);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>

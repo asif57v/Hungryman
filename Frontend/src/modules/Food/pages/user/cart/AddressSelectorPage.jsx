@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useRef, useCallback } from "react"
-import { useNavigate } from "react-router-dom"
+import { useLocation as useRouterLocation, useNavigate } from "react-router-dom"
 import { ChevronLeft, ChevronRight, Plus, MapPin, MoreHorizontal, Navigation, Home, Building2, Briefcase, Phone, X, Crosshair, Search, Trash2, Pencil } from "lucide-react"
 import { Button } from "@food/components/ui/button"
 import { Input } from "@food/components/ui/input"
@@ -51,6 +51,7 @@ const getAddressIcon = (address) => {
 export default function AddressSelectorPage() {
   const navigate = useNavigate()
   const goBack = useAppBackNavigation()
+  const openedDirectly = useRouterLocation().key === "default"
   const { location, loading, requestLocation } = useGeoLocation()
   const { addresses = [], addAddress, updateAddress, deleteAddress, setDefaultAddress, userProfile, isAuthenticated } = useProfile()
   const { setSavedLocation, setDeliveryAddressMode } = useAppLocation()
@@ -123,8 +124,10 @@ export default function AddressSelectorPage() {
     }
   }
 
+  // Return to the screen that opened this one (cart, home, profile...); Home if there is none.
   const handleBack = () => {
-    goBack()
+    if (openedDirectly) goBack()
+    else navigate(-1)
   }
 
   const addressAutocompleteSuggestions = useMemo(() => {

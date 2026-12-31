@@ -56,6 +56,31 @@ export async function getPlaceDetails(placeId, fallbackDisplay) {
   }
 }
 
+// Many localities come back from Google without a postal code; look it up from the coordinates.
+// Resolves to a 6-digit pincode or "".
+export async function lookupPincode(lat, lng) {
+  const valid = (v) => {
+    const digits = String(v || "").replace(/\D/g, "");
+    return digits.length === 6 ? digits : "";
+  };
+  try {
+    if (hasGooglePlaces) {
+      const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}`;
+      const json = await (await fetch(url)).json();
+      for (const result of json?.results || []) {
+        const pin = valid(result.address_components?.find((c) => c.types?.includes("postal_code"))?.long_name);
+        if (pin) return pin;
+      }
+      return "";
+    }
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${lat}&lon=${lng}`;
+    const json = await (await fetch(url, { headers: NOMINATIM_HEADERS })).json();
+    return valid(json?.address?.postcode);
+  } catch {
+    return "";
+  }
+}
+
 // Nominatim suggestion -> parsed address fields.
 export function parseNominatim(s) {
   const addr = s.addr || {};

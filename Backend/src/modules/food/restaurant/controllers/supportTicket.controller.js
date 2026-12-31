@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { FoodRestaurantSupportTicket } from '../models/supportTicket.model.js';
+import { notifyAdminsOfNewTicket } from '../../admin/services/supportTicketNotify.service.js';
 import { sendError, sendResponse } from '../../../../utils/response.js';
 
 const ALLOWED_CATEGORIES = ['orders', 'payments', 'menu', 'restaurant', 'technical', 'other'];
@@ -40,6 +41,7 @@ export const createRestaurantSupportTicketController = async (req, res, next) =>
             orderRef,
             priority
         });
+        void notifyAdminsOfNewTicket({ ownerType: 'RESTAURANT', ownerId: restaurantId, ticket: created });
 
         return sendResponse(res, 201, 'Support ticket created successfully', {
             ticket: created.toObject()

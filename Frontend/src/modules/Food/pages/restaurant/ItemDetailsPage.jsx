@@ -669,6 +669,7 @@ export default function ItemDetailsPage() {
 
       // Create/update FoodItem in DB (single call per explicit Save; no autosave spam)
       let itemId
+      let sentForApproval = false
       if (isNewItem) {
         const createRes = await restaurantAPI.createFood({
           name: itemName.trim(),
@@ -693,7 +694,7 @@ export default function ItemDetailsPage() {
         if (!itemId) {
           throw new Error("Invalid item id")
         }
-        await restaurantAPI.updateFood(itemId, {
+        const updateRes = await restaurantAPI.updateFood(itemId, {
           name: itemName.trim(),
           description: itemDescription.trim(),
           price: hasVariants ? undefined : parsedBasePrice,
@@ -706,6 +707,7 @@ export default function ItemDetailsPage() {
           categoryId: categoryId || undefined,
           categoryName,
         })
+        sentForApproval = updateRes?.data?.data?.food?.approvalStatus === "pending"
       }
 
       try {
@@ -734,7 +736,9 @@ export default function ItemDetailsPage() {
       toast.success(
         isNewItem
           ? `Item created successfully with ${imageCount} image(s)`
-          : `Item updated and sent for approval again with ${imageCount} image(s)`
+          : sentForApproval
+            ? "Item updated and sent for approval"
+            : "Item updated successfully"
       )
       await new Promise((resolve) => setTimeout(resolve, 200))
       navigate("/food/restaurant/inventory", { replace: true })

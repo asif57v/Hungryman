@@ -1285,9 +1285,16 @@ export async function rejectRestaurant(req, res, next) {
                 message: 'Restaurant not found'
             });
         }
+        // Customers must not keep seeing the rejected details from a cache.
+        await invalidateCache('restaurants:*');
+        await invalidateCache('restaurant_detail:*');
+        await invalidateCache('restaurant_menu:*');
+        await invalidateCache('restaurant:*');
         res.status(200).json({
             success: true,
-            message: 'Restaurant rejected successfully',
+            message: restaurant.changesReverted
+                ? 'Changes rejected. The restaurant is live with its previous approved details'
+                : 'Restaurant rejected successfully',
             data: restaurant
         });
     } catch (error) {
@@ -1766,6 +1773,15 @@ export async function settleDeliveryCashLimitController(req, res, next) {
         const { id } = req.params;
         const deposit = await adminService.settleDeliveryCashLimit(id, req.body || {}, req.user);
         res.status(201).json({ success: true, message: 'Cash limit settled successfully', data: { deposit } });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function markDeliveryJoinRequestsSeen(req, res, next) {
+    try {
+        const result = await adminService.markDeliveryJoinRequestsSeen(req.body?.ids);
+        res.status(200).json({ success: true, message: 'Delivery join requests marked as seen', data: result });
     } catch (error) {
         next(error);
     }

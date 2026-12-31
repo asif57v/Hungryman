@@ -9,6 +9,7 @@ import { FoodZone } from '../../admin/models/zone.model.js';
 import { uploadDeliveryImage } from '../../../../services/upload.service.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { getDeliveryCashLimitSettings } from '../../admin/services/admin.service.js';
+import { notifyAdminsOfNewTicket } from '../../admin/services/supportTicketNotify.service.js';
 import { withdrawableAfterCash } from './deliveryFinance.service.js';
 
 export const registerDeliveryPartner = async (payload, files) => {
@@ -134,12 +135,30 @@ export const registerDeliveryPartner = async (payload, files) => {
             data: {
                 type: 'new_registration',
                 subType: 'delivery_partner',
-                id: String(partner._id)
+                id: String(partner._id),
+                link: '/admin/food/delivery-partners/join-request'
             }
         });
     } catch (e) {
         // eslint-disable-next-line no-console
         console.error('Failed to notify admins of new delivery partner registration:', e);
+    }
+
+    // Notify open admin panels in real-time
+    try {
+        const { getIO } = await import('../../../../config/socket.js');
+        const io = getIO();
+        io.to('admin').emit('admin_notification', {
+            type: 'approval',
+            category: 'delivery_approval',
+            title: 'New Delivery Partner Request',
+            message: `${partner.name} has registered and is waiting for approval. Phone: ${partner.phone}.`,
+            path: '/admin/food/delivery-partners/join-request',
+            createdAt: new Date()
+        });
+    } catch (socketErr) {
+        // eslint-disable-next-line no-console
+        console.error('Failed to emit delivery registration socket event to admin:', socketErr);
     }
 
     return partner.toObject();
@@ -323,6 +342,7 @@ export const createSupportTicket = async (deliveryPartnerId, payload) => {
         priority: ['low', 'medium', 'high', 'urgent'].includes(priority) ? priority : 'medium',
         status: 'open'
     });
+    void notifyAdminsOfNewTicket({ ownerType: 'DELIVERY_PARTNER', ownerId: deliveryPartnerId, ticket });
     return ticket.toObject();
 };
 

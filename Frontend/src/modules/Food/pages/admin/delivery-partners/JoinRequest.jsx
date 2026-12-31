@@ -147,6 +147,39 @@ export default function JoinRequest() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, debouncedSearch, filters, isFilterOpen])
 
+  // Show a new registration without a manual refresh
+  useEffect(() => {
+    const handleNewRequest = (e) => {
+      if (e?.detail?.category === "delivery_approval" && activeTab === "pending") {
+        fetchJoinRequests()
+      }
+    }
+    window.addEventListener("admin_notification", handleNewRequest)
+    return () => window.removeEventListener("admin_notification", handleNewRequest)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, debouncedSearch, filters])
+
+  // Clear the sidebar count for the listed requests, only while this browser tab is actually being looked at
+  useEffect(() => {
+    if (activeTab !== "pending") return undefined
+    const unseenIds = requests.filter((r) => r.status === "pending" && !r.adminSeen).map((r) => r._id)
+    if (unseenIds.length === 0) return undefined
+
+    const markSeen = async () => {
+      if (document.hidden) return
+      document.removeEventListener("visibilitychange", markSeen)
+      try {
+        await adminAPI.markDeliveryJoinRequestsSeen(unseenIds)
+        window.dispatchEvent(new Event("adminNotificationsUpdated"))
+      } catch (err) {
+        debugError("Failed to mark join requests as seen:", err)
+      }
+    }
+    document.addEventListener("visibilitychange", markSeen)
+    markSeen()
+    return () => document.removeEventListener("visibilitychange", markSeen)
+  }, [requests, activeTab])
+
   const filteredRequests = useMemo(() => {
     let result = [...requests]
     

@@ -1,7 +1,26 @@
 // Pure helpers ported from Frontend/src/modules/Food/pages/user/cart/Cart.jsx and the parts of
 // utils/restaurantAvailability.js the schedule picker needs.
 
+import { calculateBestDiscount, getFoodVariants } from "../restaurant/lib";
+
 export const RUPEE = "₹";
+
+// Menu item for "More items for you": every option (and the plain item) with the same discounted
+// price the restaurant page would put in the cart.
+export function toSuggestedItem(restaurant, item) {
+  const withFinalPrice = (price) => {
+    const { discountValue, isFlatDiscount } = calculateBestDiscount(restaurant, item, price);
+    if (!(discountValue > 0)) return price;
+    return Math.round(isFlatDiscount ? Math.max(0, price - discountValue) : price * (1 - discountValue / 100));
+  };
+  const price = Number(item.price) || 0;
+  return {
+    ...item,
+    price,
+    finalPrice: withFinalPrice(price),
+    variants: getFoodVariants(item).map((v) => ({ ...v, finalPrice: withFinalPrice(v.price) })),
+  };
+}
 
 // Admin fee settings (GET /food/admin/fee-settings/public) need an admin token, so the web's call
 // always fails for customers and Cart keeps these defaults. The native app never makes the call.
@@ -133,7 +152,10 @@ export function buildTimeSlots(restaurant, scheduledDate) {
     const status = getOpeningWindow(restaurant, new Date(scheduledDate));
     let openingHour = 9;
     let closingHour = 22;
-    if (status.openingTime) openingHour = parseInt(status.openingTime.split(":")[0], 10);
+    if (status.openingTime) {
+      const [hour, minute] = status.openingTime.split(":").map((part) => parseInt(part, 10));
+      openingHour = minute > 0 ? hour + 1 : hour; // slots are on the hour; skip one before opening
+    }
     if (status.closingTime) closingHour = parseInt(status.closingTime.split(":")[0], 10);
     if (closingHour < openingHour) closingHour += 24;
     const slots = [];

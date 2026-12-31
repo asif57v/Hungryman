@@ -3,7 +3,7 @@
 // delivery_draft_phone (falling back to deliveryAuthData.phone), like the web.
 import { LinearGradient } from "expo-linear-gradient";
 import { Link, router, useLocalSearchParams } from "expo-router";
-import { ArrowRight, CheckCircle2, ChevronDown, Headphones, Smartphone, X } from "lucide-react-native";
+import { ArrowRight, CheckCircle2, Headphones, Smartphone, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -190,7 +190,6 @@ export default function LoginScreen() {
               <View style={styles.cc}>
                 <IndiaFlag width={20} />
                 <Text style={styles.ccText}>+91</Text>
-                <ChevronDown size={14} color={tw.gray500} strokeWidth={2.2} />
               </View>
               <View style={styles.vDivider} />
               <Smartphone size={18} color={tw.gray400} strokeWidth={2} style={styles.phoneIcon} />

@@ -23,6 +23,12 @@ try {
 const opts = { skip: skipReason || false };
 
 const oid = () => new mongoose.Types.ObjectId();
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+// Same timing for every day of the test restaurant's week.
+const setTimings = async (timing) => {
+    const { upsertOutletTimingsForRestaurant } = await import('../src/modules/food/restaurant/services/outletTimings.service.js');
+    await upsertOutletTimingsForRestaurant(String(ids.restaurant), Object.fromEntries(DAYS.map((d) => [d, timing])));
+};
 const round2 = (n) => Math.round(n * 100) / 100;
 
 let orderService, adminService, earnings, FoodOrder, FoodTransaction, FoodOffer;
@@ -76,6 +82,8 @@ before(async () => {
         _id: ids.restaurant, restaurantName: 'Test Kitchen', status: 'approved', isAcceptingOrders: true,
         zoneId: ids.zone, location: { type: 'Point', coordinates: [REST.lng, REST.lat] },
     });
+    // Open all day, so the other tests do not depend on the time they run at.
+    await setTimings({ isOpen: true, openingTime: '00:00', closingTime: '00:00' });
     await mongoose.model('FoodDeliveryPartner').collection.insertOne({
         _id: ids.rider, name: 'Rider', phone: '9000000001', status: 'approved', availabilityStatus: 'online',
         zoneId: ids.zone, lastLat: REST.lat, lastLng: REST.lng,
@@ -226,4 +234,135 @@ test('legacy order still carrying franchiseId is listed and counted like any oth
 
     const e = earnings.splitOrderEarnings(await FoodOrder.findById(legacyId).lean());
     assert.equal(e.adminEarning, 25 + 5 + 30 - 30); // full platform earning, no franchise cut
+});
+
+test('daily report: admin earning leaves out GST, counts coupons and rider loss, matches the transaction report', opts, async () => {
+    const { getDailySalesData } = await import('../src/modules/food/admin/services/dailySales.service.js');
+    const day = '2031-03-10';
+    const at = new Date(`${day}T13:00:00+05:30`);
+    const base = { subtotal: 300, packagingFee: 10, deliveryFee: 25, platformFee: 5, tax: 15, discount: 0, total: 355, restaurantCommission: 30 };
+    const cases = [
+        { pricing: base, riderEarning: 20, admin: 40 },
+        { pricing: { ...base, discount: 50, total: 305 }, riderEarning: 20, admin: -10 }, // admin coupon
+        { pricing: { ...base, deliveryFee: 0, total: 330 }, riderEarning: 45, admin: -10 }, // free delivery, rider still paid
+        // restaurant taxes, with the share taken from the ledger
+        { pricing: { ...base, gstOnItem: 3, gstOnCommission: 5.4, tcs: 3 }, riderEarning: 20, admin: 40, ledgerShare: 268.6 },
+    ];
+    const rows = cases.map((c) => ({
+        _id: oid(), userId: ids.user, restaurantId: ids.restaurant, orderStatus: 'delivered', items,
+        payment: { method: 'cash', status: 'paid' }, pricing: c.pricing, riderEarning: c.riderEarning,
+        deliveryState: { deliveredAt: at }, createdAt: at, updatedAt: at,
+    }));
+    const withLedger = cases.findIndex((c) => c.ledgerShare);
+    const ledgerId = oid();
+    await FoodOrder.collection.insertMany(rows);
+    await FoodTransaction.collection.insertOne({
+        _id: ledgerId, orderId: rows[withLedger]._id, userId: ids.user, restaurantId: ids.restaurant, status: 'captured',
+        amounts: { restaurantShare: cases[withLedger].ledgerShare, totalCustomerPaid: 355 }, createdAt: at, updatedAt: at,
+    });
+    try {
+        const report = await getDailySalesData(day);
+        assert.equal(report.foodOrders.length, cases.length);
+        cases.forEach((c, i) => {
+            const o = report.foodOrders.find((x) => String(x.id) === String(rows[i]._id));
+            assert.equal(o.shares.adminEarned, c.admin);
+            const s = o.shares;
+            assert.equal(round2(s.storeEarned + s.adminEarned + s.riderEarned + s.taxes + s.paymentGatewayFee), c.pricing.total);
+        });
+        const t = report.overallSummary;
+        assert.equal(round2(t.totalAdminEarned), 60);
+        assert.equal(round2(t.totalStoreEarned + t.totalAdminEarned + t.totalRiderEarned + t.totalTaxes + t.totalGatewayFee), round2(t.totalCustomerPaid));
+
+        // The dashboard adds up the same earnings, over every delivered order.
+        const allDelivered = await FoodOrder.find({ orderStatus: 'delivered' }).lean();
+        const dash = await adminService.getDashboardStats({});
+        assert.equal(dash.totalAdminEarnings, round2(allDelivered.reduce((s, o) => s + earnings.splitOrderEarnings(o).adminEarning, 0)));
+        const promoId = oid(); // the restaurant's own promo code does not reduce admin earning
+        await FoodOrder.collection.insertOne({ ...rows[0], _id: promoId, pricing: { ...base, discount: 50, restaurantFundedDiscount: 50, total: 305 } });
+        const withPromo = await adminService.getDashboardStats({});
+        await FoodOrder.deleteOne({ _id: promoId });
+        assert.equal(round2(withPromo.totalAdminEarnings - dash.totalAdminEarnings), 40);
+
+        const { transactions } = await adminService.getTransactionReport({});
+        const txRow = transactions.find((x) => String(x.id) === String(ledgerId));
+        const dayRow = report.foodOrders.find((x) => String(x.id) === String(rows[withLedger]._id));
+        assert.equal(dayRow.shares.adminEarned, txRow.earnings.adminEarning);
+        assert.equal(dayRow.shares.storeEarned, txRow.earnings.restaurantShare);
+    } finally {
+        await FoodOrder.deleteMany({ _id: { $in: rows.map((r) => r._id) } });
+        await FoodTransaction.deleteOne({ _id: ledgerId });
+    }
+});
+
+test('daily report: rider cash deposits show on their date and reduce cash in hand', opts, async () => {
+    const { getDailySalesData } = await import('../src/modules/food/admin/services/dailySales.service.js');
+    const Deposit = mongoose.model('FoodDeliveryCashDeposit');
+    const day = '2031-04-10';
+    const at = (d, time) => new Date(`${d}T${time}+05:30`);
+    const [riderA, riderB, orderId] = [oid(), oid(), oid()];
+    const inHandBefore = (await getDailySalesData(day)).overallSummary.totalCashInHand;
+    await mongoose.model('FoodDeliveryPartner').collection.insertMany([
+        { _id: riderA, name: 'Asha', phone: '9000000011' }, { _id: riderB, name: 'Bala', phone: '9000000012' },
+    ]);
+    const cashOrder = (_id, rider, total, when) => ({
+        _id, userId: ids.user, restaurantId: ids.restaurant, orderStatus: 'delivered', items, payment: { method: 'cash', status: 'paid' },
+        pricing: { subtotal: total, total }, riderEarning: 0, dispatch: { deliveryPartnerId: rider }, deliveryState: { deliveredAt: when }, createdAt: when, updatedAt: when,
+    });
+    const orderB = oid();
+    await FoodOrder.collection.insertMany([
+        cashOrder(orderId, riderA, 500, at(day, '13:00:00')),
+        cashOrder(orderB, riderB, 300, at('2031-04-09', '13:00:00')), // collected the day before
+    ]);
+    const deposit = (deliveryPartnerId, amount, status, createdAt) => ({ deliveryPartnerId, amount, status, createdAt, updatedAt: createdAt });
+    await Deposit.collection.insertMany([
+        deposit(riderA, 200, 'Completed', at(day, '23:30:00')), // late evening in India is still this date
+        deposit(riderA, 100, 'Failed', at(day, '14:00:00')),
+        deposit(riderA, 50, 'Completed', at('2031-04-11', '00:30:00')), // next day
+        deposit(riderB, 300, 'Completed', at(day, '10:00:00')),
+    ]);
+    try {
+        const { overallSummary, deliveryBoysSummary } = await getDailySalesData(day);
+        const row = (id) => deliveryBoysSummary.find((r) => r.partnerId === String(id));
+        assert.deepEqual([row(riderA).codCashCollected, row(riderA).cashDeposited, row(riderA).cashInHand], [500, 200, 250]);
+        assert.deepEqual([row(riderB).name, row(riderB).totalOrdersCount, row(riderB).cashDeposited, row(riderB).cashInHand], ['Bala', 0, 300, 0]);
+        assert.equal(overallSummary.totalCodCollected, 500);
+        assert.equal(overallSummary.totalCashDeposited, 500);
+        assert.equal(round2(overallSummary.totalCashInHand - inHandBefore), 250);
+    } finally {
+        await FoodOrder.deleteMany({ _id: { $in: [orderId, orderB] } });
+        await Deposit.deleteMany({ deliveryPartnerId: { $in: [riderA, riderB] } });
+        await mongoose.model('FoodDeliveryPartner').deleteMany({ _id: { $in: [riderA, riderB] } });
+    }
+});
+
+test('closed restaurant: no order on an off day, scheduled orders follow the opening hours', opts, async () => {
+    const pricing = await price();
+    const closed = (err) => err.code === 'RESTAURANT_CLOSED';
+    const schedule = (scheduledAt) => orderService.createOrder(String(ids.user), {
+        restaurantId: String(ids.restaurant), items, address, paymentMethod: 'cash', pricing, scheduledAt,
+    });
+    try {
+        await setTimings({ isOpen: false });
+        const before = await FoodOrder.countDocuments();
+        await assert.rejects(place(pricing), closed);
+        assert.equal(await FoodOrder.countDocuments(), before);
+
+        await setTimings({ isOpen: true, openingTime: '10:00', closingTime: '22:00' });
+        await assert.rejects(schedule('2030-01-07T23:30:00+05:30'), closed);
+        const { order } = await schedule('2030-01-07T12:00:00+05:30');
+        assert.ok(order);
+    } finally {
+        await setTimings({ isOpen: true, openingTime: '00:00', closingTime: '00:00' });
+    }
+});
+
+test('isOpenByTimings: Indian time, off day and overnight hours', async () => {
+    const { isOpenByTimings } = await import('../src/modules/food/restaurant/services/outletTimings.service.js');
+    const at = (iso) => new Date(iso);
+    const week = { Monday: { isOpen: false }, Tuesday: { isOpen: true, openingTime: '18:00', closingTime: '02:00' } };
+    // 2030-01-07 is a Monday
+    assert.equal(isOpenByTimings(week, at('2030-01-07T12:00:00+05:30')), false);
+    assert.equal(isOpenByTimings(week, at('2030-01-08T19:00:00+05:30')), true);
+    assert.equal(isOpenByTimings(week, at('2030-01-08T01:00:00+05:30')), true); // Tuesday in India, Monday in UTC
+    assert.equal(isOpenByTimings(week, at('2030-01-08T12:00:00+05:30')), false);
 });

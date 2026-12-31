@@ -376,6 +376,7 @@ export default function ItemDetailsScreen() {
       };
 
       let itemId;
+      let sentForApproval = false;
       if (isNewItem) {
         const createRes = await createFood(body);
         const created = createRes?.data?.food;
@@ -384,7 +385,8 @@ export default function ItemDetailsScreen() {
       } else {
         itemId = String(itemData?.id || id || "");
         if (!itemId) throw new Error("Invalid item id");
-        await updateFood(itemId, body);
+        const updateRes = await updateFood(itemId, body);
+        sentForApproval = updateRes?.data?.food?.approvalStatus === "pending";
       }
 
       const map = (await store.get(INVENTORY_RECOMMENDED_KEY, {})) || {};
@@ -394,7 +396,9 @@ export default function ItemDetailsScreen() {
       toast.success(
         isNewItem
           ? `Item created successfully with ${imageCount} image(s)`
-          : `Item updated and sent for approval again with ${imageCount} image(s)`,
+          : sentForApproval
+            ? "Item updated and sent for approval"
+            : "Item updated successfully",
       );
       await new Promise((resolve) => setTimeout(resolve, 200));
       goTo("/inventory");

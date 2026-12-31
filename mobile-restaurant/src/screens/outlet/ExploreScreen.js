@@ -1,12 +1,12 @@
 // Port of pages/restaurant/ExploreMore.jsx (/explore tab): the "Explore more" hub with the
 // restaurant card, the five link sections, the feature search and the "My profile" panel
-// (edit owner, test notifications, logout, delete restaurant). The web's "Schedule off" feature,
+// (edit owner, logout, delete restaurant). The web's "Schedule off" feature,
 // its pickers and the logout confirmation are never reachable on web and are not ported.
 import { router } from "expo-router";
 import { ArrowLeft, ChevronRight, Search, Store, UserRound } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { deleteAccount, getCurrentRestaurant, sendTestNotification } from "../../api";
+import { deleteAccount, getCurrentRestaurant } from "../../api";
 import {
   DeleteRestaurantDialog,
   ExploreSearch,
@@ -21,9 +21,9 @@ import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import { useShellLogout } from "../../components/shell/logout";
 import { openShellRoute } from "../../components/shell/navigate";
 import { TAB_ROUTES } from "../../components/shell/layoutConfig";
-import { ScalePressable, Text, toast } from "../../components/ui";
+import { ScalePressable, Text } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
-import { registerForPushNotifications } from "../../lib/push";
+import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 
@@ -32,8 +32,9 @@ function openRoute(route) {
   const [pathname, query] = route.split("?");
   const params = Object.fromEntries(new URLSearchParams(query || ""));
   if (TAB_ROUTES.has(pathname)) {
-    if (Object.keys(params).length) router.dismissTo({ pathname, params });
-    else openShellRoute(pathname, "/explore");
+    // `at` makes every tap count: the tab stays mounted, so opening the same section again would not
+    // change its params.
+    goTo({ pathname, params: { ...params, at: String(Date.now()) } });
     return;
   }
   router.push(Object.keys(params).length ? { pathname, params } : pathname);
@@ -50,7 +51,6 @@ export default function ExploreScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteAccountConfirmOpen, setDeleteAccountConfirmOpen] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
-  const [activeTestNotification, setActiveTestNotification] = useState("");
   const [restaurantData, setRestaurantData] = useState(null);
   const [loadingRestaurant, setLoadingRestaurant] = useState(true);
 
@@ -116,41 +116,6 @@ export default function ExploreScreen() {
       setDeleteAccountConfirmOpen(false);
     } finally {
       setIsDeletingAccount(false);
-    }
-  };
-
-  const handleTestNotification = async (channel = "fcm") => {
-    if (activeTestNotification) return;
-    setActiveTestNotification(channel);
-    try {
-      // Refresh this device's registration first (asks for notification permission if needed).
-      if (channel === "fcm") await registerForPushNotifications();
-      const res = await sendTestNotification("mobile", channel);
-      const voipResult = res?.data?.voip;
-      if (channel === "voip" && voipResult?.skipped) {
-        toast.error(voipResult.reason || "No VoIP token registered on this device");
-        return;
-      }
-      if (channel === "voip") {
-        if (voipResult?.failureCount > 0) {
-          toast.error(voipResult?.results?.[0]?.error || "VoIP send failed");
-          return;
-        }
-        toast.success("Test VOIP sent! Check your iPhone.");
-      } else {
-        const details = res?.data || {};
-        const successCount = details?.successCount || 0;
-        const failureCount = details?.failureCount || 0;
-        if (successCount > 0) toast.success(`Test sent! Delivered: ${successCount}, Failed: ${failureCount}`);
-        else toast.error(`Test failed to deliver. Delivered: 0, Failed: ${failureCount}`);
-      }
-    } catch (err) {
-      toast.error(
-        (!err?.isNetworkError && err?.data?.message) ||
-          (channel === "voip" ? "Failed to send test VOIP" : "Failed to send test notification"),
-      );
-    } finally {
-      setActiveTestNotification("");
     }
   };
 
@@ -253,9 +218,6 @@ export default function ExploreScreen() {
           setProfileOpen(false);
           router.push("/edit-owner");
         }}
-        onTest={handleTestNotification}
-        activeTest={activeTestNotification}
-        showVoip={__DEV__}
         onLogout={handleLogout}
         isLoggingOut={isLoggingOut}
         onDelete={() => {

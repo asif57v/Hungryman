@@ -92,6 +92,15 @@ export default function DailySales() {
     fetchSalesData(selectedDate);
   }, [selectedDate, fetchSalesData]);
 
+  // Show a rider's cash deposit without a manual refresh
+  useEffect(() => {
+    const handleDeposit = (e) => {
+      if (e?.detail?.category === "cash_limit_settlement") fetchSalesData(selectedDate, true);
+    };
+    window.addEventListener("admin_notification", handleDeposit);
+    return () => window.removeEventListener("admin_notification", handleDeposit);
+  }, [selectedDate, fetchSalesData]);
+
   const toggleExpandOrder = (id) => {
     setExpandedOrders((prev) => {
       const next = new Set(prev);
@@ -271,13 +280,14 @@ export default function DailySales() {
         {/* Admin Earned */}
         <div className="rounded-2xl border border-neutral-200/80 bg-white p-3.5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Admin Cut</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Admin Earning</span>
             <span className="p-1.5 rounded-xl bg-violet-50 text-violet-600">
               <ShieldCheck className="h-4 w-4" />
             </span>
           </div>
           <p className="text-xl font-black text-neutral-900 mt-2">{INR(overall.totalAdminEarned)}</p>
-          <p className="text-[10px] text-neutral-500 mt-0.5">Commission + Platform + GST</p>
+          <p className="text-[10px] text-neutral-500 mt-0.5">After rider pay and coupons</p>
+          <p className="text-[10px] text-neutral-500">GST/taxes (not included): {INR(overall.totalTaxes)}</p>
         </div>
 
         {/* Delivery Boy Earning */}
@@ -292,16 +302,16 @@ export default function DailySales() {
           <p className="text-[10px] text-neutral-500 mt-0.5">Earned by delivery partners</p>
         </div>
 
-        {/* COD Cash in Hand (CRITICAL FOCUS) */}
+        {/* COD cash collected and deposited on this date */}
         <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/50 p-3.5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-amber-800">COD In Hand</span>
+            <span className="text-[11px] font-black uppercase tracking-wider text-amber-800">COD Collected</span>
             <span className="p-1.5 rounded-xl bg-amber-100 text-amber-800">
               <Banknote className="h-4 w-4" />
             </span>
           </div>
           <p className="text-xl font-black text-amber-900 mt-2">{INR(overall.totalCodCollected)}</p>
-          <p className="text-[10px] font-bold text-amber-700 mt-0.5">Physical cash with riders</p>
+          <p className="text-[10px] font-bold text-amber-700 mt-0.5">Deposited: {INR(overall.totalCashDeposited)}</p>
         </div>
 
         {/* Online / Digital Paid */}
@@ -408,9 +418,9 @@ export default function DailySales() {
                 </div>
 
                 <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
-                  <span className="text-xs font-semibold text-neutral-500">Admin Cut (Food)</span>
+                  <span className="text-xs font-semibold text-neutral-500">Admin Earning (Food)</span>
                   <p className="text-xl font-black text-violet-600 mt-1">{INR(foodSummary.totalAdminEarned)}</p>
-                  <p className="text-[11px] text-neutral-400 mt-0.5">Commission + Platform Fee</p>
+                  <p className="text-[11px] text-neutral-400 mt-0.5">Commission + platform fee + delivery fee - rider pay - coupons</p>
                 </div>
 
                 <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
@@ -658,7 +668,11 @@ export default function DailySales() {
                                         <p className="font-bold text-neutral-500 uppercase text-[10px]">Store & Admin Cut</p>
                                         <p className="mt-1">Commission: {INR(order.pricing.commission)}</p>
                                         <p className="text-orange-600 font-semibold">Restaurant Net: {INR(order.shares.storeEarned)}</p>
+                                        <p>Rider Pay: -{INR(order.shares.riderEarned)}</p>
+                                        {order.shares.couponCost > 0 && <p className="text-red-500">Coupon paid by admin: -{INR(order.shares.couponCost)}</p>}
                                         <p className="text-violet-600 font-semibold">Admin Net: {INR(order.shares.adminEarned)}</p>
+                                        <p>Taxes to pay: {INR(order.shares.taxes)}</p>
+                                        {order.shares.paymentGatewayFee > 0 && <p>Gateway Fee: {INR(order.shares.paymentGatewayFee)}</p>}
                                       </div>
 
                                       <div>
@@ -708,17 +722,29 @@ export default function DailySales() {
           {activeTab === "riders" && (
             <div className="space-y-6">
               {/* Riders Executive KPI */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
-                  <span className="text-xs font-semibold text-neutral-500">Active Riders Today</span>
-                  <p className="text-2xl font-black text-neutral-900 mt-1">{deliveryBoys.length}</p>
+                  <span className="text-xs font-semibold text-neutral-500">Active Riders</span>
+                  <p className="text-2xl font-black text-neutral-900 mt-1">{deliveryBoys.filter((r) => r.totalOrdersCount > 0).length}</p>
                   <p className="text-[11px] text-neutral-400 mt-0.5">{overall.totalOrders} total delivered orders</p>
                 </div>
 
                 <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/60 p-4 shadow-xs">
-                  <span className="text-xs font-black text-amber-800">Total COD Cash Collected to Deposit</span>
+                  <span className="text-xs font-black text-amber-800">COD Cash Collected</span>
                   <p className="text-2xl font-black text-amber-900 mt-1">{INR(overall.totalCodCollected)}</p>
-                  <p className="text-[11px] font-semibold text-amber-700 mt-0.5">Physical cash in hand across all riders</p>
+                  <p className="text-[11px] font-semibold text-amber-700 mt-0.5">From orders delivered on this date</p>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-xs">
+                  <span className="text-xs font-semibold text-emerald-800">Cash Deposited</span>
+                  <p className="text-2xl font-black text-emerald-700 mt-1">{INR(overall.totalCashDeposited)}</p>
+                  <p className="text-[11px] text-emerald-700 mt-0.5">Submitted by riders on this date</p>
+                </div>
+
+                <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
+                  <span className="text-xs font-semibold text-neutral-500">Cash In Hand Now</span>
+                  <p className="text-2xl font-black text-red-600 mt-1">{INR(overall.totalCashInHand)}</p>
+                  <p className="text-[11px] text-neutral-400 mt-0.5">All riders, all dates, still to deposit</p>
                 </div>
 
                 <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
@@ -736,7 +762,7 @@ export default function DailySales() {
                   </h2>
                   <button
                     type="button"
-                    onClick={() => navigate("/admin/food/delivery-partners/cash-limit-settlement")}
+                    onClick={() => navigate("/admin/food/cash-limit-settlement")}
                     className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer"
                   >
                     Open Rider Settlement <ArrowUpRight className="h-3.5 w-3.5" />
@@ -745,7 +771,7 @@ export default function DailySales() {
 
                 {filteredRiders.length === 0 ? (
                   <div className="py-12 text-center text-neutral-400">
-                    <p className="text-sm font-semibold">No delivery partners delivered orders on this date.</p>
+                    <p className="text-sm font-semibold">No delivery partners delivered orders or deposited cash on this date.</p>
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
@@ -758,6 +784,8 @@ export default function DailySales() {
                           <th className="px-3 py-2.5 text-center">Total Delivered</th>
                           <th className="px-3 py-2.5 text-right">Rider Earnings</th>
                           <th className="px-3 py-2.5 text-right font-black text-amber-900 bg-amber-50">COD Cash Collected</th>
+                          <th className="px-3 py-2.5 text-right">Cash Deposited</th>
+                          <th className="px-3 py-2.5 text-right">Cash In Hand Now</th>
                           <th className="px-3 py-2.5 text-right">Online Payments</th>
                           <th className="px-3 py-2.5">Order IDs</th>
                         </tr>
@@ -782,6 +810,8 @@ export default function DailySales() {
                             <td className="px-3 py-3 text-right font-black text-amber-900 bg-amber-50/60">
                               {INR(rider.codCashCollected)}
                             </td>
+                            <td className="px-3 py-3 text-right font-bold text-emerald-700">{INR(rider.cashDeposited)}</td>
+                            <td className="px-3 py-3 text-right font-bold text-red-600">{INR(rider.cashInHand)}</td>
                             <td className="px-3 py-3 text-right font-semibold text-cyan-700">
                               {INR(rider.onlinePaymentsHandled)}
                             </td>

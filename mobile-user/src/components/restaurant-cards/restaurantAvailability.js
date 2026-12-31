@@ -189,3 +189,13 @@ export const getRestaurantAvailabilityStatus = (restaurant, now = new Date(), op
         : "no-timings",
   };
 };
+
+// Public food lists carry the restaurant's hours; without them (older API) the food counts as open.
+export const isFoodRestaurantClosed = (food) =>
+  Boolean(food?.restaurantHours) && !getRestaurantAvailabilityStatus(food.restaurantHours).isOpen;
+
+// "X is closed right now. Opens tomorrow at 10:00 AM"
+export const getClosedMessage = (name, restaurant) => {
+  const next = getNextOpeningInfo(restaurant);
+  return `${name || "This restaurant"} is closed right now.${next ? ` ${next.label}.` : ""}`;
+};

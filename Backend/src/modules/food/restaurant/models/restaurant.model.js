@@ -293,6 +293,11 @@ const restaurantSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    /** Last approved values of the fields under review (see approvedSnapshot.service.js). */
+    approvedSnapshot: {
+      type: mongoose.Schema.Types.Mixed,
+      select: false,
+    },
     zoneRank: {
       type: Number,
       min: 1,

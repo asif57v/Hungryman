@@ -9,6 +9,7 @@ import { Animated, AppState, Pressable, ScrollView, StyleSheet, View } from "rea
 import { useBranding } from "../../components/auth/useBranding";
 import { Screen, ScalePressable, Text } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
+import { requestNotificationPermission } from "../../lib/push";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
 
@@ -56,6 +57,10 @@ export default function VerificationPendingScreen() {
 
   const [checkingStatus, setCheckingStatus] = useState(true);
   const checkingRef = useRef(true);
+
+  useEffect(() => {
+    requestNotificationPermission();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

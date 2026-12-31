@@ -100,7 +100,10 @@ const restaurantRegisterSchema = z.object({
     accountNumber: z.string().optional(),
     ifscCode: z.string().optional(),
     accountHolderName: z.string().optional(),
-    accountType: z.string().optional()
+    accountType: z.string().optional(),
+    // Phone that gets the approval / rejection push
+    fcmToken: z.string().trim().max(4096).optional(),
+    platform: z.enum(['web', 'mobile']).optional().default('web')
 });
 
 export const validateRestaurantRegisterDto = (body) => {

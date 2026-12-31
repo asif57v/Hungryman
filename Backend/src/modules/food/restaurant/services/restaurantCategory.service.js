@@ -7,6 +7,8 @@ import { normalizeStoredUploadPath } from '../../../../services/upload.service.j
 import {
     backfillLegacyCategoryWorkflow,
     GLOBAL_CATEGORY_FILTER,
+    isOwnCategoryUsable,
+    OWN_USABLE_CATEGORY_FILTER,
     normalizeCategoryFoodTypeScope,
     serializeCategoryForResponse,
     toObjectId
@@ -80,7 +82,7 @@ export async function listRestaurantCategories(restaurantId, query = {}) {
                 },
                 {
                     restaurantId: context.restaurantId,
-                    $or: APPROVED_CATEGORY_FILTER
+                    $or: OWN_USABLE_CATEGORY_FILTER
                 }
             ]
         }
@@ -223,10 +225,12 @@ export async function createRestaurantCategory(restaurantId, body = {}) {
         sortOrder: Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : 0,
         restaurantId: context.restaurantId,
         createdByRestaurantId: context.restaurantId,
-        approvalStatus: 'pending',
-        isApproved: false,
+        // Private to this restaurant, so no admin approval is needed.
+        approvalStatus: 'approved',
+        isApproved: true,
         rejectionReason: '',
         requestedAt: new Date(),
+        approvedAt: new Date(),
         zoneId: context.zoneId && mongoose.Types.ObjectId.isValid(context.zoneId)
             ? new mongoose.Types.ObjectId(context.zoneId)
             : undefined
@@ -278,12 +282,19 @@ export async function updateRestaurantCategory(restaurantId, id, body = {}) {
     }
 
     doc.createdByRestaurantId = doc.createdByRestaurantId || context.restaurantId;
-    doc.approvalStatus = 'pending';
-    doc.isApproved = false;
+    if (isOwnCategoryUsable(doc)) {
+        doc.approvalStatus = 'approved';
+        doc.isApproved = true;
+        doc.approvedAt = doc.approvedAt || new Date();
+    } else {
+        // An admin rejected it: the edit goes back for review (rejectedAt stays until approved).
+        doc.approvalStatus = 'pending';
+        doc.isApproved = false;
+        doc.rejectedAt = doc.rejectedAt || new Date();
+        doc.requestedAt = new Date();
+        doc.approvedAt = undefined;
+    }
     doc.rejectionReason = '';
-    doc.requestedAt = new Date();
-    doc.approvedAt = undefined;
-    doc.rejectedAt = undefined;
 
     await doc.save();
     return doc.toObject();

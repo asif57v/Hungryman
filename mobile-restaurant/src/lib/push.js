@@ -105,6 +105,18 @@ export async function getPushTokenForLogin() {
   }
 }
 
+// Android 13+ hides notifications until allowed. Used on the pending screen, where nobody is logged
+// in yet, so the approval push can be shown.
+export async function requestNotificationPermission() {
+  try {
+    await ensureAndroidChannel();
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== "granted") await Notifications.requestPermissionsAsync();
+  } catch {
+    // the pending screen works without notifications
+  }
+}
+
 function saveDevice(token) {
   return savePushDevice({
     fcmToken: token,

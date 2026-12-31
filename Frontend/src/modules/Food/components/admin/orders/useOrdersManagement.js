@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react"
 import { exportToCSV, exportToExcel, exportToPDF, exportToJSON } from "./ordersExportUtils"
 import { getCachedSettings, loadBusinessSettings } from "@food/utils/businessSettings"
+import { buildInvoiceCharges } from "./invoiceCharges"
 const debugError = () => {}
 
 
@@ -306,43 +307,8 @@ export function useOrdersManagement(orders, statusKey, title) {
       const logoDataUrl = await imageUrlToDataUrl(logoUrl)
 
       const items = Array.isArray(order.items) ? order.items : []
-      const itemsSubtotal = items.reduce((sum, item) => {
-        const qty = toNumber(item?.quantity || 1)
-        const unitPrice = toNumber(item?.price)
-        return sum + (qty * unitPrice)
-      }, 0)
-      const subtotal = itemsSubtotal > 0
-        ? itemsSubtotal
-        : toNumber(
-            order.totalItemAmount ??
-            order.subtotal ??
-            order.pricing?.subtotal ??
-            order.totalAmount
-          )
-      const deliveryFee = toNumber(
-        order.deliveryCharge ??
-        order.deliveryFee ??
-        order.pricing?.deliveryFee ??
-        order.delivery?.fee
-      )
-      const taxAmount = toNumber(
-        order.vatTax ??
-        order.taxAmount ??
-        order.tax ??
-        order.pricing?.tax
-      )
-      const discountAmount = toNumber(
-        order.couponDiscount ??
-        order.itemDiscount ??
-        order.discountAmount ??
-        order.pricing?.discount
-      )
-      const computedTotal = subtotal + deliveryFee + taxAmount - discountAmount
-      const totalAmount = toNumber(
-        order.totalAmount ??
-        order.pricing?.total ??
-        computedTotal
-      )
+      const charges = buildInvoiceCharges(order)
+      const totalAmount = charges[charges.length - 1].amount
       const paymentType = order.paymentType || order.payment?.method || order.paymentMethod || "N/A"
       const deliveryPartnerName = formatDisplayText(
         order.deliveryPartnerName ||
@@ -536,39 +502,46 @@ export function useOrdersManagement(orders, statusKey, title) {
       })
 
       const summaryStartY = (doc.lastAutoTable?.finalY || 130) + 10
-      doc.setDrawColor(226, 232, 240)
-      doc.setFillColor(248, 250, 252)
-      doc.roundedRect(pageWidth - 92, summaryStartY - 5, 78, 35, 2, 2, "FD")
+      const summaryWidth = 98
       autoTable(doc, {
         startY: summaryStartY,
-        body: [
-          ["Subtotal", formatMoney(subtotal)],
-          ["Delivery Fee", formatMoney(deliveryFee)],
-          ["Tax", formatMoney(taxAmount)],
-          ["Discount", `- ${formatMoney(discountAmount)}`],
-          ["Grand Total", formatMoney(totalAmount)],
-        ],
+        body: charges.map(({ label, amount, type }) => [
+          label,
+          type === "discount" && amount > 0 ? `- ${formatMoney(amount)}` : formatMoney(amount),
+        ]),
         theme: "plain",
+        pageBreak: "avoid",
+        tableLineColor: [226, 232, 240],
+        tableLineWidth: 0.3,
         styles: {
-          fontSize: 10,
+          fontSize: 9.5,
           textColor: [30, 41, 59],
-          cellPadding: 1.8,
+          fillColor: [248, 250, 252],
+          cellPadding: { top: 1.8, right: 4, bottom: 1.8, left: 4 },
         },
         columnStyles: {
-          0: { cellWidth: 34, fontStyle: "bold" },
+          0: { cellWidth: 58 },
           1: { cellWidth: 40, halign: "right" },
         },
-        margin: { left: pageWidth - 88 },
+        margin: { left: pageWidth - 14 - summaryWidth, right: 14 },
         didParseCell: (hookData) => {
-          if (hookData.row.index === 4) {
+          const { type, amount } = charges[hookData.row.index]
+          if (type === "subtotal") hookData.cell.styles.fontStyle = "bold"
+          if (type === "discount" && amount > 0) hookData.cell.styles.textColor = [22, 163, 74]
+          if (type === "total") {
             hookData.cell.styles.fontStyle = "bold"
             hookData.cell.styles.fontSize = 11
             hookData.cell.styles.textColor = [15, 118, 110]
+            hookData.cell.styles.fillColor = [226, 242, 240]
           }
         },
       })
 
-      const footerY = Math.max((doc.lastAutoTable?.finalY || summaryStartY) + 18, 262)
+      let footerY = Math.max((doc.lastAutoTable?.finalY || summaryStartY) + 18, 262)
+      if (footerY > doc.internal.pageSize.getHeight() - 8) {
+        doc.addPage()
+        footerY = 20
+      }
       doc.setDrawColor(226, 232, 240)
       doc.line(14, footerY - 6, pageWidth - 14, footerY - 6)
       doc.setFontSize(9)

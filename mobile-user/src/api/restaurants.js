@@ -67,14 +67,15 @@ export function getAddonsByRestaurantId(id, config = {}) {
   return api.get(`/food/restaurant/restaurants/${String(id)}/addons`, { ...config });
 }
 
-// data: {allOffers, groupedByOffer}. The backend ignores params.
+// data: {allOffers, groupedByOffer}. Pass restaurantId to include that restaurant's promo codes.
 export function getPublicOffers(params = {}) {
   return api.get("/food/restaurant/offers", { params });
 }
 
 // Cart helper: adapts public offers into the coupon shape the Cart screen reads (data.coupons).
 export function getCouponsByItemIdPublic(restaurantId) {
-  return api.get("/food/restaurant/offers").then((res) => {
+  // restaurantId adds the restaurant's own promo codes to the list
+  return api.get("/food/restaurant/offers", { params: restaurantId ? { restaurantId } : {} }).then((res) => {
     const list = res?.data?.allOffers || res?.allOffers || [];
     const now = Date.now();
     const coupons = list

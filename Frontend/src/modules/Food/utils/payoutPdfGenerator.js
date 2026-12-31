@@ -1,5 +1,6 @@
 import jsPDF from "jspdf"
 import autoTable from "jspdf-autotable"
+import { getAppliedDeductions, getPayoutColumns } from "./payoutDeductions"
 
 /**
  * Generates an executive, beautifully styled PDF payout statement.
@@ -7,7 +8,7 @@ import autoTable from "jspdf-autotable"
  * Ensures responsive column widths, right-aligned amount fields, and a clean professional layout.
  */
 export const generatePayoutPDF = (pdfData = {}) => {
-  const doc = new jsPDF("p", "mm", "a4")
+  const doc = new jsPDF("l", "mm", "a4")
   const pageWidth = doc.internal.pageSize.getWidth()
   
   const restaurantName = pdfData.restaurant?.name || "All Restaurants (Including Banned)"
@@ -20,6 +21,9 @@ export const generatePayoutPDF = (pdfData = {}) => {
   const totalRevenue = pdfData.summary?.totalRevenue || 0
   const totalCommission = pdfData.summary?.totalCommission || 0
   const totalPayout = pdfData.summary?.totalPayout || 0
+
+  const columns = getPayoutColumns(pdfData.summary)
+  const totalDeductions = getAppliedDeductions(pdfData.summary).reduce((total, d) => total + d.amount, 0)
 
   const formatAmount = (num) => {
     const val = Number(num) || 0
@@ -65,14 +69,15 @@ export const generatePayoutPDF = (pdfData = {}) => {
 
   currentY += 30
 
-  // 3. FINANCIAL STAT SUMMARY CARDS (4 Columns)
-  const cardWidth = (pageWidth - 28 - 9) / 4
+  // 3. FINANCIAL STAT SUMMARY CARDS (5 Columns)
+  const cardWidth = (pageWidth - 28 - 12) / 5
   const cardHeight = 18
 
   const statCards = [
     { label: "TOTAL ORDERS", value: String(totalOrders), color: [241, 245, 249], textColor: [15, 23, 42] },
     { label: "GROSS REVENUE", value: formatAmount(totalRevenue), color: [241, 245, 249], textColor: [15, 23, 42] },
     { label: "COMMISSION", value: `-${formatAmount(totalCommission)}`, color: [254, 242, 242], textColor: [220, 38, 38] },
+    { label: "TAXES & DEDUCTIONS", value: `-${formatAmount(totalDeductions)}`, color: [254, 242, 242], textColor: [220, 38, 38] },
     { label: "NET PAYOUT", value: formatAmount(totalPayout), color: [236, 253, 245], textColor: [4, 120, 87] },
   ]
 
@@ -96,13 +101,17 @@ export const generatePayoutPDF = (pdfData = {}) => {
   currentY += 24
 
   // 4. ORDERS TABLE WITH AUTO TABLE
-  const tableHeaders = [["Sr", "Order ID", "Item Details", "Item Amount", "Payout Amount", "Delivered Date"]]
+  const tableHeaders = [["Sr", "Order ID", "Item Details", "Item Amount", ...columns.map((c) => c.label), "Payout Amount", "Delivered Date"]]
+  // Amounts in the table are in Rs.; the prefix is left out so every column fits
+  const formatCell = (num) => (Number(num) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const payoutColumnIndex = 4 + columns.length
   const tableRows = (pdfData.orders || []).map((o) => [
     o.srNo,
     o.orderId,
     o.itemName || "N/A",
-    formatAmount(o.itemAmount),
-    formatAmount(o.payoutAmount),
+    formatCell(o.itemAmount),
+    ...columns.map((c) => (Number(o[c.key]) > 0 ? `${c.sign > 0 ? "+" : "-"}${formatCell(o[c.key])}` : "-")),
+    formatCell(o.payoutAmount),
     o.dateTime ? new Date(o.dateTime).toLocaleDateString("en-IN", {
       day: "2-digit",
       month: "short",
@@ -121,7 +130,7 @@ export const generatePayoutPDF = (pdfData = {}) => {
       fontStyle: "bold",
       fontSize: 8.5,
       halign: "center",
-      cellPadding: 3
+      cellPadding: { vertical: 3, horizontal: 1.5 }
     },
     bodyStyles: {
       fontSize: 8,
@@ -132,9 +141,10 @@ export const generatePayoutPDF = (pdfData = {}) => {
       0: { halign: "center", cellWidth: 10 },
       1: { halign: "center", cellWidth: 26, fontStyle: "bold" },
       2: { halign: "left", cellWidth: "auto" },
-      3: { halign: "right", cellWidth: 32 },
-      4: { halign: "right", cellWidth: 32, fontStyle: "bold", textColor: [4, 120, 87] },
-      5: { halign: "center", cellWidth: 28 }
+      3: { halign: "right", cellWidth: 20 },
+      ...Object.fromEntries(columns.map((c, i) => [4 + i, { halign: "right", cellWidth: c.label.includes("Commission") ? 23 : 19 }])),
+      [payoutColumnIndex]: { halign: "right", cellWidth: 22, fontStyle: "bold", textColor: [4, 120, 87] },
+      [payoutColumnIndex + 1]: { halign: "center", cellWidth: 24 }
     },
     alternateRowStyles: {
       fillColor: [248, 250, 252]

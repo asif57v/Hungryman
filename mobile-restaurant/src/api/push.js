@@ -1,6 +1,6 @@
 // FCM token endpoints for the RESTAURANT owner type (from the JWT role). Web:
-// restaurantAPI.saveFcmToken/savePushDevice/removePushDevice/removeFcmToken and
-// notificationAPI.sendTestNotification(contextModule "restaurant"). lib/push.js drives these.
+// restaurantAPI.saveFcmToken/savePushDevice/removePushDevice/removeFcmToken.
+// lib/push.js drives these.
 import { api } from "./client";
 
 const SAVE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -46,9 +46,4 @@ export function removePushDevice(payload = {}) {
 export function removeFcmToken(token, platform = "mobile") {
   if (!token) return Promise.reject(new Error("FCM token is required"));
   return api.delete("/fcm-tokens/remove", { params: { platform }, data: { token: String(token), platform } });
-}
-
-// POST /fcm-tokens/test {platform, channel:"fcm"|"voip"} (ExploreMore "test notification").
-export function sendTestNotification(platform = "mobile", channel = "fcm") {
-  return api.post("/fcm-tokens/test", { platform, channel });
 }

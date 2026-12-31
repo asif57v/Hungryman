@@ -121,6 +121,28 @@ export const getDeliveryPartnerWalletEnhanced = async (deliveryPartnerId) => {
 };
 
 /**
+ * Tells admins about rider money: a push (reaches them with the panel closed) and a live event for
+ * open panels. Never throws: the request or deposit it reports is already saved.
+ */
+async function tellAdmins({ title, message, path, type, category, pushData, data }) {
+    try {
+        const { notifyAdminsSafely } = await import('../../../../core/notifications/firebase.service.js');
+        void notifyAdminsSafely({ title, body: message, data: { ...pushData, link: path } });
+    } catch (pushErr) {
+        console.error(`Failed to push "${title}" to admins:`, pushErr);
+    }
+
+    try {
+        const { getIO } = await import('../../../../config/socket.js');
+        const io = getIO();
+        io.to('admin').emit('admin_notification', { type, category, title, message, data, path, createdAt: new Date() });
+        io.to('admin').emit('sidebar_badges_update');
+    } catch (socketErr) {
+        console.error(`Failed to emit "${title}" to the admin panel:`, socketErr);
+    }
+}
+
+/**
  * Submits a new withdrawal request for a delivery partner.
  */
 export const requestDeliveryWithdrawal = async (deliveryPartnerId, payload) => {
@@ -144,7 +166,7 @@ export const requestDeliveryWithdrawal = async (deliveryPartnerId, payload) => {
     try {
         // The balance check and the insert happen under the rider's payout lock, so two
         // simultaneous requests can never both pass the check and over-withdraw.
-        return await withPayoutLock('deliveryBoy', deliveryPartnerId, async (session) => {
+        const withdrawal = await withPayoutLock('deliveryBoy', deliveryPartnerId, async (session) => {
             const balances = await getRiderBalances(deliveryPartnerId);
             if (ltMoney(amount, minimum)) {
                 throw new ValidationError(`Minimum withdrawal amount is ₹${minimum}`);
@@ -177,6 +199,19 @@ export const requestDeliveryWithdrawal = async (deliveryPartnerId, payload) => {
             }], sessionOpts(session));
             return created;
         });
+
+        // Only for a new request: a replayed one returns above or from the catch below.
+        await tellAdmins({
+            title: 'Driver Withdrawal Request',
+            message: `${partner.name || 'Delivery Partner'} requested a withdrawal of ₹${amount}. Phone: ${partner.phone || 'N/A'}.`,
+            path: '/admin/food/delivery-withdrawal',
+            type: 'withdrawal',
+            category: 'delivery_withdrawal',
+            pushData: { type: 'delivery_withdrawal', withdrawalId: String(withdrawal._id) },
+            // No bank details here: the page loads them.
+            data: { _id: withdrawal._id, amount, status: withdrawal.status }
+        });
+        return withdrawal;
     } catch (err) {
         if (err?.code === 11000 && key) {
             const existing = await FoodDeliveryWithdrawal.findOne({ deliveryPartnerId, idempotencyKey: key }).lean();
@@ -268,24 +303,16 @@ export const recordRiderCashDeposit = async ({ deliveryPartnerId, amount, orderI
         });
         await markIntent();
 
-        // Notify admin panel in real-time
-        try {
-            const { getIO } = await import('../../../../config/socket.js');
-            const io = getIO();
-            const partner = await FoodDeliveryPartner.findById(deliveryPartnerId).select('name phone').lean();
-            io.to('admin').emit('admin_notification', {
-                type: 'deposit',
-                category: 'cash_limit_settlement',
-                title: 'Cash Limit Deposit Received',
-                message: `${partner?.name || 'Delivery Partner'} deposited ₹${amount} via ${method || 'Razorpay'}. Phone: ${partner?.phone || 'N/A'}.`,
-                data: deposit,
-                path: '/admin/food/cash-limit-settlement',
-                createdAt: new Date()
-            });
-            io.to('admin').emit('sidebar_badges_update');
-        } catch (socketErr) {
-            console.error('Failed to emit deposit socket event to admin:', socketErr);
-        }
+        const partner = await FoodDeliveryPartner.findById(deliveryPartnerId).select('name phone').lean().catch(() => null);
+        await tellAdmins({
+            title: 'Cash Limit Deposit Received',
+            message: `${partner?.name || 'Delivery Partner'} deposited ₹${amount} via ${method || 'Razorpay'}. Phone: ${partner?.phone || 'N/A'}.`,
+            path: '/admin/food/cash-limit-settlement',
+            type: 'deposit',
+            category: 'cash_limit_settlement',
+            pushData: { type: 'cash_deposit', depositId: String(deposit._id) },
+            data: deposit
+        });
 
         return { deposit, created: true };
     } catch (err) {

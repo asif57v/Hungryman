@@ -51,6 +51,8 @@ export default function AdminLayout() {
           duration: 6000,
         });
       }
+      // Lets an open page refresh its own list
+      window.dispatchEvent(new CustomEvent("admin_notification", { detail: payload }));
       // Trigger notifications and badges update
       window.dispatchEvent(new Event("adminNotificationsUpdated"));
       window.dispatchEvent(new Event("sidebar_badges_update"));

@@ -1,7 +1,12 @@
 import mongoose from 'mongoose';
 import { FoodOrder } from '../../orders/models/order.model.js';
+import { FoodTransaction } from '../../orders/models/foodTransaction.model.js';
+import { splitOrderEarnings } from '../../orders/services/orderEarnings.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
+import { FoodDeliveryCashDeposit } from '../../delivery/models/foodDeliveryCashDeposit.model.js';
+import { getCashExposureForPartners } from '../../delivery/services/cashLimitPolicy.service.js';
+import { addMoney } from '../../../../utils/money.js';
 import { FoodUser } from '../../../../core/users/user.model.js';
 
 export async function getDailySalesData(targetDateStr) {
@@ -45,9 +50,37 @@ export async function getDailySalesData(targetDateStr) {
     .sort({ 'deliveryState.deliveredAt': -1, updatedAt: -1, createdAt: -1 })
     .lean();
 
+  // The restaurant's share recorded in the ledger, same source as the Transaction Report.
+  const ledgerRows = await FoodTransaction.find({ orderId: { $in: rawOrders.map((o) => o._id) } })
+    .select('orderId amounts.restaurantShare')
+    .lean();
+  const ledgerShares = new Map(ledgerRows.map((t) => [String(t.orderId), t.amounts?.restaurantShare ?? null]));
+
   const foodOrders = [];
   const riderMap = {};
   const restaurantMap = {};
+
+  const riderEntry = (partnerId, partner) => {
+    if (!riderMap[partnerId]) {
+      riderMap[partnerId] = {
+        partnerId,
+        name: partner?.name || 'Rider',
+        phone: partner?.phone || '',
+        vehicleType: partner?.vehicleType || 'Bike',
+        foodOrdersCount: 0,
+        totalOrdersCount: 0,
+        foodEarnings: 0,
+        totalEarnings: 0,
+        codCashCollected: 0,
+        cashDeposited: 0,
+        cashInHand: 0,
+        onlinePaymentsHandled: 0,
+        qrPaymentsCollected: 0,
+        ordersList: []
+      };
+    }
+    return riderMap[partnerId];
+  };
 
   rawOrders.forEach((order) => {
     const pricing = order.pricing || {};
@@ -58,7 +91,7 @@ export async function getDailySalesData(targetDateStr) {
     const handlingFee = Number(pricing.handlingFee || 0);
     const deliveryFee = Number(pricing.deliveryFee || 0);
     const platformFee = Number(pricing.platformFee || 0);
-    const tax = Number(pricing.tax || pricing.gstAmount || pricing.gst || pricing.gstOnItem || 0);
+    const tax = Number(pricing.tax || pricing.gstAmount || pricing.gst || 0);
     const discount = Number(pricing.discount || 0);
 
     const computedTotal = Number(
@@ -69,12 +102,12 @@ export async function getDailySalesData(targetDateStr) {
       : Math.max(0, subtotal + packagingFee + handlingFee + deliveryFee + platformFee + tax - discount);
 
     const commission = Number(pricing.restaurantCommission || 0);
-    const riderEarning = Number(order.riderEarning || 0);
 
-    // Earnings distribution
-    const storeEarned = Math.max(0, subtotal + packagingFee - commission);
-    const deliveryMargin = Math.max(0, deliveryFee - riderEarning);
-    const adminEarned = Math.max(0, commission + platformFee + tax + deliveryMargin);
+    // Who gets what; GST is owed to the government, so it is not admin earning.
+    const earnings = splitOrderEarnings(order, ledgerShares.get(String(order._id)) ?? null);
+    const storeEarned = earnings.restaurantShare;
+    const adminEarned = earnings.adminEarning;
+    const riderEarning = earnings.riderShare;
 
     // Payment classification
     const paymentMethodRaw = String(payment.method || '').toLowerCase();
@@ -151,7 +184,10 @@ export async function getDailySalesData(targetDateStr) {
       shares: {
         storeEarned,
         adminEarned,
-        riderEarned: riderEarning
+        riderEarned: riderEarning,
+        couponCost: earnings.couponCost,
+        taxes: earnings.taxes.total,
+        paymentGatewayFee: earnings.paymentGatewayFee
       },
       payment: {
         method: payment.method || 'cash',
@@ -197,23 +233,7 @@ export async function getDailySalesData(targetDateStr) {
 
     // Aggregate Delivery Partner
     if (partnerId) {
-      if (!riderMap[partnerId]) {
-        riderMap[partnerId] = {
-          partnerId,
-          name: deliveryPartner.name || 'Rider',
-          phone: deliveryPartner.phone || '',
-          vehicleType: deliveryPartner.vehicleType || 'Bike',
-          foodOrdersCount: 0,
-          totalOrdersCount: 0,
-          foodEarnings: 0,
-          totalEarnings: 0,
-          codCashCollected: 0,
-          onlinePaymentsHandled: 0,
-          qrPaymentsCollected: 0,
-          ordersList: []
-        };
-      }
-      const rider = riderMap[partnerId];
+      const rider = riderEntry(partnerId, deliveryPartner);
       rider.totalOrdersCount += 1;
       rider.totalEarnings += riderEarning;
       rider.foodOrdersCount += 1;
@@ -244,6 +264,32 @@ export async function getDailySalesData(targetDateStr) {
     }
   });
 
+  // Cash riders handed over on this date (paid from their app or recorded by an admin). A rider who
+  // only deposited, without delivering that day, is listed too.
+  const [deposits, cashRiderIds] = await Promise.all([
+    FoodDeliveryCashDeposit.find({ status: 'Completed', createdAt: { $gte: startOfDay, $lte: endOfDay } })
+      .select('deliveryPartnerId amount')
+      .populate('deliveryPartnerId', 'name phone vehicleType')
+      .lean(),
+    FoodOrder.distinct('dispatch.deliveryPartnerId', { orderStatus: 'delivered', 'payment.method': 'cash' })
+  ]);
+  let totalCashDeposited = 0;
+  deposits.forEach((deposit) => {
+    totalCashDeposited = addMoney(totalCashDeposited, deposit.amount);
+    const partner = deposit.deliveryPartnerId;
+    if (!partner?._id) return;
+    const rider = riderEntry(String(partner._id), partner);
+    rider.cashDeposited = addMoney(rider.cashDeposited, deposit.amount);
+  });
+
+  // Cash each rider still holds right now, over all dates: the figure the cash limit uses.
+  const exposure = await getCashExposureForPartners([...cashRiderIds.filter(Boolean), ...Object.keys(riderMap)]);
+  let totalCashInHand = 0;
+  exposure.forEach(({ cashInHand }, partnerId) => {
+    totalCashInHand = addMoney(totalCashInHand, cashInHand);
+    if (riderMap[partnerId]) riderMap[partnerId].cashInHand = cashInHand;
+  });
+
   // Calculate summaries
   const buildSummary = (orders) => {
     const summary = orders.reduce(
@@ -260,6 +306,8 @@ export async function getDailySalesData(targetDateStr) {
         acc.totalStoreEarned += o.shares.storeEarned;
         acc.totalAdminEarned += o.shares.adminEarned;
         acc.totalRiderEarned += o.shares.riderEarned;
+        acc.totalTaxes += o.shares.taxes;
+        acc.totalGatewayFee += o.shares.paymentGatewayFee;
         if (o.payment.isCod) {
           acc.totalCodCollected += o.pricing.totalPaid;
         } else {
@@ -280,6 +328,8 @@ export async function getDailySalesData(targetDateStr) {
         totalStoreEarned: 0,
         totalAdminEarned: 0,
         totalRiderEarned: 0,
+        totalTaxes: 0,
+        totalGatewayFee: 0,
         totalCodCollected: 0,
         totalOnlinePaid: 0
       }
@@ -305,7 +355,11 @@ export async function getDailySalesData(targetDateStr) {
     totalStoreEarned: foodSummary.totalStoreEarned,
     totalAdminEarned: foodSummary.totalAdminEarned,
     totalRiderEarned: foodSummary.totalRiderEarned,
+    totalTaxes: foodSummary.totalTaxes,
+    totalGatewayFee: foodSummary.totalGatewayFee,
     totalCodCollected: foodSummary.totalCodCollected,
+    totalCashDeposited,
+    totalCashInHand,
     totalOnlinePaid: foodSummary.totalOnlinePaid,
     avgDeliveryTimeMinutes: foodSummary.avgDeliveryTimeMinutes
   };

@@ -5,6 +5,20 @@ export const CATEGORY_APPROVAL_STATUSES = ['pending', 'approved', 'rejected'];
 export const CATEGORY_FOOD_TYPE_SCOPES = ['Veg', 'Non-Veg', 'Both'];
 export const GLOBAL_CATEGORY_FILTER = [{ restaurantId: { $exists: false } }, { restaurantId: null }];
 
+/**
+ * A restaurant's own (private) category needs no approval. Only an admin rejection blocks it: once
+ * rejected, an edit makes it "pending" with rejectedAt kept, until an admin approves it again.
+ * Pending without rejectedAt = created before this rule, so it is usable too.
+ */
+export const OWN_USABLE_CATEGORY_FILTER = [
+    { approvalStatus: 'approved' },
+    { approvalStatus: 'pending', rejectedAt: null },
+    { approvalStatus: { $exists: false } }
+];
+
+export const isOwnCategoryUsable = (category = {}) =>
+    category.approvalStatus !== 'rejected' && !(category.approvalStatus === 'pending' && category.rejectedAt);
+
 export const toObjectId = (value) => new mongoose.Types.ObjectId(String(value));
 
 export const normalizeCategoryApprovalStatus = (value, fallback = 'pending') => {
@@ -121,6 +135,14 @@ export const backfillLegacyCategoryWorkflow = async (categories = []) => {
             if (approvalStatus === 'pending' && !category?.requestedAt) {
                 next.requestedAt = category?.updatedAt || category?.createdAt || new Date();
             }
+        }
+
+        // Private categories need no approval: settle ones left "pending" from before that rule.
+        const status = next.approvalStatus || currentApprovalStatus;
+        if (hasRestaurantOwner && status === 'pending' && !category?.rejectedAt) {
+            next.approvalStatus = 'approved';
+            next.isApproved = true;
+            next.approvedAt = new Date();
         }
 
         if (!CATEGORY_FOOD_TYPE_SCOPES.includes(currentFoodTypeScope)) {

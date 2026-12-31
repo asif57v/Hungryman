@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CategoryThumb, FilterSheet, ItemDetailSheet, MenuCategoriesSheet, MenuOptionsSheet, OffersSheet, ShareModal } from "../../components/restaurant/RestaurantSheets";
 import DishCard from "../../components/restaurant/DishCard";
 import { MenuFab } from "../../components/restaurant/MenuFab";
-import { MenuScanAnimation, RestaurantDetailSkeleton } from "../../components/restaurant/Skeletons";
+import { RestaurantDetailSkeleton } from "../../components/restaurant/Skeletons";
 import AddToCartAnimation from "../../components/shell/AddToCartAnimation";
 import { Button, Screen, Text, inputFont, toast } from "../../components/ui";
 import { API_BASE_URL } from "../../config";
@@ -110,7 +110,6 @@ function RestaurantDetailsContent() {
   const { restaurant: loadedRestaurant, loadingRestaurant, restaurantError, loadingMenuItems, menuUnavailable, menuVersion } =
     useRestaurantDetails({ slug, zoneId, userLocation, targetDishId });
 
-  const [showScanAnimation, setShowScanAnimation] = useState(true);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
@@ -699,7 +698,6 @@ function RestaurantDetailsContent() {
     return (
       <Screen background={pageBg}>
         <RestaurantDetailSkeleton />
-        {showScanAnimation ? <MenuScanAnimation duration={2200} onComplete={() => setShowScanAnimation(false)} /> : null}
       </Screen>
     );
   }
@@ -1201,9 +1199,8 @@ function RestaurantDetailsContent() {
         onCopy={copyShareLink}
       />
 
-      {!showScanAnimation ? <MenuFab itemCount={itemCount} onPress={() => setShowMenuSheet(true)} /> : null}
-      {!showScanAnimation ? <AddToCartAnimation bottomOffset={80} linkTo="/cart" /> : null}
-      {showScanAnimation ? <MenuScanAnimation duration={2200} onComplete={() => setShowScanAnimation(false)} /> : null}
+      <MenuFab itemCount={itemCount} onPress={() => setShowMenuSheet(true)} />
+      <AddToCartAnimation bottomOffset={80} linkTo="/cart" />
     </Screen>
   );
 }

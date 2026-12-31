@@ -1,8 +1,11 @@
 import mongoose from 'mongoose';
+import { notifyAdminsOfApprovalRequest } from './approvalNotify.service.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { FoodItem } from '../../admin/models/food.model.js';
 import { FoodCategory } from '../../admin/models/category.model.js';
 import { FoodRestaurant } from '../models/restaurant.model.js';
+import { FoodRestaurantOutletTimings } from '../models/outletTimings.model.js';
+import { resolveOutletTimings } from './outletTimings.service.js';
 import { resolveStoredUploadPath, uploadFoodImage } from '../../../../services/upload.service.js';
 import {
     extractRawFoodVariants,
@@ -11,6 +14,8 @@ import {
     normalizeFoodVariantsInput
 } from '../../admin/services/foodVariant.service.js';
 import {
+    isOwnCategoryUsable,
+    OWN_USABLE_CATEGORY_FILTER,
     backfillLegacyCategoryWorkflow,
     categoryAllowsFoodType,
     GLOBAL_CATEGORY_FILTER
@@ -166,7 +171,7 @@ const getRestaurantContext = async (restaurantId) => {
 
 const getAccessibleCategoryFilter = (context) => ({
     $or: [
-        { restaurantId: context.restaurantId, $or: APPROVED_CATEGORY_FILTER },
+        { restaurantId: context.restaurantId, $or: OWN_USABLE_CATEGORY_FILTER },
         {
             $and: [
                 { $or: GLOBAL_CATEGORY_FILTER },
@@ -237,7 +242,7 @@ const resolveCategoryForRestaurant = async (context, body = {}) => {
 
     await backfillLegacyCategoryWorkflow([category]);
 
-    if (String(category.approvalStatus || '') !== 'approved') {
+    if (category.restaurantId ? !isOwnCategoryUsable(category) : String(category.approvalStatus || '') !== 'approved') {
         throw new ValidationError('This category is awaiting admin approval');
     }
     if (context.pureVegRestaurant && String(category.foodTypeScope || '') === 'Non-Veg') {
@@ -292,21 +297,12 @@ export async function createRestaurantFood(restaurantId, body = {}) {
         requestedAt: new Date()
     });
 
-    try {
-        const { notifyAdminsSafely } = await import('../../../../core/notifications/firebase.service.js');
-        void notifyAdminsSafely({
-            title: 'New Product Approval Request ðŸ”',
-            body: `Restaurant has submitted a new item "${doc.name}" for approval.`,
-            data: {
-                type: 'approval_request',
-                subType: 'food',
-                id: String(doc._id)
-            }
-        });
-    } catch (e) {
-        // eslint-disable-next-line no-console
-        console.error('Failed to notify admins of new food approval request:', e);
-    }
+    void notifyAdminsOfApprovalRequest({
+        restaurantId: doc.restaurantId,
+        title: 'New Food Approval Request',
+        describe: (restaurant) => `${restaurant} added a new item "${doc.name}".`,
+        data: { subType: 'food', id: String(doc._id) }
+    });
 
     return doc.toObject();
 }
@@ -359,7 +355,10 @@ export async function updateRestaurantFood(restaurantId, foodId, body = {}) {
     }
 
     const approvalRequiredKeys = ['name', 'description', 'price', 'variants', 'image', 'priceOnOtherPlatforms', 'otherPlatformGst', 'foodType', 'categoryId', 'categoryName'];
-    const shouldResubmitForApproval = Object.keys(update).some(key => approvalRequiredKeys.includes(key));
+    // An item an admin already approved stays approved when edited; only pending/rejected ones go (back) for review.
+    const alreadyApproved = (existing.approvalStatus || 'approved') === 'approved';
+    const shouldResubmitForApproval =
+        !alreadyApproved && Object.keys(update).some(key => approvalRequiredKeys.includes(key));
 
     if (shouldResubmitForApproval) {
         update.approvalStatus = 'pending';
@@ -376,20 +375,12 @@ export async function updateRestaurantFood(restaurantId, foodId, body = {}) {
     ).lean();
 
     if (updated && shouldResubmitForApproval) {
-        try {
-            const { notifyAdminsSafely } = await import('../../../../core/notifications/firebase.service.js');
-            void notifyAdminsSafely({
-                title: 'Updated Product Approval Request',
-                body: `Restaurant has updated and resubmitted "${updated.name}" for approval.`,
-                data: {
-                    type: 'approval_request',
-                    subType: 'food',
-                    id: String(updated._id)
-                }
-            });
-        } catch (e) {
-            console.error('Failed to notify admins of resubmitted food approval request:', e);
-        }
+        void notifyAdminsOfApprovalRequest({
+            restaurantId: updated.restaurantId,
+            title: 'Updated Food Approval Request',
+            describe: (restaurant) => `${restaurant} updated "${updated.name}" and sent it for approval.`,
+            data: { subType: 'food', id: String(updated._id) }
+        });
     }
 
     return updated;
@@ -452,20 +443,12 @@ export async function bulkCreateFood(restaurantId, items = []) {
 
     if (processedItems.length > 0) {
         const docs = await FoodItem.insertMany(processedItems);
-        try {
-            const { notifyAdminsSafely } = await import('../../../../core/notifications/firebase.service.js');
-            void notifyAdminsSafely({
-                title: 'Bulk Products Approval Request 📦',
-                body: `Restaurant has uploaded ${docs.length} items for approval.`,
-                data: {
-                    type: 'approval_request',
-                    subType: 'food_bulk',
-                    count: String(docs.length)
-                }
-            });
-        } catch (e) {
-            console.error('Failed to notify admins of bulk food approval request:', e);
-        }
+        void notifyAdminsOfApprovalRequest({
+            restaurantId: docs[0]?.restaurantId,
+            title: 'Bulk Food Approval Request',
+            describe: (restaurant) => `${restaurant} uploaded ${docs.length} items for approval.`,
+            data: { subType: 'food_bulk', count: String(docs.length) }
+        });
     }
 
     return results;
@@ -606,11 +589,28 @@ export async function listPublicApprovedFoods(query = {}) {
     );
     const restaurants = restaurantIds.length
         ? await FoodRestaurant.find({ _id: { $in: restaurantIds } })
-            .select('restaurantName')
+            .select('restaurantName isAcceptingOrders openDays openingTime closingTime')
             .lean()
         : [];
     const restaurantMap = new Map(
         restaurants.map((r) => [String(r._id), r.restaurantName])
+    );
+    // Opening hours rather than an open/closed flag: this response is cached, so the app works out
+    // the current state itself.
+    const timingDocs = restaurantIds.length
+        ? await FoodRestaurantOutletTimings.find({ restaurantId: { $in: restaurantIds } })
+            .select('restaurantId timings')
+            .lean()
+        : [];
+    const timingMap = new Map(timingDocs.map((t) => [String(t.restaurantId), t]));
+    const hoursMap = new Map(
+        restaurants.map((r) => [
+            String(r._id),
+            {
+                isAcceptingOrders: r.isAcceptingOrders !== false,
+                outletTimings: resolveOutletTimings(timingMap.get(String(r._id)), r)
+            }
+        ])
     );
 
     const foods = list.map((f) => ({
@@ -618,6 +618,7 @@ export async function listPublicApprovedFoods(query = {}) {
         _id: f._id,
         restaurantId: f.restaurantId,
         restaurantName: restaurantMap.get(String(f.restaurantId)) || '',
+        restaurantHours: hoursMap.get(String(f.restaurantId)) || null,
         categoryId: f.categoryId || null,
         categoryName: f.categoryName || '',
         name: f.name,

@@ -16,15 +16,36 @@ import { round2, gtMoney } from '../../../../utils/money.js';
  * screen must show the same number, so both read it from there. Orders without a finance record
  * (very old data) fall back to subtotal + packaging - commission.
  */
-async function getRestaurantShareMap(orderIds) {
+async function getFinanceMap(orderIds) {
     if (!orderIds.length) return new Map();
-    const rows = await FoodTransaction.find({ orderId: { $in: orderIds } }).select('orderId amounts.restaurantShare').lean();
-    return new Map(rows.map((r) => [String(r.orderId), Number(r.amounts?.restaurantShare)]));
+    const rows = await FoodTransaction.find({ orderId: { $in: orderIds } }).select('orderId amounts').lean();
+    return new Map(rows.map((r) => [String(r.orderId), r.amounts || {}]));
 }
 
-function payoutOf(shareMap, order, subtotal, packagingFee, commission) {
-    const share = shareMap.get(String(order._id));
+function payoutOf(financeMap, order, subtotal, packagingFee, commission) {
+    const share = Number(financeMap.get(String(order._id))?.restaurantShare);
     return Number.isFinite(share) ? share : Math.max(0, (subtotal + packagingFee) - commission);
+}
+
+/** Charges taken out of the payout besides commission; all 0 when the order has no finance record. */
+function deductionsOf(financeMap, order) {
+    const amounts = financeMap.get(String(order._id));
+    return {
+        gstOnItem: Number(amounts?.gstOnItem || 0),
+        gstOnCommission: Number(amounts?.gstOnCommission || 0),
+        tcs: Number(amounts?.tcs || 0),
+        paymentGatewayFee: Number(amounts?.paymentGatewayFee || 0),
+        promoDiscount: amounts ? Number(order.pricing?.restaurantFundedDiscount || 0) : 0
+    };
+}
+
+const sumOf = (rows, key) => round2(rows.reduce((total, row) => total + row[key], 0));
+
+/** Current balance of one restaurant, or of all of them together: the same figure Settle Now accepts. */
+async function getCurrentBalance(restaurantId) {
+    const ids = restaurantId ? [restaurantId] : await FoodRestaurant.distinct('_id');
+    const balances = await Promise.all(ids.map((id) => getRestaurantBalances(id)));
+    return round2(balances.reduce((total, balance) => total + balance.available, 0));
 }
 
 /**
@@ -33,7 +54,7 @@ function payoutOf(shareMap, order, subtotal, packagingFee, commission) {
  * 1. Filter by deliveryState.deliveredAt for date filtering
  * 2. Only include orderStatus = 'delivered' for payout math
  * 3. totalPaid = sum of ALL approved withdrawals for that restaurant (unfiltered by date)
- * 4. totalRemaining = totalPayout - totalPaid + totalAdjustments
+ * 4. totalRemaining = the restaurant's current balance (what can be settled now), unfiltered by date
  * 5. Includes all restaurants (active, approved, banned, inactive).
  */
 export async function getPayoutSummary(query = {}) {
@@ -99,14 +120,19 @@ export async function getPayoutSummary(query = {}) {
         {
             $group: {
                 _id: null,
+                gstOnItem: { $sum: { $first: '$tx.amounts.gstOnItem' } },
+                gstOnCommission: { $sum: { $first: '$tx.amounts.gstOnCommission' } },
+                tcs: { $sum: { $first: '$tx.amounts.tcs' } },
+                paymentGatewayFee: { $sum: { $first: '$tx.amounts.paymentGatewayFee' } },
+                promoDiscount: { $sum: { $cond: [{ $gt: [{ $size: '$tx' }, 0] }, { $ifNull: ['$pricing.restaurantFundedDiscount', 0] }, 0] } },
                 total: {
                     $sum: {
                         $let: {
                             vars: { t: { $arrayElemAt: ['$tx', 0] } },
                             in: {
                                 $cond: [
-                                    { $ne: [{ $type: '$t.amounts.restaurantShare' }, 'missing'] },
-                                    '$t.amounts.restaurantShare',
+                                    { $ne: [{ $type: '$$t.amounts.restaurantShare' }, 'missing'] },
+                                    '$$t.amounts.restaurantShare',
                                     {
                                         $max: [0, {
                                             $subtract: [
@@ -154,7 +180,7 @@ export async function getPayoutSummary(query = {}) {
     ]);
     const totalAdjustments = Math.round((adjAgg[0]?.total || 0) * 100) / 100;
 
-    const totalRemaining = Math.max(0, Math.round((totalPayout - totalPaid + totalAdjustments) * 100) / 100);
+    const totalRemaining = await getCurrentBalance(withdrawalFilter.restaurantId);
 
     return {
         totalRevenue,
@@ -163,6 +189,12 @@ export async function getPayoutSummary(query = {}) {
         totalGst,
         totalDeliveryFee,
         totalPlatformFee,
+        totalPackagingFee: round2(totalPackagingFee),
+        totalGstOnItem: round2(payoutAgg[0]?.gstOnItem || 0),
+        totalGstOnCommission: round2(payoutAgg[0]?.gstOnCommission || 0),
+        totalTcs: round2(payoutAgg[0]?.tcs || 0),
+        totalPaymentGatewayFee: round2(payoutAgg[0]?.paymentGatewayFee || 0),
+        totalPromoDiscount: round2(payoutAgg[0]?.promoDiscount || 0),
         totalPaid,
         totalAdjustments,
         totalRemaining
@@ -209,7 +241,7 @@ export async function getPayoutOrders(query = {}) {
         FoodOrder.countDocuments(filter)
     ]);
 
-    const shareMap = await getRestaurantShareMap(orders.map((o) => o._id));
+    const financeMap = await getFinanceMap(orders.map((o) => o._id));
     const data = orders.map((o, idx) => {
         const items = Array.isArray(o.items) ? o.items : [];
         const itemName = items.map(it => it.name).filter(Boolean).join(', ') || 'N/A';
@@ -219,7 +251,7 @@ export async function getPayoutOrders(query = {}) {
         const gst = Number(o.pricing?.tax || o.pricing?.gstAmount || 0) + Number(o.pricing?.additionalChargesGst || 0);
         const deliveryFee = Number(o.pricing?.deliveryFee || 0);
         const platformFee = Number(o.pricing?.platformFee || 0);
-        const payoutAmount = payoutOf(shareMap, o, subtotal, packagingFee, commission);
+        const payoutAmount = payoutOf(financeMap, o, subtotal, packagingFee, commission);
 
         const deliveredAt = o.deliveryState?.deliveredAt || o.updatedAt || o.createdAt;
 
@@ -239,6 +271,8 @@ export async function getPayoutOrders(query = {}) {
             gst,
             deliveryFee,
             platformFee,
+            packagingFee,
+            ...deductionsOf(financeMap, o),
             payoutAmount,
             dateTime: deliveredAt
         };
@@ -293,7 +327,7 @@ export async function getPayoutPdfData(query = {}) {
         .sort({ 'deliveryState.deliveredAt': -1 })
         .lean();
 
-    const shareMap = await getRestaurantShareMap(orders.map((o) => o._id));
+    const financeMap = await getFinanceMap(orders.map((o) => o._id));
     let totalPayout = 0;
     let totalRevenue = 0;
     let totalCommission = 0;
@@ -305,7 +339,7 @@ export async function getPayoutPdfData(query = {}) {
         const packagingFee = Number(o.pricing?.packagingFee || 0);
         const commission = Number(o.pricing?.restaurantCommission || 0);
         const total = Number(o.pricing?.total || 0);
-        const payoutAmount = payoutOf(shareMap, o, subtotal, packagingFee, commission);
+        const payoutAmount = payoutOf(financeMap, o, subtotal, packagingFee, commission);
 
         totalPayout += payoutAmount;
         totalRevenue += total;
@@ -325,6 +359,8 @@ export async function getPayoutPdfData(query = {}) {
             isBanned,
             itemName,
             itemAmount: subtotal,
+            packagingFee,
+            ...deductionsOf(financeMap, o),
             payoutAmount,
             commission,
             dateTime: deliveredAt
@@ -354,8 +390,41 @@ export async function getPayoutPdfData(query = {}) {
             totalOrders: formattedOrders.length,
             totalRevenue: Math.round(totalRevenue * 100) / 100,
             totalCommission: Math.round(totalCommission * 100) / 100,
+            totalPackagingFee: sumOf(formattedOrders, 'packagingFee'),
+            totalGstOnItem: sumOf(formattedOrders, 'gstOnItem'),
+            totalGstOnCommission: sumOf(formattedOrders, 'gstOnCommission'),
+            totalTcs: sumOf(formattedOrders, 'tcs'),
+            totalPaymentGatewayFee: sumOf(formattedOrders, 'paymentGatewayFee'),
+            totalPromoDiscount: sumOf(formattedOrders, 'promoDiscount'),
             totalPayout: Math.round(totalPayout * 100) / 100
         }
+    };
+}
+
+const BANK_FIELDS = ['accountHolderName', 'accountNumber', 'ifscCode', 'accountType', 'upiId', 'upiQrImage'];
+
+/** What the admin needs to settle a payout: where to send the money and how much is available. */
+export async function getSettlementDetails(restaurantId) {
+    if (!restaurantId || !mongoose.Types.ObjectId.isValid(restaurantId)) {
+        throw new ValidationError('Valid restaurant ID is required');
+    }
+    const [restaurant, { available }] = await Promise.all([
+        FoodRestaurant.findById(restaurantId)
+            .select(['restaurantName', 'status', '+approvedSnapshot', ...BANK_FIELDS].join(' '))
+            .lean(),
+        getRestaurantBalances(restaurantId)
+    ]);
+    if (!restaurant) throw new ValidationError('Restaurant not found');
+
+    const snapshot = restaurant.status === 'pending' ? restaurant.approvedSnapshot : null;
+    return {
+        restaurantName: restaurant.restaurantName,
+        available,
+        bankDetails: Object.fromEntries(BANK_FIELDS.map((field) => [field, restaurant[field] || ''])),
+        // The restaurant changed these and an admin has not approved the change yet
+        bankChangePending: Boolean(snapshot) && BANK_FIELDS.some(
+            (field) => field in snapshot && (snapshot[field] || '') !== (restaurant[field] || '')
+        )
     };
 }
 

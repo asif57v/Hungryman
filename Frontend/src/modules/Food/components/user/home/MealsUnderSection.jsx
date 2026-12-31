@@ -6,6 +6,7 @@ import { getPublicFoods } from "@food/api";
 import OptimizedImage from "@food/components/OptimizedImage";
 import { useCart } from "@food/context/CartContext";
 import { isModuleAuthenticated } from "@food/utils/auth";
+import { getClosedMessage, isFoodRestaurantClosed } from "@food/utils/restaurantAvailability";
 
 export default function MealsUnderSection({ config, zoneId }) {
   const [foods, setFoods] = useState([]);
@@ -32,6 +33,12 @@ export default function MealsUnderSection({ config, zoneId }) {
     };
   }, [enabled, priceLimit, maxItems, zoneId]);
 
+  const blockIfClosed = (food) => {
+    if (!isFoodRestaurantClosed(food)) return false;
+    toast.error(getClosedMessage(food.restaurantName, food.restaurantHours));
+    return true;
+  };
+
   const handleAddToCart = (e, food) => {
     e.preventDefault();
     e.stopPropagation();
@@ -41,6 +48,8 @@ export default function MealsUnderSection({ config, zoneId }) {
       navigate('/user/auth/login', { state: { from: location.pathname } });
       return;
     }
+
+    if (blockIfClosed(food)) return;
 
     const itemToAdd = {
       id: food.id,
@@ -66,6 +75,7 @@ export default function MealsUnderSection({ config, zoneId }) {
   const handleIncrease = (e, food) => {
     e.preventDefault();
     e.stopPropagation();
+    if (blockIfClosed(food)) return;
     const cartItem = getCartItem(food.id);
     updateQuantity(food.id, (cartItem?.quantity || 0) + 1);
   };
@@ -92,12 +102,13 @@ export default function MealsUnderSection({ config, zoneId }) {
           const cartItem = getCartItem(food.id);
           const inCart = !!cartItem && cartItem.quantity > 0;
           const isVeg = food.foodType === 'Veg' || food.isVeg;
+          const closed = isFoodRestaurantClosed(food);
 
           return (
             <Link
               key={food.id}
               to={`/user/restaurants/${food.restaurantId}`}
-              className="shrink-0 w-36 sm:w-44 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-800 bg-white dark:bg-[#1a1a1a] shadow-sm hover:shadow-md transition-all group flex flex-col"
+              className={`shrink-0 w-36 sm:w-44 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-800 bg-white dark:bg-[#1a1a1a] shadow-sm hover:shadow-md transition-all group flex flex-col ${closed ? "grayscale opacity-75" : ""}`}
             >
               <div className="relative aspect-square bg-gray-100 dark:bg-gray-800 overflow-hidden">
                 {food.image ? (
@@ -113,7 +124,12 @@ export default function MealsUnderSection({ config, zoneId }) {
                 )}
 
                 {/* Popular Badge */}
-                {(food.isRecommended || food.isPopular) && (
+                {closed && (
+                  <span className="absolute top-2 left-2 z-10 bg-gray-900 text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                    Closed
+                  </span>
+                )}
+                {!closed && (food.isRecommended || food.isPopular) && (
                   <span className="absolute top-2 left-2 z-10 bg-white/95 dark:bg-[#1a1a1a]/95 text-emerald-600 dark:text-emerald-400 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full shadow-sm tracking-wide">
                     Popular
                   </span>

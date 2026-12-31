@@ -345,6 +345,8 @@ export const adminAPI = {
   /** Delivery partner join requests - uses /food/admin/delivery/* (new backend API) */
   getDeliveryPartnerJoinRequests: (params) =>
     adminClient.get("/food/admin/delivery/join-requests", { params }),
+  markDeliveryJoinRequestsSeen: (ids) =>
+    adminClient.post("/food/admin/delivery/join-requests/mark-seen", { ids }),
   /** List approved delivery partners (Deliveryman List page) */
   getDeliveryPartners: (params) =>
     adminClient.get("/food/admin/delivery/partners", { params }),
@@ -398,6 +400,8 @@ export const adminAPI = {
     adminClient.get("/food/admin/payouts/orders", { params }),
   getPayoutPdfData: (params = {}) =>
     adminClient.get("/food/admin/payouts/pdf", { params }),
+  getSettlementDetails: (restaurantId) =>
+    adminClient.get(`/food/admin/payouts/settlement-details/${restaurantId}`),
   markPayoutAsPaid: (body = {}) =>
     adminClient.post("/food/admin/payouts/mark-as-paid", body),
   /** Delivery boy wallets (stub until backend implements - returns empty so list still loads) */
@@ -818,7 +822,8 @@ export const restaurantAPI = {
   getPublicOffers: () => userClient.get("/food/restaurant/offers"),
   /** Backward-compat helper used by Cart: returns coupons array for an item by adapting public offers */
   getCouponsByItemIdPublic: (restaurantId, _itemId) =>
-    userClient.get("/food/restaurant/offers").then((res) => {
+    // restaurantId adds the restaurant's own promo codes to the list
+    userClient.get("/food/restaurant/offers", { params: restaurantId ? { restaurantId } : {} }).then((res) => {
       const list = res?.data?.data?.allOffers || res?.data?.allOffers || [];
       const now = Date.now();
       const coupons = list

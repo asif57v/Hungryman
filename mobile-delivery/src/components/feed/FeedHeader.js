@@ -97,6 +97,7 @@ export default function FeedHeader({
   eta,
   teamLeader,
   cashLimitNotice,
+  onHeight,
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -104,6 +105,7 @@ export default function FeedHeader({
 
   return (
     <View
+      onLayout={(e) => onHeight?.(e.nativeEvent.layout.height)}
       style={[
         styles.header,
         { backgroundColor: colors.primary, paddingTop: insets.top },
@@ -122,7 +124,7 @@ export default function FeedHeader({
             accessibilityLabel="Emergency help"
             style={({ pressed }) => [
               styles.iconBtn,
-              { backgroundColor: alpha(p.red500, 0.1), borderColor: alpha(p.red500, 0.2) },
+              { backgroundColor: "#ffffff", borderColor: "#ffffff" }, // solid: red on the red header was invisible
               pressed && styles.pressed,
             ]}
           >

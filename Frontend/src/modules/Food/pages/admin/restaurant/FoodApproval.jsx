@@ -70,6 +70,13 @@ export default function FoodApproval() {
       }
     }, 30000)
 
+    const onNewRequest = (event) => {
+      if (event?.detail?.category === "food_approval") {
+        fetchFoodRequests({ silent: true })
+      }
+    }
+
+    window.addEventListener("admin_notification", onNewRequest)
     window.addEventListener("focus", onFocus)
     window.addEventListener("pageshow", onPageShow)
     document.addEventListener("visibilitychange", onVisibility)
@@ -77,6 +84,7 @@ export default function FoodApproval() {
     return () => {
       isMountedRef.current = false
       clearInterval(intervalId)
+      window.removeEventListener("admin_notification", onNewRequest)
       window.removeEventListener("focus", onFocus)
       window.removeEventListener("pageshow", onPageShow)
       document.removeEventListener("visibilitychange", onVisibility)
@@ -117,6 +125,8 @@ export default function FoodApproval() {
       }
       
       await fetchFoodRequests()
+      // Update the menu count and the bell right away
+      window.dispatchEvent(new Event("adminNotificationsUpdated"))
       setShowDetailModal(false)
       setSelectedRequest(null)
     } catch (error) {
@@ -151,6 +161,8 @@ export default function FoodApproval() {
       }
       
       await fetchFoodRequests()
+      // Update the menu count and the bell right away
+      window.dispatchEvent(new Event("adminNotificationsUpdated"))
       setShowRejectModal(false)
       setShowDetailModal(false)
       setSelectedRequest(null)
@@ -191,6 +203,8 @@ export default function FoodApproval() {
       
       setSelectedIds([])
       await fetchFoodRequests()
+      // Update the menu count and the bell right away
+      window.dispatchEvent(new Event("adminNotificationsUpdated"))
     } catch (error) {
       debugError('Error in bulk approval:', error)
       toast.error('Failed to complete bulk approval')
@@ -464,7 +478,7 @@ export default function FoodApproval() {
                         <p className="text-sm text-gray-700">{selectedRequest.category || '-'}</p>
                     </div>
                     <div>
-                        <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Price</label>
+                        <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">{selectedRequest.variants?.length > 0 ? 'Starting Price' : 'Price'}</label>
                         <p className="text-sm font-bold text-green-600">{selectedRequest.price !== null && selectedRequest.price !== undefined ? `₹${selectedRequest.price}` : '-'}</p>
                     </div>
                     <div>
@@ -488,10 +502,24 @@ export default function FoodApproval() {
                     )}
                 </div>
 
-                {selectedRequest.description && (
+                {selectedRequest.variants?.length > 0 && (
+                  <div className="col-span-full">
+                    <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Variants ({selectedRequest.variants.length})</label>
+                    <ul className="rounded-lg border border-slate-100 bg-slate-50 divide-y divide-slate-100">
+                      {selectedRequest.variants.map((variant, idx) => (
+                        <li key={variant.id || idx} className="flex items-center justify-between gap-4 px-3 py-2 text-sm">
+                          <span className="text-gray-700 break-words min-w-0">{variant.name}</span>
+                          <span className="font-bold text-green-600 shrink-0">₹{variant.price}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {(selectedRequest.description || selectedRequest.entityType !== 'addon') && (
                   <div className="col-span-full">
                     <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Description</label>
-                    <p className="text-sm text-gray-700 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100">{selectedRequest.description}</p>
+                    <p className="text-sm text-gray-700 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100 whitespace-pre-line break-words">{selectedRequest.description || 'No description added'}</p>
                   </div>
                 )}
 

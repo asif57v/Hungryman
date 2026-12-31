@@ -3,6 +3,8 @@ import { Download, DollarSign, Building, FileText, CheckCircle, Loader2, CreditC
 import { adminAPI } from "@food/api"
 import { toast } from "sonner"
 import { generatePayoutPDF } from "@food/utils/payoutPdfGenerator"
+import { getAppliedDeductions, getPayoutColumns } from "@food/utils/payoutDeductions"
+import SettlementBankDetails from "@food/components/admin/SettlementBankDetails"
 import {
   Dialog,
   DialogContent,
@@ -24,9 +26,6 @@ export default function RestaurantPayouts() {
     totalRevenue: 0,
     totalPayout: 0,
     totalCommission: 0,
-    totalGst: 0,
-    totalDeliveryFee: 0,
-    totalPlatformFee: 0,
     totalPaid: 0,
     totalRemaining: 0,
   })
@@ -49,6 +48,8 @@ export default function RestaurantPayouts() {
   const [settleTransactionId, setSettleTransactionId] = useState("")
   const [settleNote, setSettleNote] = useState("")
   const [settling, setSettling] = useState(false)
+  const [settleDetails, setSettleDetails] = useState(null)
+  const [loadingSettleDetails, setLoadingSettleDetails] = useState(false)
 
   // Fetch restaurants (Including banned and inactive restaurants)
   useEffect(() => {
@@ -149,11 +150,23 @@ export default function RestaurantPayouts() {
     }
   }
 
-  const handleOpenSettleModal = () => {
-    setSettleAmount(summary.totalRemaining > 0 ? String(summary.totalRemaining) : "")
+  const handleOpenSettleModal = async () => {
+    setSettleAmount("")
     setSettleTransactionId("")
     setSettleNote("")
+    setSettleDetails(null)
     setShowSettleModal(true)
+    try {
+      setLoadingSettleDetails(true)
+      const response = await adminAPI.getSettlementDetails(selectedRestaurant)
+      const details = response?.data?.data || null
+      setSettleDetails(details)
+      if (details?.available > 0) setSettleAmount(String(details.available))
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to load bank details")
+    } finally {
+      setLoadingSettleDetails(false)
+    }
   }
 
   const handleSettleNow = async () => {
@@ -188,6 +201,9 @@ export default function RestaurantPayouts() {
     const num = Number(val) || 0
     return `₹${num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   }
+
+  const payoutColumns = getPayoutColumns(summary)
+  const appliedDeductions = getAppliedDeductions(summary)
 
   const formatDate = (dateStr) => {
     if (!dateStr) return "N/A"
@@ -366,22 +382,30 @@ export default function RestaurantPayouts() {
             <p className="text-[11px] text-slate-500 mt-1">Platform commission share</p>
           </div>
 
-          {/* Card 4: Other Charges */}
+          {/* Card 4: Taxes & Deductions */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
             <div className="flex items-center justify-between text-slate-500 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider">Other Charges</span>
+              <span className="text-xs font-semibold uppercase tracking-wider">Taxes & Deductions</span>
               <FileText className="w-4 h-4 text-slate-400" />
             </div>
             {loadingSummary ? (
               <Loader2 className="w-5 h-5 animate-spin text-blue-600 my-1" />
             ) : (
               <div className="text-xl font-bold text-slate-900">
-                {formatCurrency(summary.totalGst + summary.totalDeliveryFee + summary.totalPlatformFee)}
+                {formatCurrency(appliedDeductions.reduce((total, d) => total + d.amount, 0))}
               </div>
             )}
-            <p className="text-[11px] text-slate-500 mt-1">
-              GST: {formatCurrency(summary.totalGst)}
-            </p>
+            {!loadingSummary && (
+              <div className="text-[11px] text-slate-500 mt-1 space-y-0.5">
+                {appliedDeductions.length === 0 && <p>None applied</p>}
+                {appliedDeductions.map((d) => (
+                  <p key={d.label} className="flex justify-between gap-2">
+                    <span>{d.label}</span>
+                    <span>{formatCurrency(d.amount)}</span>
+                  </p>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Card 5: Paid vs Remaining */}
@@ -402,7 +426,7 @@ export default function RestaurantPayouts() {
                 </div>
               </div>
             )}
-            <p className="text-[11px] text-purple-600/80 mt-1">Settled vs Balance owed</p>
+            <p className="text-[11px] text-purple-600/80 mt-1">Settled vs current balance</p>
           </div>
 
         </div>
@@ -434,10 +458,9 @@ export default function RestaurantPayouts() {
                     <th className="px-4 py-3.5 text-left text-[11px] font-bold text-slate-700 uppercase tracking-wider">Restaurant</th>
                     <th className="px-4 py-3.5 text-left text-[11px] font-bold text-slate-700 uppercase tracking-wider">Item Name</th>
                     <th className="px-4 py-3.5 text-right text-[11px] font-bold text-slate-700 uppercase tracking-wider">Item Amount</th>
-                    <th className="px-4 py-3.5 text-right text-[11px] font-bold text-slate-700 uppercase tracking-wider">Commission</th>
-                    <th className="px-4 py-3.5 text-right text-[11px] font-bold text-slate-700 uppercase tracking-wider">GST</th>
-                    <th className="px-4 py-3.5 text-right text-[11px] font-bold text-slate-700 uppercase tracking-wider">Delivery Fee</th>
-                    <th className="px-4 py-3.5 text-right text-[11px] font-bold text-slate-700 uppercase tracking-wider">Platform Fee</th>
+                    {payoutColumns.map((column) => (
+                      <th key={column.key} className="px-4 py-3.5 text-right text-[11px] font-bold text-slate-700 uppercase tracking-wider">{column.label}</th>
+                    ))}
                     <th className="px-4 py-3.5 text-right text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Payout Amount</th>
                     <th className="px-4 py-3.5 text-left text-[11px] font-bold text-slate-700 uppercase tracking-wider">Delivered Date</th>
                   </tr>
@@ -445,7 +468,7 @@ export default function RestaurantPayouts() {
                 <tbody className="bg-white divide-y divide-slate-100 text-sm">
                   {orders.length === 0 ? (
                     <tr>
-                      <td colSpan={11} className="px-6 py-16 text-center">
+                      <td colSpan={7 + payoutColumns.length} className="px-6 py-16 text-center">
                         <div className="flex flex-col items-center justify-center">
                           <FileText className="w-12 h-12 text-slate-300 mb-3" />
                           <p className="text-base font-semibold text-slate-700">No Orders Found</p>
@@ -470,10 +493,14 @@ export default function RestaurantPayouts() {
                           {o.itemName}
                         </td>
                         <td className="px-4 py-3.5 text-right font-medium text-slate-800">{formatCurrency(o.itemAmount)}</td>
-                        <td className="px-4 py-3.5 text-right font-medium text-blue-600">-{formatCurrency(o.commission)}</td>
-                        <td className="px-4 py-3.5 text-right text-slate-600">{formatCurrency(o.gst)}</td>
-                        <td className="px-4 py-3.5 text-right text-slate-600">{formatCurrency(o.deliveryFee)}</td>
-                        <td className="px-4 py-3.5 text-right text-slate-600">{formatCurrency(o.platformFee)}</td>
+                        {payoutColumns.map((column) => (
+                          <td
+                            key={column.key}
+                            className={`px-4 py-3.5 text-right whitespace-nowrap ${column.key === "commission" ? "font-medium text-blue-600" : "text-slate-600"}`}
+                          >
+                            {Number(o[column.key]) > 0 ? `${column.sign > 0 ? "+" : "-"}${formatCurrency(o[column.key])}` : "—"}
+                          </td>
+                        ))}
                         <td className="px-4 py-3.5 text-right font-bold text-emerald-700">{formatCurrency(o.payoutAmount)}</td>
                         <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">{formatDate(o.dateTime)}</td>
                       </tr>
@@ -515,7 +542,7 @@ export default function RestaurantPayouts() {
 
         {/* Settle Now Dialog */}
         <Dialog open={showSettleModal} onOpenChange={setShowSettleModal}>
-          <DialogContent className="max-w-md bg-white p-0">
+          <DialogContent className="max-w-md bg-white p-0 max-h-[90vh] overflow-y-auto">
             <DialogHeader className="px-6 pt-6 pb-4">
               <DialogTitle>Settle restaurant payout</DialogTitle>
             </DialogHeader>
@@ -523,6 +550,7 @@ export default function RestaurantPayouts() {
               <p className="text-xs text-slate-500">
                 This records a manual payout for this restaurant without waiting for them to raise a withdrawal request. It reduces their remaining balance immediately.
               </p>
+              <SettlementBankDetails details={settleDetails} loading={loadingSettleDetails} />
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-2">Amount (₹)</label>
                 <input
@@ -533,7 +561,7 @@ export default function RestaurantPayouts() {
                   onChange={(e) => setSettleAmount(e.target.value)}
                   className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">Remaining balance: {formatCurrency(summary.totalRemaining)}</p>
+                <p className="text-[11px] text-slate-500 mt-1">Available to settle: {settleDetails ? formatCurrency(settleDetails.available) : "—"}</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-2">Transaction ID (optional)</label>
@@ -565,7 +593,7 @@ export default function RestaurantPayouts() {
               </button>
               <button
                 onClick={handleSettleNow}
-                disabled={settling}
+                disabled={settling || loadingSettleDetails}
                 className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {settling ? "Settling…" : "Confirm Settlement"}

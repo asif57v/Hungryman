@@ -71,14 +71,9 @@ const mapPendingRestaurants = (rows = []) =>
 
 const mapDeliveryJoinRequests = (response) => {
   const payload = response?.data?.data;
-  const rows =
-    payload?.partners ||
-    payload?.data ||
-    payload?.items ||
-    response?.data?.partners ||
-    [];
+  const rows = payload?.requests || [];
 
-  return (Array.isArray(rows) ? rows : []).map((item) => ({
+  return (Array.isArray(rows) ? rows : []).filter((item) => !item?.adminSeen).map((item) => ({
     id: `approval-delivery-${String(item?._id || item?.id || "")}`,
     title: "Delivery Partner Approval Pending",
     message: `${item?.name || "Delivery partner"} submitted a joining request. Phone: ${item?.phone || "N/A"}. Email: ${item?.email || "N/A"}.`,
@@ -102,7 +97,7 @@ const mapFoodApprovals = (response) => {
 
   return (Array.isArray(rows) ? rows : []).map((item) => ({
     id: `approval-food-${String(item?._id || item?.id || "")}`,
-    title: "Food Approval Pending",
+    title: item?.entityType === "addon" ? "Add-on Approval Pending" : "Food Approval Pending",
     message: `${item?.itemName || "Food item"} from ${item?.restaurantName || "Restaurant"} is waiting for review. Category: ${item?.category || item?.type || "N/A"}.`,
     type: "approval",
     category: "food_approval",
@@ -211,6 +206,22 @@ const mapCashLimitSettlements = (response) => {
     }));
 };
 
+const mapDeliveryWithdrawals = (response) => {
+  const rows = response?.data?.data?.requests || [];
+
+  return (Array.isArray(rows) ? rows : []).map((item) => ({
+    id: `withdrawal-delivery-${String(item?._id || item?.id || "")}`,
+    title: "Driver Withdrawal Request",
+    message: `${item?.deliveryName || "Delivery Partner"} requested a withdrawal of ₹${item?.amount || 0}. Phone: ${item?.deliveryPhone || "N/A"}.`,
+    type: "withdrawal",
+    category: "delivery_withdrawal",
+    path: "/admin/food/delivery-withdrawal",
+    createdAt: item?.createdAt,
+    timeLabel: toDateLabel(item?.createdAt),
+    metaLabel: joinMeta(item?.deliveryName, item?.deliveryPhone, `₹${item?.amount || 0}`),
+  }));
+};
+
 const mapPartnerInquiries = (response) => {
   const payload = response?.data?.data;
   const rows = payload?.inquiries || payload?.data || [];
@@ -246,6 +257,7 @@ export default function useAdminNotifications(options = {}) {
         fssaiExpiredRes,
         cashSettlementsRes,
         inquiriesRes,
+        deliveryWithdrawalsRes,
       ] = await Promise.allSettled([
         adminAPI.getPendingRestaurants(),
         adminAPI.getDeliveryPartnerJoinRequests({ page: 1, limit: 50 }),
@@ -255,6 +267,7 @@ export default function useAdminNotifications(options = {}) {
         adminAPI.getExpiredFssaiNotifications(),
         adminAPI.getCashLimitSettlements({ page: 1, limit: 30 }),
         adminAPI.getInquiries({ status: "new", limit: 30 }),
+        adminAPI.getDeliveryWithdrawals({ status: "Pending", page: 1, limit: 50 }),
       ]);
 
       const val = (r) => (r.status === "fulfilled" ? r.value : null);
@@ -273,6 +286,7 @@ export default function useAdminNotifications(options = {}) {
         ...mapExpiredFssai(val(fssaiExpiredRes)),
         ...mapCashLimitSettlements(val(cashSettlementsRes)),
         ...mapPartnerInquiries(val(inquiriesRes)),
+        ...mapDeliveryWithdrawals(val(deliveryWithdrawalsRes)),
       ])
         .filter((item) => !dismissed.has(item.id))
         .sort((a, b) => toDateValue(b.createdAt) - toDateValue(a.createdAt));

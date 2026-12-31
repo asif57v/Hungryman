@@ -1,4 +1,5 @@
 // Port of Frontend/src/modules/auth/pages/PublicSupport.jsx (public; no dark variant on web).
+// Copy is customer-facing here; the web page is shared with restaurant partners.
 import { router } from "expo-router";
 import { ArrowLeft, Clock, Mail, MessageSquare, Phone, ShieldCheck } from "lucide-react-native";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -8,22 +9,30 @@ import { goTo } from "../../navigation/back";
 import { tw } from "../../theme/tokens";
 
 const RED = "#DC2626";
-const DEFAULT_EMAIL = "switcheatsofficial@gmail.com";
-const DEFAULT_PHONE = "8919142335";
-const DEFAULT_HOURS = "Merchant support is available from 8 AM to 12 AM, 7 days a week.";
+const DEFAULT_EMAIL = "hungrymen1313@yahoo.com";
+const DEFAULT_PHONE = "9858335884";
+const DEFAULT_HOURS = "Support is available from 8 AM to 12 AM, 7 days a week.";
 
 const FAQS = [
   {
-    question: "How to update menu prices?",
-    answer: "You can update prices instantly through the 'Menu Management' section in your portal.",
+    question: "Didn't receive the OTP?",
+    answer: "Check that your mobile number is correct and you have network, then tap 'Resend OTP' after 60 seconds.",
   },
   {
-    question: "Delay in payout settlement?",
-    answer: "Payouts are settled within 48 hours of order completion. Contact support for delays exceeding 3 days.",
+    question: "Where is my order?",
+    answer: "Open your order from the Orders section to see its live status and track the delivery.",
   },
   {
-    question: "Technical issue with tablet?",
-    answer: "Restart the app and check internet connectivity. If issue persists, call our technical helpline.",
+    question: "Can I cancel my order?",
+    answer: "Yes, within 60 seconds of placing it, from the order tracking screen. After that, please contact support.",
+  },
+  {
+    question: "How will I get my refund?",
+    answer: "If you cancel a prepaid order in time, the refund goes to your original payment method or your wallet.",
+  },
+  {
+    question: "Wrong or missing item in my order?",
+    answer: "Call or email us with your order number and our support team will help you.",
   },
 ];
 
@@ -78,7 +87,7 @@ function PublicSupportContent() {
         </Pressable>
         <View>
           <Text style={styles.headerTitle}>Help & Support</Text>
-          <Text style={styles.headerSub}>RESTAURANT PARTNER INFORMATION</Text>
+          <Text style={styles.headerSub}>CUSTOMER SUPPORT</Text>
         </View>
       </View>
 
@@ -86,14 +95,14 @@ function PublicSupportContent() {
         <View style={styles.contacts}>
           <ContactCard
             Icon={Mail}
-            title="MERCHANT SUPPORT"
+            title="EMAIL US"
             value={settings.supportEmail}
             action="EMAIL SUPPORT"
             onPress={() => open(mailHref)}
           />
           <ContactCard
             Icon={Phone}
-            title="MERCHANT HELPLINE"
+            title="CALL US"
             value={settings.supportPhone}
             action="INSTANT CALL"
             onPress={() => open(phoneHref)}
@@ -101,7 +110,7 @@ function PublicSupportContent() {
         </View>
 
         <View style={styles.faqSection}>
-          <Text style={styles.faqHeading}>Merchant FAQs</Text>
+          <Text style={styles.faqHeading}>FAQs</Text>
           <View style={styles.faqList}>
             {FAQS.map((faq) => (
               <View key={faq.question} style={styles.faqRow}>
@@ -128,7 +137,7 @@ function PublicSupportContent() {
 
         <View style={styles.footer}>
           <Text style={[styles.footerText, styles.mb4]}>LAST UPDATED: JUNE 2, 2026</Text>
-          <Text style={styles.footerText}>© 2026 SWITCHEATS. ALL RIGHTS RESERVED.</Text>
+          <Text style={styles.footerText}>© 2026 HUNGRYMEN. ALL RIGHTS RESERVED.</Text>
         </View>
       </ScrollView>
     </Screen>

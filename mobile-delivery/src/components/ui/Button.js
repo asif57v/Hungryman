@@ -32,6 +32,8 @@ export default function Button({
     link: { bg: "transparent", fg: colors.primary, border: "transparent" },
   }[variant];
 
+  // Bare text outside <Text> is not drawn on Android, so <Button>Label</Button> is treated as a title.
+  const label = title ?? (typeof children === "string" ? children : null);
   const isDisabled = disabled || loading;
   return (
     <Pressable
@@ -58,7 +60,7 @@ export default function Button({
       ) : (
         <View style={styles.row}>
           {left}
-          {title != null ? (
+          {label != null ? (
             <Text
               style={[
                 { color: palette.fg, fontWeight: "500" },
@@ -67,7 +69,7 @@ export default function Button({
               ]}
               numberOfLines={1}
             >
-              {title}
+              {label}
             </Text>
           ) : (
             children

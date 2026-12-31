@@ -1,6 +1,11 @@
 import Promocode from '../models/Promocode.js';
 import { sendResponse } from '../utils/response.js';
 import { FoodRestaurant } from '../modules/food/restaurant/models/restaurant.model.js';
+import { invalidateCache } from '../middleware/cache.js';
+
+// So customers see a new, paused or deleted code at once instead of after the cache expires.
+const clearOfferCaches = () =>
+  Promise.all([invalidateCache('offers:*'), invalidateCache('restaurant_detail:*'), invalidateCache('restaurants:*')]);
 
 const syncRestaurantDiscount = async (restaurantId) => {
     try {
@@ -66,6 +71,7 @@ export const createPromocode = async (req, res, next) => {
     });
 
     await syncRestaurantDiscount(restaurantId);
+    await clearOfferCaches();
 
     return sendResponse(res, 201, 'Promocode created successfully', { promocode });
   } catch (error) {
@@ -103,6 +109,7 @@ export const togglePromocodeStatus = async (req, res, next) => {
     }
 
     await syncRestaurantDiscount(restaurantId);
+    await clearOfferCaches();
 
     return sendResponse(res, 200, 'Promocode status updated', { promocode });
   } catch (error) {
@@ -123,6 +130,7 @@ export const deletePromocode = async (req, res, next) => {
     }
 
     await syncRestaurantDiscount(restaurantId);
+    await clearOfferCaches();
 
     return res.status(204).send();
   } catch (error) {

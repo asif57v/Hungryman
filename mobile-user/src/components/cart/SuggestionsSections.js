@@ -1,9 +1,11 @@
 // "More items for you" (same-restaurant menu) and "Complete your meal with" (approved addons).
 import { ChevronRight, Minus, Plus, Sparkles } from "lucide-react-native";
+import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { AppImage, Skeleton, Text } from "../ui";
 import { radius, shadow, tw } from "../../theme/tokens";
 import { RUPEE } from "../../screens/cart/cartUtils";
+import { VariantPicker } from "../restaurant-cards/HomeRestaurantCard";
 import { useCartPalette } from "./palette";
 
 const FALLBACK_300 = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=300&h=300&fit=crop";
@@ -18,9 +20,11 @@ function VegIcon({ isVeg }) {
   );
 }
 
-function MoreItemCard({ item, cartItem, onAdd, onUpdate, p }) {
+// lines: this item's cart lines (one per chosen option).
+function MoreItemCard({ item, lines, onAdd, onChoose, onUpdate, p }) {
   const isVeg = item.foodType === "Veg" || item.isVeg;
-  const inCart = !!cartItem && cartItem.quantity > 0;
+  const hasVariants = item.variants.length > 0;
+  const quantity = lines.reduce((sum, line) => sum + (line.quantity || 0), 0);
   return (
     <View
       style={[
@@ -41,13 +45,28 @@ function MoreItemCard({ item, cartItem, onAdd, onUpdate, p }) {
             <VegIcon isVeg={isVeg} />
           </View>
           <View style={styles.addWrap}>
-            {inCart ? (
+            {hasVariants ? (
+              // "+" alone can't say which option, so it opens the picker.
+              <Pressable
+                accessibilityLabel={`Choose an option of ${item.name}`}
+                hitSlop={6}
+                onPress={() => onChoose(item)}
+                style={[styles.addBtn, { borderColor: p.primary, backgroundColor: p.card }]}
+              >
+                <Plus size={16} strokeWidth={2.8} color={p.primary} />
+                {quantity > 0 ? (
+                  <View style={[styles.qtyBadge, { backgroundColor: p.primary }]}>
+                    <Text style={styles.qtyBadgeText}>{quantity}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            ) : quantity > 0 ? (
               <View style={[styles.qtyPill, { borderColor: p.primary, backgroundColor: p.card }]}>
-                <Pressable hitSlop={6} onPress={() => onUpdate(item, (cartItem?.quantity || 1) - 1)} style={styles.qtyBtn}>
+                <Pressable hitSlop={6} onPress={() => onUpdate(item, null, quantity - 1)} style={styles.qtyBtn}>
                   <Minus size={12} strokeWidth={2.5} color={p.primary} />
                 </Pressable>
-                <Text style={[styles.qtyText, { color: p.primary }]}>{cartItem?.quantity || 1}</Text>
-                <Pressable hitSlop={6} onPress={() => onUpdate(item, (cartItem?.quantity || 1) + 1)} style={styles.qtyBtn}>
+                <Text style={[styles.qtyText, { color: p.primary }]}>{quantity}</Text>
+                <Pressable hitSlop={6} onPress={() => onUpdate(item, null, quantity + 1)} style={styles.qtyBtn}>
                   <Plus size={12} strokeWidth={2.5} color={p.primary} />
                 </Pressable>
               </View>
@@ -71,21 +90,35 @@ function MoreItemCard({ item, cartItem, onAdd, onUpdate, p }) {
           </Text>
         ) : null}
       </View>
-      <Text style={[styles.morePrice, { color: p.white900 }]}>
-        {RUPEE}
-        {item.price}
-      </Text>
+      {hasVariants && quantity > 0 ? (
+        <View style={{ marginTop: 6 }}>
+          {lines.map((line) => (
+            <Text key={line.id} numberOfLines={1} style={[styles.morePrice, { color: p.white900, marginTop: 0 }]}>
+              {line.variantName ? `${line.variantName} · ` : ""}
+              {RUPEE}
+              {line.price}
+              {lines.length > 1 ? ` × ${line.quantity}` : ""}
+            </Text>
+          ))}
+        </View>
+      ) : (
+        <Text style={[styles.morePrice, { color: p.white900 }]}>
+          {item.variants.length > 1 ? "From " : ""}
+          {RUPEE}
+          {hasVariants ? Math.min(...item.variants.map((v) => v.finalPrice)) : item.finalPrice}
+        </Text>
+      )}
     </View>
   );
 }
 
 export function MoreItemsSection({ loading, items, cart, restaurantName, menuTarget, onSeeMenu, onAdd, onUpdate }) {
   const p = useCartPalette();
+  const [variantItem, setVariantItem] = useState(null);
   if (!loading && items.length === 0) return null;
-  const findCartItem = (item) => {
-    const targetId = item.id || item._id;
-    return cart.find((ci) => String(ci.id) === String(targetId) || String(ci.itemId) === String(targetId));
-  };
+  const linesOf = (item) => cart.filter((ci) => String(ci.itemId || ci.id) === String(item.id));
+  const variantQuantity = (item, variant) =>
+    linesOf(item).find((ci) => String(ci.variantId || "") === String(variant.id))?.quantity || 0;
   return (
     <View style={[p.cardStyle, { paddingVertical: 16 }]}>
       <View style={styles.moreHeader}>
@@ -124,10 +157,20 @@ export function MoreItemsSection({ loading, items, cart, restaurantName, menuTar
           style={styles.hList}
           contentContainerStyle={styles.hListContent}
           renderItem={({ item }) => (
-            <MoreItemCard item={item} cartItem={findCartItem(item)} onAdd={onAdd} onUpdate={onUpdate} p={p} />
+            <MoreItemCard item={item} lines={linesOf(item)} onAdd={onAdd} onChoose={setVariantItem} onUpdate={onUpdate} p={p} />
           )}
         />
       )}
+      <VariantPicker
+        item={variantItem}
+        restaurantName={restaurantName}
+        quantityOf={variantQuantity}
+        onAdd={onAdd}
+        onChangeQuantity={onUpdate}
+        onClose={() => setVariantItem(null)}
+        isDark={p.isDark}
+        primary={p.primary}
+      />
     </View>
   );
 }
@@ -237,6 +280,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     ...shadow.md,
   },
+  qtyBadge: {
+    position: "absolute",
+    top: -8,
+    right: -6,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  qtyBadgeText: { fontSize: 10, lineHeight: 14, fontWeight: "700", color: "#ffffff" },
   moreName: { fontSize: 12, fontWeight: "600", lineHeight: 16 },
   moreDesc: { fontSize: 11, marginTop: 2 },
   morePrice: { fontSize: 12, fontWeight: "700", marginTop: 6 },

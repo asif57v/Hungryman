@@ -1,4 +1,5 @@
 import { sendResponse, sendError } from '../../../../utils/response.js';
+import { invalidateCache } from '../../../../middleware/cache.js';
 import { createRestaurantFood, updateRestaurantFood, bulkCreateFood, deleteFood } from '../services/restaurantFood.service.js';
 
 export const createRestaurantFoodController = async (req, res, next) => {
@@ -28,6 +29,8 @@ export const updateRestaurantFoodController = async (req, res, next) => {
         const restaurantId = req.user?.userId;
         const food = await updateRestaurantFood(restaurantId, req.params.id, req.body || {});
         if (!food) return sendError(res, 404, 'Food not found');
+        // Edits to approved items go live at once: clear cached menus after the save, not only before it.
+        await Promise.all([invalidateCache('restaurant_menu:*'), invalidateCache('foods:*')]);
         return sendResponse(res, 200, 'Food updated successfully', { food });
     } catch (error) {
         next(error);

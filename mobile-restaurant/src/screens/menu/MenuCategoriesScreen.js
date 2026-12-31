@@ -1,11 +1,11 @@
 // Port of pages/restaurant/MenuCategoriesPage.jsx (/menu-categories): the restaurant's own
 // categories with approval and diet-scope badges; create, edit, delete and activate/deactivate.
-// Every change goes back to admin approval. A `draftCategoryName` param opens the create form.
+// Own categories need no approval; only one an admin rejected goes back for review. A `draftCategoryName` param opens the create form.
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, BadgeCheck, Check, Clock3, Edit2, Eye, EyeOff, Globe, Plus, Trash2, Upload, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
-import { createCategory, deleteCategory, getAllCategories, updateCategory, uploadMedia } from "../../api";
+import { createCategory, deleteCategory, getAllCategories, getCurrentRestaurant, updateCategory, uploadMedia } from "../../api";
 import ImageSourcePicker from "../../components/auth/onboarding/ImageSourcePicker";
 import { CenterSheet, SelectField, confirmAsync } from "../../components/menu/common";
 import { pal } from "../../components/menu/palette";
@@ -83,9 +83,9 @@ function CategoryRow({ category, onToggleActive, onEdit, onDelete }) {
             {isGlobal ? (
               <Text style={styles.cardLine}>Admin controls this category now, so you can use it but not rename or delete it.</Text>
             ) : status === "approved" ? (
-              <Text style={styles.cardLine}>Editing this category will send it back for admin approval.</Text>
+              <Text style={styles.cardLine}>Ready to use in your items.</Text>
             ) : (
-              <Text style={styles.cardLine}>Foods can be added only after approval.</Text>
+              <Text style={styles.cardLine}>Foods can be added after an admin approves it again.</Text>
             )}
             {status === "rejected" && category?.rejectionReason ? (
               <Text style={[styles.cardLine, { color: pal.rose600 }]}>Reason: {category.rejectionReason}</Text>
@@ -134,6 +134,13 @@ export default function MenuCategoriesScreen() {
   const [imagePreview, setImagePreview] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [isPhotoPickerOpen, setIsPhotoPickerOpen] = useState(false);
+  const [pureVeg, setPureVeg] = useState(false);
+
+  useEffect(() => {
+    getCurrentRestaurant()
+      .then((res) => setPureVeg((res?.data?.restaurant || res?.data)?.pureVegRestaurant === true))
+      .catch(() => {});
+  }, []);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -196,7 +203,7 @@ export default function MenuCategoriesScreen() {
       image: category?.image || "",
       isActive: category?.isActive !== false,
       sortOrder: Number.isFinite(Number(category?.sortOrder)) ? Number(category.sortOrder) : 0,
-      foodTypeScope: category?.foodTypeScope || "Veg",
+      foodTypeScope: pureVeg ? "Veg" : category?.foodTypeScope || "Veg",
     });
     setSelectedImageFile(null);
     setImagePreview(category?.image || null);
@@ -238,14 +245,14 @@ export default function MenuCategoriesScreen() {
         image: imageUrl,
         isActive: formData.isActive !== false,
         sortOrder: Number.isFinite(Number(formData.sortOrder)) ? Number(formData.sortOrder) : 0,
-        foodTypeScope: formData.foodTypeScope,
+        foodTypeScope: pureVeg ? "Veg" : formData.foodTypeScope,
       };
       if (editingCategory) {
         await updateCategory(editingCategory._id || editingCategory.id, payload);
-        toast.success("Category updated and sent for admin approval");
+        toast.success("Category updated");
       } else {
         await createCategory(payload);
-        toast.success("Category created and sent for admin approval");
+        toast.success("Category created");
       }
       resetModal();
       fetchCategories();
@@ -278,7 +285,7 @@ export default function MenuCategoriesScreen() {
     }
     try {
       await updateCategory(category._id || category.id, { isActive: !(category?.isActive !== false) });
-      toast.success("Category updated and sent for admin approval");
+      toast.success("Category updated");
       fetchCategories();
     } catch (error) {
       toast.error(error?.message || "Failed to update category");
@@ -290,8 +297,8 @@ export default function MenuCategoriesScreen() {
       <View style={styles.infoCard}>
         <Text style={styles.infoTitle}>How this works</Text>
         <Text style={styles.infoText}>
-          New categories stay pending until admin approval. Editing an approved category sends it back for review. Only
-          approved categories can be used for food uploads.
+          Your categories are private to your restaurant and ready to use as soon as you create them. If
+          an admin rejects one, edit it to send it for review again.
         </Text>
       </View>
       <Pressable onPress={openCreateModal} style={styles.addBtn}>
@@ -306,7 +313,9 @@ export default function MenuCategoriesScreen() {
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No restaurant categories yet</Text>
           <Text style={styles.emptyText}>
-            Start with a category and choose whether it should accept veg, non-veg, or both kinds of dishes.
+            {pureVeg
+              ? "Add a category to group your dishes."
+              : "Start with a category and choose whether it should accept veg, non-veg, or both kinds of dishes."}
           </Text>
         </View>
       ) : null}
@@ -321,7 +330,7 @@ export default function MenuCategoriesScreen() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.topTitle}>Menu Categories</Text>
-          <Text style={styles.topSub}>Create categories, track approvals, and resubmit edits safely.</Text>
+          <Text style={styles.topSub}>Create and manage your restaurant's categories.</Text>
         </View>
       </View>
 
@@ -347,9 +356,7 @@ export default function MenuCategoriesScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.modalTitle}>{editingCategory ? "Edit Category" : "Create Category"}</Text>
             <Text style={styles.modalSub}>
-              {editingCategory
-                ? "Any edit sends this category back for admin approval."
-                : "Choose the diet scope carefully before sending it for approval."}
+              {pureVeg ? "Your restaurant is pure veg, so categories are veg only." : "Choose which dishes this category accepts."}
             </Text>
           </View>
           <Pressable onPress={resetModal} hitSlop={8}>
@@ -372,8 +379,8 @@ export default function MenuCategoriesScreen() {
           <View>
             <Text style={styles.fieldLabel}>Diet Scope</Text>
             <SelectField
-              value={formData.foodTypeScope}
-              options={SCOPE_OPTIONS}
+              value={pureVeg ? "Veg" : formData.foodTypeScope}
+              options={pureVeg ? SCOPE_OPTIONS.slice(0, 1) : SCOPE_OPTIONS}
               onChange={(v) => setFormData((prev) => ({ ...prev, foodTypeScope: v }))}
               style={styles.fieldSelect}
               textStyle={{ fontSize: 16 }}
@@ -422,7 +429,7 @@ export default function MenuCategoriesScreen() {
             style={[styles.modalBtn, { backgroundColor: pal.slate900, opacity: uploadingImage ? 0.6 : 1 }]}
           >
             <Text style={styles.saveText}>
-              {uploadingImage ? "Uploading..." : editingCategory ? "Save & Resubmit" : "Create"}
+              {uploadingImage ? "Uploading..." : editingCategory ? "Save" : "Create"}
             </Text>
           </Pressable>
         </View>

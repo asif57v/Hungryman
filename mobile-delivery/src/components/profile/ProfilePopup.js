@@ -19,7 +19,8 @@ export default function ProfilePopup({
   maxHeight = "86%",
 }) {
   return (
-    <BottomSheet visible={isOpen} onClose={onClose} maxHeight={maxHeight} style={styles.sheet}>
+    // inWindow: these sheets hold forms, so the keyboard and the validation toasts must work over them.
+    <BottomSheet visible={isOpen} onClose={onClose} maxHeight={maxHeight} style={styles.sheet} inWindow>
       {showHandle ? (
         <View style={styles.handleWrap}>
           <ChevronDown size={24} color={tw.gray400} style={styles.handleIcon} />

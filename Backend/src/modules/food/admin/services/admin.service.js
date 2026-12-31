@@ -1,7 +1,10 @@
 import { splitOrderEarnings } from '../../orders/services/orderEarnings.js';
+import { adminPendingOrdersFilter } from '../../orders/services/order.helpers.js';
+import { notifyTicketOwner } from './supportTicketNotify.service.js';
 import mongoose from 'mongoose';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
+import { buildSnapshotRestore } from '../../restaurant/services/approvedSnapshot.service.js';
 import { buildRawDownloadUrlFromFileUrl, normalizeStoredUploadPath } from '../../../../services/upload.service.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
 import { DeliverySupportTicket } from '../../delivery/models/supportTicket.model.js';
@@ -26,6 +29,7 @@ import { FoodReferralSettings } from '../models/referralSettings.model.js';
 import { FoodReferralLog } from '../models/referralLog.model.js';
 import { FoodSafetyEmergencyReport } from '../models/safetyEmergencyReport.model.js';
 import { FoodAddon } from '../../restaurant/models/foodAddon.model.js';
+import { notifyRestaurantOfApprovalResult } from '../../restaurant/services/approvalNotify.service.js';
 import { FoodSupportTicket } from '../../user/models/supportTicket.model.js';
 import { FoodRestaurantSupportTicket } from '../../restaurant/models/supportTicket.model.js';
 import { FoodOrder } from '../../orders/models/order.model.js';
@@ -272,6 +276,7 @@ export async function updateRestaurantComplaint(id, updateData) {
     if (updateData.status) update.status = updateData.status;
     if (updateData.adminResponse !== undefined) update.adminResponse = updateData.adminResponse;
 
+    const before = await FoodSupportTicket.findById(id).select('status adminResponse').lean();
     const updated = await FoodSupportTicket.findByIdAndUpdate(
         id,
         { $set: update },
@@ -279,6 +284,8 @@ export async function updateRestaurantComplaint(id, updateData) {
     ).lean();
 
     if (!updated) throw new ValidationError('Complaint not found');
+    // The complaint was raised by the customer, so the customer is told.
+    void notifyTicketOwner({ ownerType: 'USER', ownerId: updated.userId, before, after: updated });
     return updated;
 }
 
@@ -383,6 +390,37 @@ const DASHBOARD_DELIVERY_FEE_EXPR = {
                 { $ifNull: ['$riderEarning', 0] }
             ]
         }
+    ]
+};
+
+const orderNumber = (path) => ({ $ifNull: [path, 0] });
+// Same rules as splitOrderEarnings (orderEarnings.js), as aggregation expressions. Keep both in step.
+const DASHBOARD_COUPON_COST_EXPR = {
+    $max: [
+        0,
+        {
+            $subtract: [
+                orderNumber('$pricing.discount'),
+                {
+                    $min: [
+                        { $max: [0, orderNumber('$pricing.restaurantFundedDiscount')] },
+                        { $max: [0, orderNumber('$pricing.discount')] }
+                    ]
+                }
+            ]
+        }
+    ]
+};
+const DASHBOARD_ADMIN_EARNING_EXPR = {
+    $subtract: [
+        {
+            $add: [
+                orderNumber('$pricing.deliveryFee'),
+                orderNumber('$pricing.platformFee'),
+                orderNumber('$pricing.restaurantCommission')
+            ]
+        },
+        { $add: [orderNumber('$riderEarning'), DASHBOARD_COUPON_COST_EXPR] }
     ]
 };
 
@@ -528,9 +566,19 @@ export async function getDashboardStats(query = {}) {
                             $cond: [DELIVERED_ORDER_STATUS_EXPR, { $ifNull: ['$pricing.tax', 0] }, 0] 
                         } 
                     },
-                    adminNetProfit: {
+                    adminEarningTotal: {
                         $sum: {
-                            $cond: [DELIVERED_ORDER_STATUS_EXPR, { $ifNull: ['$platformProfit', 0] }, 0]
+                            $cond: [DELIVERED_ORDER_STATUS_EXPR, DASHBOARD_ADMIN_EARNING_EXPR, 0]
+                        }
+                    },
+                    riderPayTotal: {
+                        $sum: {
+                            $cond: [DELIVERED_ORDER_STATUS_EXPR, orderNumber('$riderEarning'), 0]
+                        }
+                    },
+                    couponCostTotal: {
+                        $sum: {
+                            $cond: [DELIVERED_ORDER_STATUS_EXPR, DASHBOARD_COUPON_COST_EXPR, 0]
                         }
                     }
                 }
@@ -729,8 +777,11 @@ export async function getDashboardStats(query = {}) {
         platformFee: { total: Number(totals.platformFeeTotal || 0) },
         deliveryFee: { total: Number(totals.deliveryFeeTotal || 0) },
         gst: { total: Number(totals.gstTotal || 0) },
-        totalAdminEarnings: Number(totals.adminNetProfit || 0) + Number(totals.gstTotal || 0),
-        deliveryProfit: Number(totals.adminNetProfit || 0) - Number(totals.commissionTotal || 0) - Number(totals.platformFeeTotal || 0),
+        riderPay: { total: Number(totals.riderPayTotal || 0) },
+        couponCost: { total: Number(totals.couponCostTotal || 0) },
+        // GST is owed to the government, so it is not part of this.
+        totalAdminEarnings: Math.round(Number(totals.adminEarningTotal || 0) * 100) / 100,
+        deliveryProfit: Number(totals.deliveryFeeTotal || 0) - Number(totals.riderPayTotal || 0),
         restaurants: {
             total: Number(restaurantsTotal || 0),
             pendingRequests: Number(restaurantsPending || 0)
@@ -1718,7 +1769,18 @@ export async function updateSupportTicket(id, body = {}) {
     }
     if (!Object.keys(set).length) return null;
     const model = source === 'restaurant' ? FoodRestaurantSupportTicket : FoodSupportTicket;
+    const before = await model.findById(id).select('status adminResponse').lean();
     const updated = await model.findByIdAndUpdate(id, { $set: set }, { new: true }).lean();
+    if (updated) {
+        const isRestaurant = source === 'restaurant';
+        // Not awaited: the admin's save should not wait for the push to be delivered.
+        void notifyTicketOwner({
+            ownerType: isRestaurant ? 'RESTAURANT' : 'USER',
+            ownerId: isRestaurant ? updated.restaurantId : updated.userId,
+            before,
+            after: updated
+        });
+    }
     return updated || null;
 }
 
@@ -2570,12 +2632,15 @@ export async function getPendingRestaurants() {
         status: { $in: ['pending', 'rejected'] },
         rejectionReason: { $ne: 'Disabled by admin' }
     })
+        .select('+approvedSnapshot')
         .populate('zoneId', 'name zoneName')
         .populate('previousZoneId', 'name zoneName')
         .sort({ createdAt: -1 })
         .lean();
-    return restaurants.map((r, i) => ({
+    return restaurants.map(({ approvedSnapshot, ...r }, i) => ({
         ...r,
+        // Edits by an already approved restaurant, not a new registration.
+        isChangeRequest: r.status === 'pending' && Boolean(approvedSnapshot),
         sl: i + 1,
         zone: r.zoneId?.zoneName || r.zoneId?.name || null,
         previousZone: r.previousZoneId?.zoneName || r.previousZoneId?.name || null,
@@ -3182,24 +3247,13 @@ export async function approveRestaurantAddon(addonId) {
     ).lean();
 
     if (updated?.restaurantId) {
-        try {
-            const { notifyOwnersSafely } = await import('../../../../core/notifications/firebase.service.js');
-            await notifyOwnersSafely(
-                [{ ownerType: 'RESTAURANT', ownerId: updated.restaurantId }],
-                {
-                    title: 'Addon Approved! Ã¢Å“â€¦',
-                    body: `Your addon "${updated.published?.name || 'New Addon'}" has been approved and is now live.`,
-                    image: 'https://i.ibb.co/3m2Yh7r/Tuggo-Brand-Image.png',
-                    data: {
-                        type: 'addon_approved',
-                        addonId: String(updated._id),
-                        restaurantId: String(updated.restaurantId)
-                    }
-                }
-            );
-        } catch (e) {
-            console.error('Failed to send addon approval notification:', e);
-        }
+        void notifyRestaurantOfApprovalResult({
+            restaurantId: updated.restaurantId,
+            kind: 'addon',
+            id: updated._id,
+            name: updated.published?.name || 'New add-on',
+            image: updated.published?.image
+        });
     }
 
     return updated || null;
@@ -3225,25 +3279,14 @@ export async function rejectRestaurantAddon(addonId, reason) {
     ).lean();
 
     if (updated?.restaurantId) {
-        try {
-            const { notifyOwnersSafely } = await import('../../../../core/notifications/firebase.service.js');
-            await notifyOwnersSafely(
-                [{ ownerType: 'RESTAURANT', ownerId: updated.restaurantId }],
-                {
-                    title: 'Addon Rejected Ã¢ÂÅ’',
-                    body: `Your addon request for "${updated.draft?.name || 'New Addon'}" was rejected. Reason: ${rejectionReason}`,
-                    image: 'https://i.ibb.co/3m2Yh7r/Tuggo-Brand-Image.png',
-                    data: {
-                        type: 'addon_rejected',
-                        addonId: String(updated._id),
-                        restaurantId: String(updated.restaurantId),
-                        reason: rejectionReason
-                    }
-                }
-            );
-        } catch (e) {
-            console.error('Failed to send addon rejection notification:', e);
-        }
+        void notifyRestaurantOfApprovalResult({
+            restaurantId: updated.restaurantId,
+            kind: 'addon',
+            id: updated._id,
+            name: updated.draft?.name || 'New add-on',
+            image: updated.draft?.image,
+            reason: rejectionReason
+        });
     }
 
     return updated || null;
@@ -3627,7 +3670,8 @@ export async function approveRestaurant(id) {
                 rejectedAt: "",
                 rejectionReason: "",
                 pendingUpdateReason: "",
-                previousZoneId: ""
+                previousZoneId: "",
+                approvedSnapshot: ""
             }
         },
         { new: true, runValidators: false }
@@ -3655,8 +3699,34 @@ export async function approveRestaurant(id) {
     return updated;
 }
 
+/** Rejects an approved restaurant's edits: the approved values come back and it stays live. */
+async function rejectRestaurantChanges(id, snapshot, reason) {
+    let updated;
+    try {
+        updated = await FoodRestaurant.findOneAndUpdate(
+            { _id: id, status: 'pending' },
+            buildSnapshotRestore(snapshot),
+            { new: true, runValidators: false }
+        ).lean();
+    } catch (err) {
+        if (err?.code === 11000) {
+            throw new ValidationError('Previous details cannot be restored: another restaurant now uses the same name and phone');
+        }
+        throw err;
+    }
+    if (!updated) throw new ValidationError('This request has already been reviewed');
+
+    const { notifyRestaurantOfRejectedChanges } = await import('../../restaurant/services/approvalNotify.service.js');
+    void notifyRestaurantOfRejectedChanges({ restaurantId: updated._id, name: updated.restaurantName, reason });
+    return { ...updated, changesReverted: true };
+}
+
 export async function rejectRestaurant(id, reason) {
     if (!id || !mongoose.Types.ObjectId.isValid(id)) return null;
+    const current = await FoodRestaurant.findById(id).select('status +approvedSnapshot').lean();
+    if (current?.status === 'pending' && current.approvedSnapshot) {
+        return rejectRestaurantChanges(id, current.approvedSnapshot, reason);
+    }
     const updated = await FoodRestaurant.findByIdAndUpdate(
         id,
         {
@@ -3668,7 +3738,8 @@ export async function rejectRestaurant(id, reason) {
             },
             $unset: {
                 pendingUpdateReason: "",
-                previousZoneId: ""
+                previousZoneId: "",
+                approvedSnapshot: ""
             }
         },
         { new: true, runValidators: false }
@@ -3912,10 +3983,26 @@ export async function getDeliveryJoinRequests(query) {
         status: doc.status === 'rejected' ? 'denied' : doc.status,
         rejectionReason: doc.rejectionReason || undefined,
         profilePhoto: doc.profilePhoto || null,
-        profileImage: doc.profilePhoto ? { url: doc.profilePhoto } : null
+        profileImage: doc.profilePhoto ? { url: doc.profilePhoto } : null,
+        adminSeen: doc.adminSeen === true,
+        createdAt: doc.createdAt
     }));
 
     return { requests };
+}
+
+/** Marks only the listed requests, so one that arrives meanwhile stays counted. */
+export async function markDeliveryJoinRequestsSeen(ids) {
+    const validIds = (Array.isArray(ids) ? ids : [])
+        .filter((id) => typeof id === 'string' && mongoose.Types.ObjectId.isValid(id))
+        .slice(0, 1000);
+    if (!validIds.length) return { modifiedCount: 0 };
+    const updated = await FoodDeliveryPartner.updateMany(
+        { _id: { $in: validIds }, adminSeen: { $ne: true } },
+        { $set: { adminSeen: true } },
+        { timestamps: false }
+    );
+    return { modifiedCount: updated.modifiedCount };
 }
 
 export function getDeliveryWalletsStub() {
@@ -4005,6 +4092,7 @@ export async function getDeliverySupportTickets(query = {}) {
 export async function updateDeliverySupportTicket(id, body = {}) {
     const ticket = await DeliverySupportTicket.findById(id);
     if (!ticket) return null;
+    const before = { status: ticket.status, adminResponse: ticket.adminResponse };
     const { status, adminResponse } = body || {};
     if (status !== undefined) {
         const allowed = ['open', 'in_progress', 'resolved', 'closed'];
@@ -4015,7 +4103,9 @@ export async function updateDeliverySupportTicket(id, body = {}) {
         if (ticket.adminResponse) ticket.respondedAt = new Date();
     }
     await ticket.save();
-    return ticket.toObject();
+    const updated = ticket.toObject();
+    void notifyTicketOwner({ ownerType: 'DELIVERY_PARTNER', ownerId: updated.deliveryPartnerId, before, after: updated });
+    return updated;
 }
 
 // ----- Delivery partners (approved list) -----
@@ -5245,7 +5335,7 @@ export async function getDeliveryWithdrawals(query = {}) {
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit)
-            .populate('deliveryPartnerId', 'name phone profilePartnerId upiId upiQrCode')
+            .populate('deliveryPartnerId', 'name phone upiId upiQrCode')
             .lean(),
         FoodDeliveryWithdrawal.countDocuments(filter)
     ]);
@@ -5255,7 +5345,11 @@ export async function getDeliveryWithdrawals(query = {}) {
         id: w._id,
         deliveryName: w.deliveryPartnerId?.name || 'N/A',
         deliveryPhone: w.deliveryPartnerId?.phone || 'N/A',
-        deliveryIdString: w.deliveryPartnerId?.profilePartnerId || 'N/A',
+        deliveryIdString: w.deliveryPartnerId?._id ? `DP-${String(w.deliveryPartnerId._id).slice(-8).toUpperCase()}` : 'N/A',
+        // Saved with the request; a UPI ID or QR the driver added later comes from their profile.
+        upiId: w.upiId || w.deliveryPartnerId?.upiId || '',
+        upiQrCode: w.upiQrCode || w.deliveryPartnerId?.upiQrCode || '',
+        upiQrFromProfile: !w.upiQrCode && Boolean(w.deliveryPartnerId?.upiQrCode),
         status: w.status.charAt(0).toUpperCase() + w.status.slice(1)
     }));
 
@@ -5570,6 +5664,7 @@ export async function getSidebarBadges() {
             pendingRestaurantWithdrawals,
             pendingDeliveryWithdrawals,
             openUserSupportTickets,
+            openRestaurantSupportTickets,
             openDeliverySupportTickets,
             pendingEarningAddons,
             pendingSafetyReports,
@@ -5580,19 +5675,21 @@ export async function getSidebarBadges() {
             recentCashDeposits
         ] = await Promise.all([
             FoodRestaurant.countDocuments({ status: 'pending' }),
-            FoodDeliveryPartner.countDocuments({ status: 'pending' }),
-            FoodItem.countDocuments({ status: 'pending' }),
-            FoodAddon.countDocuments({ status: 'pending' }),
-            FoodOrder.countDocuments({ orderStatus: 'pending' }),
+            // Join requests no admin has viewed yet
+            FoodDeliveryPartner.countDocuments({ status: 'pending', adminSeen: { $ne: true } }),
+            FoodItem.countDocuments({ approvalStatus: 'pending' }),
+            FoodAddon.countDocuments({ approvalStatus: 'pending', isDeleted: { $ne: true } }),
+            FoodOrder.countDocuments(adminPendingOrdersFilter()),
             FoodOrder.countDocuments({ paymentMethod: 'offline_payment', orderStatus: 'pending' }),
             FoodRestaurantWithdrawal.countDocuments({ status: 'pending' }),
             FoodDeliveryWithdrawal.countDocuments({ status: 'pending' }),
-            FoodSupportTicket.countDocuments({ status: 'open', userId: { $exists: true }, restaurantId: { $exists: false } }),
+            FoodSupportTicket.countDocuments({ status: 'open', type: { $ne: 'order' } }),
+            FoodRestaurantSupportTicket.countDocuments({ status: 'open' }),
             DeliverySupportTicket.countDocuments({ status: 'open' }),
             FoodEarningAddonHistory.countDocuments({ status: 'pending' }),
             FoodSafetyEmergencyReport.countDocuments({ status: 'pending' }),
             FoodDeliveryEmergencyHelp.countDocuments({ status: 'pending' }),
-            FoodSupportTicket.countDocuments({ status: 'open', restaurantId: { $exists: true } }),
+            FoodSupportTicket.countDocuments({ status: 'open', type: 'order' }), // what the Restaurant Complaints page lists
             FoodPartnerInquiry.countDocuments({ type: 'restaurant', status: 'new' }),
             FoodPartnerInquiry.countDocuments({ type: 'delivery', status: 'new' }),
             // Unseen cash deposits
@@ -5604,13 +5701,14 @@ export async function getSidebarBadges() {
         return {
             restaurants: pendingRestaurants,
             deliveryPartners: pendingDeliveryPartners,
-            foods: pendingFoods + pendingAddons,
-            foodApprovals: pendingFoods,
+            // Foods and add-ons are both reviewed on the Food Approval page
+            foodApprovals: pendingFoods + pendingAddons,
             orders: pendingOrders,
             offlinePayments: pendingOfflinePayments,
             restaurantWithdrawals: pendingRestaurantWithdrawals,
             deliveryWithdrawals: pendingDeliveryWithdrawals,
-            userSupportTickets: openUserSupportTickets,
+            // Customer and restaurant tickets share the Support Tickets page
+            userSupportTickets: openUserSupportTickets + openRestaurantSupportTickets,
             deliverySupportTickets: openDeliverySupportTickets,
             earningAddons: pendingEarningAddons,
             safetyReports: pendingSafetyReports,

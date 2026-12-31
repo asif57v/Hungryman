@@ -1,9 +1,9 @@
 // Cart and checkout, ported from Frontend/src/modules/Food/pages/user/cart/Cart.jsx.
 import * as Clipboard from "expo-clipboard";
 import { useAudioPlayer } from "expo-audio";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { ArrowLeft, Share2, Utensils } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import {
   calculateOrder,
@@ -13,6 +13,7 @@ import {
   getCouponsByItemIdPublic,
   getMenuByRestaurantId,
   getOrders,
+  getOutletTimingsByRestaurantId,
   getRestaurantById,
   getRestaurants,
   getWallet,
@@ -32,8 +33,9 @@ import PaymentBar from "../../components/cart/PaymentBar";
 import PaymentSheet from "../../components/cart/PaymentSheet";
 import RecipientSection from "../../components/cart/RecipientSection";
 import { AddonsSection, MoreItemsSection } from "../../components/cart/SuggestionsSections";
+import { getClosedMessage, getRestaurantAvailabilityStatus } from "../../components/restaurant-cards/restaurantAvailability";
 import { useAppSettings } from "../../context/AppSettingsContext";
-import { useCart } from "../../context/CartContext";
+import { buildCartLineId, useCart } from "../../context/CartContext";
 import { useAppLocation } from "../../context/LocationContext";
 import { useOrders } from "../../context/OrdersContext";
 import { useProfile } from "../../context/ProfileContext";
@@ -55,6 +57,7 @@ import {
   sanitizeRecipientPhone,
   toCartCoupon,
   toPricingItems,
+  toSuggestedItem,
 } from "./cartUtils";
 
 const orderSound = require("../../../assets/sounds/zomato_sms.mp3");
@@ -386,6 +389,37 @@ export default function CartScreen() {
     };
   }, [restaurantData, cart.length === 0, loadingRestaurant]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Weekly timings are a separate call; the restaurant response has only the onboarding hours.
+  const timingsId = restaurantData && !restaurantData.outletTimings ? restaurantData._id || restaurantData.restaurantId : null;
+  useEffect(() => {
+    if (!timingsId) return undefined;
+    let active = true;
+    getOutletTimingsByRestaurantId(timingsId)
+      .then((res) => {
+        const outletTimings = res?.data?.outletTimings;
+        if (active && outletTimings) setRestaurantData((prev) => (prev ? { ...prev, outletTimings } : prev));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [timingsId]);
+
+  // Re-check the opening hours every minute while the cart is open.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const scheduledFor = isScheduled && scheduledDate && scheduledTime ? new Date(`${scheduledDate}T${scheduledTime}:00`) : null;
+  // A closed restaurant can still take an order scheduled for when it is open. The server checks again.
+  let closedMessage = "";
+  if (restaurantData && !getRestaurantAvailabilityStatus(restaurantData, scheduledFor || new Date(now)).isOpen) {
+    closedMessage = scheduledFor
+      ? `${restaurantData.name || "This restaurant"} is closed at the selected time. Please choose another time.`
+      : getClosedMessage(restaurantData.name, restaurantData);
+  }
+
   // "More items for you" from the same restaurant's menu.
   const menuFetchId =
     restaurantData?._id || restaurantData?.restaurantId || restaurantData?.slug || firstRestaurantId || restaurantId;
@@ -426,18 +460,31 @@ export default function CartScreen() {
 
   const restaurantName = restaurantData?.name || cart[0]?.restaurant || "Restaurant";
 
-  const handleAddMoreItemToCart = (item) => {
+  const suggestedItems = useMemo(
+    () => moreRestaurantItems.map((item) => toSuggestedItem(restaurantData, item)),
+    [moreRestaurantItems, restaurantData],
+  );
+
+  const handleAddMoreItemToCart = (item, variant = null) => {
     const cartRestaurantId = cart[0]?.restaurantId || restaurantData?.restaurantId || restaurantData?._id || restaurantId;
     const cartRestaurantName = cart[0]?.restaurant || restaurantData?.name || restaurantName;
     if (!cartRestaurantId || !cartRestaurantName) {
       toast.error("Restaurant information is missing. Please refresh the page.");
       return;
     }
+    // Same line shape as the restaurant page, so each option stays its own cart line.
+    const lineItemId = buildCartLineId(item.id, variant?.id);
+    const finalPrice = variant ? variant.finalPrice : item.finalPrice;
     const res = addToCart({
-      id: item.id || item._id,
-      itemId: item.id || item._id,
+      id: lineItemId,
+      lineItemId,
+      itemId: item.id,
       name: item.name,
-      price: Number(item.price),
+      price: finalPrice,
+      originalPrice: variant ? variant.price : item.price,
+      variantId: variant?.id || "",
+      variantName: variant?.name || "",
+      variantPrice: finalPrice,
       image: item.image || "",
       description: item.description || "",
       isVeg: item.foodType === "Veg" || item.isVeg,
@@ -450,12 +497,15 @@ export default function CartScreen() {
       toast.error(res.error || "Cannot add item to cart");
       return;
     }
-    toast.success(`Added ${item.name} to cart`);
+    toast.success(`Added ${item.name}${variant ? ` (${variant.name})` : ""} to cart`);
   };
 
-  const handleUpdateMoreItemQuantity = (item, newQuantity) => {
-    const targetId = item.id || item._id;
-    const cartItem = cart.find((ci) => String(ci.id) === String(targetId) || String(ci.itemId) === String(targetId));
+  const handleUpdateMoreItemQuantity = (item, variant, newQuantity) => {
+    const cartItem = cart.find(
+      (ci) =>
+        String(ci.itemId || ci.id) === String(item.id) &&
+        (!variant || String(ci.variantId || "") === String(variant.id)),
+    );
     if (!cartItem) return;
     if (newQuantity <= 0) {
       updateQuantity(cartItem.id, 0);
@@ -674,7 +724,20 @@ export default function CartScreen() {
     else goBack();
   }, [restaurantData?.slug, restaurantId, goBack]);
 
-  const openLocationSelector = () => router.push("/address-selector");
+  // The cart stays mounted under the address screen, so on return drop the old pick: the
+  // preselect effect above then takes the address just chosen or added there.
+  const returningFromSelector = useRef(false);
+  const openLocationSelector = () => {
+    returningFromSelector.current = true;
+    router.push("/address-selector");
+  };
+  useFocusEffect(
+    useCallback(() => {
+      if (!returningFromSelector.current) return;
+      returningFromSelector.current = false;
+      setSelectedAddressId(null);
+    }, []),
+  );
 
   // ---- address selection ----
   const handleSelectSavedAddress = async (address) => {
@@ -868,6 +931,10 @@ export default function CartScreen() {
   };
 
   const handlePlaceOrder = async () => {
+    if (closedMessage) {
+      toast.error(closedMessage);
+      return;
+    }
     if (!hasSavedAddress) {
       toast.error("Please choose a delivery location to continue");
       openLocationSelector();
@@ -1143,7 +1210,7 @@ export default function CartScreen() {
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: 176 }}
+        contentContainerStyle={{ paddingBottom: closedMessage ? 216 : 176 }}
         automaticallyAdjustKeyboardInsets
       >
         {savings > 0 ? (
@@ -1174,7 +1241,7 @@ export default function CartScreen() {
 
           <MoreItemsSection
             loading={loadingMoreItems}
-            items={moreRestaurantItems}
+            items={suggestedItems}
             cart={cart}
             restaurantName={restaurantName}
             menuTarget={restaurantData?.slug || restaurantData?._id || cart[0]?.restaurantId}
@@ -1268,6 +1335,7 @@ export default function CartScreen() {
         total={total}
         isPlacingOrder={isPlacingOrder}
         hasSavedAddress={hasSavedAddress}
+        closedMessage={closedMessage}
         onChange={() => setShowPaymentSheet(true)}
         onPlaceOrder={handlePlaceOrder}
       />
