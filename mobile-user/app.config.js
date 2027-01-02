@@ -18,7 +18,7 @@ module.exports = {
     userInterfaceStyle: "automatic",
     android: {
       package: "com.hungryman.user",
-      versionCode: 5,
+      versionCode: 6,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",

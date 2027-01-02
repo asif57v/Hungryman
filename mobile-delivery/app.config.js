@@ -18,7 +18,7 @@ module.exports = {
     userInterfaceStyle: "automatic",
     android: {
       package: "com.hungryman.delivery",
-      versionCode: 6,
+      versionCode: 7,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
